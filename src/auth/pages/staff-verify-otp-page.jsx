@@ -11,7 +11,8 @@ import {
   recordOtpSend,
   recordOtpVerifyFailure,
 } from "@/lib/otp-throttle"
-import { sendStaffWhatsAppOtp, verifyStaffWhatsAppOtp } from "@/lib/auth/auth-client"
+import { confirmStaffFirebasePhoneOtp, sendStaffFirebasePhoneOtp } from "@/lib/auth/auth-client"
+import { verifyStaffPhoneWithFirebaseIdToken } from "@/lib/staff-auth-client"
 import { ButtonLoadingMorph } from "@/components/kit/button-loading-morph"
 import { FloatingLabelInput } from "@/components/kit/floating-label-input"
 import { OtpInput } from "@/components/kit/otp-input"
@@ -41,12 +42,12 @@ export default function StaffVerifyOtpPage() {
     setSubmitting(true)
     try {
       assertCanSendOtp("staff", e164)
-      await sendStaffWhatsAppOtp(e164)
+      await sendStaffFirebasePhoneOtp(e164)
       recordOtpSend("staff", e164)
       setSmsSent(true)
-      toast.success("Code sent on WhatsApp")
+      toast.success("SMS sent — enter the code from Firebase")
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to send the code")
+      toast.error(error instanceof Error ? error.message : "Failed to send SMS")
     } finally {
       setSubmitting(false)
     }
@@ -56,14 +57,15 @@ export default function StaffVerifyOtpPage() {
     event?.preventDefault()
     const e164 = toE164Phone(phone)
     if (!code.trim() || submitting) {
-      toast.error("Enter the code from WhatsApp")
+      toast.error("Enter the SMS code")
       return
     }
 
     setSubmitting(true)
     try {
       assertOtpVerifyNotLocked("staff", e164)
-      const setupToken = await verifyStaffWhatsAppOtp(e164, code.trim())
+      const idToken = await confirmStaffFirebasePhoneOtp(code.trim())
+      const setupToken = await verifyStaffPhoneWithFirebaseIdToken(idToken)
       clearOtpVerifyGuards("staff", e164)
       window.sessionStorage.setItem(SETUP_TOKEN_KEY, setupToken)
       toast.success("Phone verified — set your password")
@@ -83,7 +85,7 @@ export default function StaffVerifyOtpPage() {
       subtitleLink="/auth/login"
       subtitleLinkLabel="Sign in"
       sideTitle="Staff setup"
-      sideDescription="Use the exact number your admin saved. We'll send you a code on WhatsApp."
+      sideDescription="Use the exact number your admin saved. We'll text you a code."
       sideCards={[
         { icon: ShieldCheck, text: "One-time check" },
         { icon: Smartphone, text: "Same phone as admin record" },
@@ -111,7 +113,7 @@ export default function StaffVerifyOtpPage() {
 
         {smsSent ? (
           <div className="space-y-2">
-            <p className="text-center text-sm text-ink-neutral">Enter the code we sent on WhatsApp</p>
+            <p className="text-center text-sm text-ink-neutral">Enter the code from the SMS</p>
             <OtpInput value={otp} onChange={setOtp} onComplete={code => void handleVerifyFirebase(undefined, code)} disabled={submitting} />
           </div>
         ) : null}
