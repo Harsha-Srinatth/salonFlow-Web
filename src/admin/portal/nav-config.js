@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Calendar, Crown, Gift, KeyRound, LayoutDashboard, MessageSquareHeart, Scissors, Settings, Sparkles, UserPlus, UserRound, Users, Wallet } from "lucide-react";
+import { Activity, BarChart3, Calendar, Crown, Gift, KeyRound, LayoutDashboard, Mail, MessageSquareHeart, Scissors, Settings, Sparkles, UserPlus, UserRound, Users, Wallet } from "lucide-react";
 
 /**
  * Admin navigation. Only flows that are implemented end-to-end are listed.
@@ -21,6 +21,7 @@ export const adminNavGroups = [
       { label: "Offers", href: "/admin-dashboard/offers", icon: Gift, description: "Discounts and combos" },
       { label: "Memberships", href: "/admin-dashboard/membership", icon: Crown, description: "Razorpay plans" },
       { label: "Loyalty", href: "/admin-dashboard/loyalty", icon: Sparkles, description: "Rewards and referrals" },
+      { label: "Email", href: "/admin-dashboard/email", icon: Mail, description: "Campaigns and delivery health" },
     ],
   },
   {

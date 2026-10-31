@@ -26,7 +26,13 @@ export function getFirebaseAuthErrorMessage(error) {
       return "No account found for this phone number. Please sign up first."
     }
     if (error.message === "EMAIL_NOT_VERIFIED") {
-      return "Open the link we emailed you to confirm your address, then we'll finish creating your account."
+      return "Open the link we emailed you to confirm your address, then sign in."
+    }
+    if (error.message === "PHONE_IN_USE") {
+      return "This phone number is already linked to an account. Sign in instead, or call the salon and we'll help."
+    }
+    if (error.message === "RESET_LINK_INVALID") {
+      return "This reset link has expired or was already used. Ask for a new one from the sign-in page."
     }
     if (error.message === "PHONE_NOT_VERIFIED") {
       return "Enter the code we sent by SMS to confirm your number."

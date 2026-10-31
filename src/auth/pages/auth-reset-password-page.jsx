@@ -4,7 +4,8 @@ import { ArrowLeft, KeyRound, Link2Off, Lock, Save, ShieldCheck } from "lucide-r
 import { toast } from "@/lib/notify";
 import { verifyPasswordResetCode } from "firebase/auth"
 import { AuthPageShell } from "@/auth/components/auth-page-shell"
-import { completeDbPasswordReset } from "@/lib/auth/auth-client"
+import { getFirebaseAuthErrorMessage } from "@/auth/lib/auth-errors"
+import { completeDbPasswordReset, completeEmailPasswordReset, validatePasswordResetLink } from "@/lib/auth/auth-client"
 import { firebaseAuth } from "@/lib/firebase/client"
 import { BrandLoader } from "@/components/kit/brand-loader"
 import { ButtonLoadingMorph } from "@/components/kit/button-loading-morph"
@@ -13,6 +14,9 @@ import { FloatingLabelInput } from "@/components/kit/floating-label-input"
 export default function AuthResetPasswordPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  // `token` is a link we emailed through SES. `oobCode` is one from Firebase's own email, which
+  // stays in use while EMAIL_VERIFICATION_ENABLED is off, and for links sent before the switch.
+  const token = searchParams.get("token") ?? ""
   const oobCode = searchParams.get("oobCode") ?? ""
   const mode = searchParams.get("mode") ?? ""
 
@@ -23,6 +27,22 @@ export default function AuthResetPasswordPage() {
   const [linkStatus, setLinkStatus] = useState("checking")
 
   useEffect(() => {
+    if (token) {
+      let cancelled = false
+      validatePasswordResetLink(token)
+        .then(({ valid, emailHint }) => {
+          if (cancelled) return
+          setEmailPreview(emailHint ?? "")
+          setLinkStatus(valid ? "ok" : "invalid")
+        })
+        .catch(() => {
+          if (!cancelled) setLinkStatus("invalid")
+        })
+      return () => {
+        cancelled = true
+      }
+    }
+
     if (!oobCode || (mode && mode !== "resetPassword")) {
       setLinkStatus("invalid")
       return
@@ -44,7 +64,7 @@ export default function AuthResetPasswordPage() {
     return () => {
       cancelled = true
     }
-  }, [oobCode, mode])
+  }, [token, oobCode, mode])
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -60,11 +80,13 @@ export default function AuthResetPasswordPage() {
 
     setSubmitting(true)
     try {
-      await completeDbPasswordReset(oobCode, password)
+      if (token) await completeEmailPasswordReset(token, password)
+      else await completeDbPasswordReset(oobCode, password)
       toast.success("Password updated — sign in with your new password")
       navigate("/auth/login", { replace: true })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not reset password")
+      toast.error(getFirebaseAuthErrorMessage(error))
+      if (error instanceof Error && error.message === "RESET_LINK_INVALID") setLinkStatus("invalid")
     } finally {
       setSubmitting(false)
     }
@@ -84,10 +106,7 @@ export default function AuthResetPasswordPage() {
     )
   }
 
-  if (linkStatus === "invalid" || !oobCode) {
-    const resetUrl =
-      typeof window !== "undefined" ? `${window.location.origin}/auth/reset-password` : "/auth/reset-password"
-
+  if (linkStatus === "invalid" || (!oobCode && !token)) {
     return (
       <AuthPageShell
         title="Link expired"
@@ -102,9 +121,7 @@ export default function AuthResetPasswordPage() {
         <div className="flex items-start gap-3 rounded-2xl bg-warning/10 p-4 ring-1 ring-inset ring-warning/40">
           <Link2Off className="mt-0.5 size-5 shrink-0 text-ink-warning" aria-hidden />
           <p className="text-sm text-ink-neutral">
-            Finish reset on this site (not only Google&apos;s default page), or your database password will not update.
-            In Firebase Console → Authentication → Templates → Password reset, set the action URL to{" "}
-            <span className="break-all font-mono text-xs text-foreground">{resetUrl}</span>
+            This link has expired or was already used. Go to sign in, enter your email and choose Forgot password to get a new one.
           </p>
         </div>
       </AuthPageShell>

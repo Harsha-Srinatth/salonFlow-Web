@@ -19,6 +19,7 @@ import {
 import {
   cancelPendingSignup as abandonGoogleSignIn,
   requestPasswordReset,
+  resendEmailVerification,
   sendPhoneOtp,
   signInWithAppPassword,
   signInWithGoogle,
@@ -87,7 +88,13 @@ export default function LoginPage() {
       navigate(getDashboardPathByRole(user.role), { replace: true })
       toast.success("Welcome back", { description: "You're signed in." })
     } catch (error) {
-      if (error instanceof Error && error.message === "GOOGLE_ACCOUNT") {
+      if (error instanceof Error && error.message === "EMAIL_NOT_VERIFIED") {
+        toast.error("Please confirm your email", {
+          description: "Open the link we emailed you, then sign in.",
+          action: { label: "Send it again", onClick: () => void handleResendVerification() },
+          duration: 10000,
+        })
+      } else if (error instanceof Error && error.message === "GOOGLE_ACCOUNT") {
         toast.error("You registered with Google", {
           description: "This account has no password. Please continue with Google.",
           action: { label: "Continue with Google", onClick: handleGoogleLogin },
@@ -101,6 +108,15 @@ export default function LoginPage() {
     }
   }
 
+  async function handleResendVerification() {
+    try {
+      await resendEmailVerification(email)
+      toast.success("If your address is waiting to be confirmed, a new link is on its way.")
+    } catch (error) {
+      toast.error(getFirebaseAuthErrorMessage(error))
+    }
+  }
+
   async function handleForgotPassword() {
     if (!email) {
       toast.error("Enter your email first")
@@ -109,7 +125,7 @@ export default function LoginPage() {
     setSubmitting(true)
     try {
       await requestPasswordReset(email)
-      toast.success("Password reset email sent")
+      toast.success("If an account exists for this email, a reset link is on its way.")
     } catch (error) {
       toast.error(getFirebaseAuthErrorMessage(error))
     } finally {

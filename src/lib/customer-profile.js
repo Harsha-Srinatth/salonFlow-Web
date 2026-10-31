@@ -1,6 +1,30 @@
 import { getFirebaseIdToken } from "@/lib/auth/auth-client";
 import { toApiUrl } from "@/lib/api-base";
 
+async function emailPreferencesRequest(init) {
+  const token = await getFirebaseIdToken().catch(() => null);
+  const res = await fetch(toApiUrl("/api/customer/email-preferences"), {
+    ...init,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? "Could not update your email preferences");
+  return data.preferences;
+}
+
+export function getEmailPreferences() {
+  return emailPreferencesRequest({ method: "GET" });
+}
+
+/** @param {{ marketingEmails?: boolean, bookingEmails?: boolean }} updates */
+export function updateEmailPreferences(updates) {
+  return emailPreferencesRequest({ method: "PATCH", body: JSON.stringify(updates) });
+}
+
 /**
  * Partial update of the signed-in customer's profile.
  *

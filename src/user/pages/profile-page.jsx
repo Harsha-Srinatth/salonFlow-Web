@@ -1,13 +1,13 @@
 "use client";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { Cake, Check, ChevronRight, Crown, Gift, LogOut, Mail, Moon, Pencil, Phone, Sun, User, UserRound, X } from "lucide-react";
+import { BellRing, Cake, CalendarCheck, Check, ChevronRight, Crown, Gift, LogOut, Mail, Moon, Pencil, Phone, Sun, User, UserRound, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useAppThemeToggle } from "@/components/theme-provider";
 import { Avatar, BrandLoader, ButtonLoadingMorph, FloatingLabelInput, useAsyncAction } from "@/components/kit";
 import { haptic, spring } from "@/components/motion/presets";
-import { calculateAge, updateCustomerProfile } from "@/lib/customer-profile";
+import { calculateAge, getEmailPreferences, updateCustomerProfile, updateEmailPreferences } from "@/lib/customer-profile";
 import { formatPhone } from "@/lib/format";
 import { formatIsoDate } from "@/lib/salon-date";
 import { notify } from "@/lib/notify";
@@ -93,6 +93,51 @@ function InfoRow({ icon: Icon, label, children }) {
         <div className="truncate text-[15px] font-semibold">{children}</div>
       </div>
     </div>
+  );
+}
+
+function Switch({ on, reduce }) {
+  return (
+    <span className={cn("flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors", on ? "bg-portal" : "bg-muted-foreground/30")} aria-hidden>
+      <motion.span layout={!reduce} transition={spring.snappy} className={cn("size-6 rounded-full bg-white shadow-soft", on && "ml-auto")} />
+    </span>
+  );
+}
+
+/** Offers and booking updates are separate choices. Offers stay off until the customer turns them on. */
+function EmailPreferences({ reduce }) {
+  const [preferences, setPreferences] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getEmailPreferences()
+      .then((value) => {
+        if (!cancelled) setPreferences(value);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  if (!preferences) return null;
+
+  async function toggle(key) {
+    const previous = preferences;
+    setPreferences({ ...preferences, [key]: !preferences[key] });
+    try {
+      setPreferences(await updateEmailPreferences({ [key]: !previous[key] }));
+    } catch (error) {
+      setPreferences(previous);
+      notify.error(error instanceof Error ? error.message : "Could not update your email preferences");
+    }
+  }
+
+  return (
+    <section className="rounded-card bg-card p-2 ring-1 ring-inset ring-border/60" aria-label="Email preferences">
+      <SettingRow icon={BellRing} label="Offers by email" onClick={() => toggle("marketingEmails")} trailing={<Switch on={preferences.marketingEmails} reduce={reduce} />} />
+      <SettingRow icon={CalendarCheck} label="Booking updates by email" onClick={() => toggle("bookingEmails")} trailing={<Switch on={preferences.bookingEmails} reduce={reduce} />} />
+    </section>
   );
 }
 
@@ -271,16 +316,14 @@ export default function UserProfilePage() {
           </AnimatePresence>
         </section>
 
+        <EmailPreferences reduce={reduce} />
+
         <section className="rounded-card bg-card p-2 ring-1 ring-inset ring-border/60" aria-label="Settings">
           <SettingRow
             icon={isDark ? Sun : Moon}
             label={isDark ? "Light mode" : "Dark mode"}
             onClick={toggleTheme}
-            trailing={
-              <span className={cn("flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors", isDark ? "bg-portal" : "bg-muted-foreground/30")} aria-hidden>
-                <motion.span layout={!reduce} transition={spring.snappy} className={cn("size-6 rounded-full bg-white shadow-soft", isDark && "ml-auto")} />
-              </span>
-            }
+            trailing={<Switch on={isDark} reduce={reduce} />}
           />
           <SettingRow icon={Gift} label="Invite a friend" onClick={openInvite} />
           <SettingRow icon={Crown} label="Membership" to="/user-dashboard/membership" />

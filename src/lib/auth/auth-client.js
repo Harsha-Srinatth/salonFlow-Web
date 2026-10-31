@@ -41,6 +41,71 @@ function markSignupInProgress(active) {
 export function beginSignupSession() {
     markSignupInProgress(true);
 }
+/** The Google account turned out to be registered already: this is a sign-in, not a signup. */
+export function endSignupSession() {
+    markSignupInProgress(false);
+}
+let authConfigRequest = null;
+/**
+ * Which registration steps the server wants. Asked for rather than built in, so a flag change on
+ * the backend takes effect without rebuilding the site. If the server cannot be reached this
+ * answers with the original flow, and the request that follows reports the real problem.
+ *
+ * @returns {Promise<{ emailVerificationEnabled: boolean, phoneVerificationEnabled: boolean }>}
+ */
+export function getAuthConfig() {
+    if (!authConfigRequest) {
+        authConfigRequest = fetch(toApiUrl("/api/auth/config"))
+            .then(response => (response.ok ? response.json() : Promise.reject(new Error("config"))))
+            .catch(() => {
+            authConfigRequest = null;
+            return { emailVerificationEnabled: false, phoneVerificationEnabled: true };
+        });
+    }
+    return authConfigRequest;
+}
+async function postAuth(path, body) {
+    const deviceId = getDeviceId();
+    const response = await fetch(toApiUrl(path), {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(deviceId ? { "x-device-id": deviceId } : {}) },
+        body: JSON.stringify(body),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 429)
+        throw new Error(data.message ?? "Too many attempts. Please try again later.");
+    return { ok: response.ok, status: response.status, data };
+}
+/** Email registration. The answer is the same for a new or a known address. */
+export async function registerWithEmail(details) {
+    const { ok, data } = await postAuth("/api/auth/register", details);
+    if (!ok)
+        throw new Error(data.error ?? "Could not create your account");
+}
+/** @returns {Promise<"VERIFIED" | "ALREADY_VERIFIED" | "EXPIRED" | "INVALID">} */
+export async function confirmEmailAddress(token) {
+    const { data } = await postAuth("/api/auth/verify-email", { token });
+    return data.status ?? "INVALID";
+}
+export async function resendEmailVerification(email) {
+    const { ok, data } = await postAuth("/api/auth/resend-verification", { email });
+    if (!ok)
+        throw new Error(data.error ?? "Could not send the email");
+}
+/** @returns {Promise<{ valid: boolean, emailHint?: string }>} */
+export async function validatePasswordResetLink(token) {
+    const { data } = await postAuth("/api/auth/password-reset/validate", { token });
+    return { valid: data.valid === true, emailHint: data.emailHint };
+}
+export async function completeEmailPasswordReset(token, newPassword) {
+    const { ok, data } = await postAuth("/api/auth/password-reset/complete", { token, newPassword });
+    if (!ok)
+        throw new Error(data.error ?? "Could not save password");
+}
+export async function unsubscribeFromEmails(token) {
+    const { ok } = await postAuth("/api/email/unsubscribe", { token });
+    return ok;
+}
 /**
  * Where Firebase sends the recipient after they click the verification link.
  * `/auth/verified` is a standalone confirmation page rather than the signup page:
@@ -290,6 +355,7 @@ export async function syncSessionWithBackend(options = {}) {
         body: JSON.stringify({
             ...(pendingSignupGender ? { gender: pendingSignupGender } : {}),
             ...(options.password ? { password: options.password } : {}),
+            ...(options.marketingConsent ? { marketingConsent: true } : {}),
         }),
     });
     if (response.status === 429) {
@@ -449,21 +515,23 @@ export async function verifySignupPhoneOtp(code) {
  * on the backend.
  *
  * @param {string} [signupPassword] persisted as the app login password
+ * @param {{ phoneOptional?: boolean, marketingConsent?: boolean }} [options] `phoneOptional`
+ *   while phone verification is switched off: the typed number is sent as it is, unverified
  * @returns {Promise<object>} the created app user
  */
-export async function completeVerifiedSignup(signupPassword) {
+export async function completeVerifiedSignup(signupPassword, { phoneOptional = false, marketingConsent = false } = {}) {
     const user = firebaseAuth.currentUser;
     if (!user)
         throw new Error("Your signup session expired. Please start again.");
     await user.reload();
-    if (!user.phoneNumber)
+    if (!user.phoneNumber && !phoneOptional)
         throw new Error("PHONE_NOT_VERIFIED");
     if (!user.emailVerified)
         throw new Error("EMAIL_NOT_VERIFIED");
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && user.phoneNumber) {
         window.sessionStorage.setItem(PENDING_VERIFIED_PHONE_KEY, user.phoneNumber);
     }
-    const appUser = await syncSessionWithBackend({ password: signupPassword });
+    const appUser = await syncSessionWithBackend({ password: signupPassword, marketingConsent });
     // Only after the row exists: clearing earlier would let `AuthProvider` race
     // this call with a sync of its own against an account still being created.
     markSignupInProgress(false);

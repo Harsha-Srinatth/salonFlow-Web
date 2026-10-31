@@ -40,8 +40,12 @@ import {
   cancelPendingSignup,
   completeVerifiedSignup,
   emailExists,
+  endSignupSession,
+  getAuthConfig,
   phoneExists,
   refreshEmailVerified,
+  registerWithEmail,
+  resendEmailVerification,
   resendSignupVerificationEmail,
   sendSignupPhoneOtp,
   setPendingSignupGender,
@@ -51,6 +55,7 @@ import {
   setPendingSignupRole,
   signInWithGoogle,
   startEmailSignup,
+  syncSessionWithBackend,
   verifySignupPhoneOtp,
 } from "@/lib/auth/auth-client"
 import { spring, variants } from "@/components/motion/presets"
@@ -157,6 +162,26 @@ function GenderChoice({ value, onChange, disabled }) {
 
 const EMAIL_RE = /^\S+@\S+\.\S+$/
 
+/** Answers meaning "no account for this Google sign-in yet", which is what signup expects to hear. */
+const NO_ACCOUNT_MESSAGES = new Set(["ACCOUNT_NOT_FOUND", "Phone number is required for registration"])
+const EMAIL_RESEND_WAIT_SECONDS = 60
+
+/** Optional, unticked unless the customer ticks it, and never a condition of signing up. */
+function MarketingConsent({ checked, onChange, disabled }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-card p-3 ring-1 ring-inset ring-border">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={e => onChange(e.target.checked)}
+        className="mt-0.5 size-5 shrink-0 accent-[hsl(var(--primary))]"
+      />
+      <span className="text-caption text-ink-neutral">Email me offers from Sahasra. Optional, and you can unsubscribe at any time.</span>
+    </label>
+  )
+}
+
 export default function SignupPage() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -188,12 +213,18 @@ export default function SignupPage() {
   const [resendingEmail, setResendingEmail] = useState(false)
   const [resendWaitSeconds, setResendWaitSeconds] = useState(0)
   const [creatingAccount, setCreatingAccount] = useState(false)
+  const [marketingConsent, setMarketingConsent] = useState(false)
+  // null until the server has said which steps apply.
+  const [authConfig, setAuthConfig] = useState(null)
+  const [emailResendWait, setEmailResendWait] = useState(0)
   // Google signs the customer in with an already-verified address, so that half
   // is done before the verify step is even shown; there is also no password to
   // persist for them.
   const [isGoogleSignup, setIsGoogleSignup] = useState(false)
 
   const signupPhone = useMemo(() => toE164Phone(phone), [phone])
+  const emailFlow = authConfig?.emailVerificationEnabled === true
+  const phoneRequired = authConfig?.phoneVerificationEnabled !== false
   const finishedRef = useRef(false)
   // The OTP auto-submits on the sixth digit; a second confirm would burn one of the limited attempts.
   const verifyingRef = useRef(false)
@@ -204,6 +235,23 @@ export default function SignupPage() {
       navigate(getDashboardPathByRole(appUser.role), { replace: true })
     }
   }, [appUser, loading, navigate])
+
+  useEffect(() => {
+    let cancelled = false
+    getAuthConfig().then(config => {
+      if (!cancelled) setAuthConfig(config)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // The wait on "Send again", so the limit is visible instead of a silent no-op.
+  useEffect(() => {
+    if (emailResendWait <= 0) return undefined
+    const id = window.setTimeout(() => setEmailResendWait(wait => wait - 1), 1000)
+    return () => window.clearTimeout(id)
+  }, [emailResendWait])
 
   // An abandoned challenge left rendered would be reused by whatever page loads
   // next, which is the failure this module was written to prevent.
@@ -231,6 +279,9 @@ export default function SignupPage() {
     !isValidFullName(fullName) && "First and last name (letters only)",
     !EMAIL_RE.test(email.trim()) && "A valid email",
     password.length < 8 && "A password of 8+ characters",
+    // Email registration asks for everything on one form; the older flow has a second step.
+    emailFlow && !isValidE164Phone(signupPhone) && "A 10-digit phone number",
+    emailFlow && !mapGenderToApi(gender) && "Your gender",
   ].filter(Boolean)
 
   // Step 2: a Google profile name that fails our name rule has to be typed here.
@@ -298,7 +349,7 @@ export default function SignupPage() {
     try {
       // Re-stashed here so the registration always carries what is on screen now.
       stashPendingSignup()
-      const appUserResult = await completeVerifiedSignup(isGoogleSignup ? undefined : password)
+      const appUserResult = await completeVerifiedSignup(isGoogleSignup ? undefined : password, { phoneOptional: !phoneRequired, marketingConsent })
       clearOtpVerifyGuards("customer", signupPhone)
       // Before navigating, not after: the dashboard is behind a role guard that
       // reads the *provider's* user, and this page registered the account through
@@ -316,7 +367,7 @@ export default function SignupPage() {
       setCreatingAccount(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isGoogleSignup, password, signupPhone, fullName, gender, navigate, refresh])
+  }, [isGoogleSignup, password, signupPhone, fullName, gender, navigate, refresh, phoneRequired, marketingConsent])
 
   /**
    * The account is created the instant the phone (and, for email signups, the
@@ -350,6 +401,22 @@ export default function SignupPage() {
 
     setSubmitting(true)
     try {
+      if (emailFlow) {
+        await registerWithEmail({
+          name: fullName.trim(),
+          email: email.trim(),
+          password,
+          phone: signupPhone,
+          gender: mapGenderToApi(gender),
+          marketingConsent,
+          referralCode,
+        })
+        // Not a clearing of the password field for show: nothing further needs it here.
+        setPassword("")
+        setEmailResendWait(EMAIL_RESEND_WAIT_SECONDS)
+        setStep("inbox")
+        return
+      }
       if (await emailExists(email)) {
         toast.error("This email is already registered. Please sign in instead.")
         return
@@ -381,7 +448,23 @@ export default function SignupPage() {
       // a fully-formed session and try to register it before the SMS step has run.
       beginSignupSession()
       const googleUser = await signInWithGoogle()
-      if (await emailExists(googleUser.email ?? "")) {
+      if (emailFlow) {
+        // The public email check says nothing in this mode. The Google token itself proves who
+        // this is, so ask with that: a registered customer is simply signed in.
+        let existing = null
+        try {
+          existing = await syncSessionWithBackend()
+        } catch (error) {
+          if (!NO_ACCOUNT_MESSAGES.has(error instanceof Error ? error.message : "")) throw error
+        }
+        if (existing?.role) {
+          endSignupSession()
+          await refresh()
+          toast.success("Welcome back", { description: "You already have an account, so we signed you in." })
+          navigate(getDashboardPathByRole(existing.role), { replace: true })
+          return
+        }
+      } else if (await emailExists(googleUser.email ?? "")) {
         await cancelPendingSignup()
         toast.error("This Google account is already registered. Please sign in instead.")
         return
@@ -418,6 +501,11 @@ export default function SignupPage() {
         return
       }
       stashPendingSignup()
+      if (!phoneRequired) {
+        // Phone verification is off: the number is saved as given and stays unverified.
+        await finishSignup()
+        return
+      }
       await startPhoneVerification(signupPhone)
     } catch (error) {
       const message = getFirebaseAuthErrorMessage(error)
@@ -425,6 +513,21 @@ export default function SignupPage() {
       toast.error(message)
     } finally {
       setSendingOtp(false)
+    }
+  }
+
+  /** The "check your inbox" step. Signing in only works after the link is opened. */
+  async function handleResendInboxEmail() {
+    if (emailResendWait > 0) return
+    setResendingEmail(true)
+    try {
+      await resendEmailVerification(email.trim())
+      setEmailResendWait(EMAIL_RESEND_WAIT_SECONDS)
+      toast.success("If your address is waiting to be confirmed, a new link is on its way.")
+    } catch (error) {
+      toast.error(getFirebaseAuthErrorMessage(error))
+    } finally {
+      setResendingEmail(false)
     }
   }
 
@@ -494,12 +597,24 @@ export default function SignupPage() {
     setAttemptedPhone(false)
   }
 
-  const stepIndex = step === "verify" ? 1 : 0
+  const stepIndex = step === "details" ? 0 : 1
+
+  if (!authConfig) {
+    return (
+      <AuthPageShell title="Create account" sideTitle="Join Sahasra" sideDescription="Book visits online, skip the guesswork and earn rewards." sideCards={[]}>
+        <div className="flex justify-center py-8">
+          <BrandDots className="text-portal" />
+        </div>
+      </AuthPageShell>
+    )
+  }
+
+  const stepTitle = { verify: phoneRequired ? "Verify it's you" : "One last step", inbox: "Check your inbox" }[step]
 
   return (
     <AuthPageShell
-      title={step === "verify" ? "Verify it's you" : "Create account"}
-      subtitle={step === "verify" ? "Last step, then you're in." : "Already a member?"}
+      title={stepTitle ?? "Create account"}
+      subtitle={step === "details" ? "Already a member?" : step === "inbox" ? "Your account is almost ready." : "Last step, then you're in."}
       subtitleLink={step === "verify" ? undefined : "/auth/login"}
       subtitleLinkLabel={step === "verify" ? undefined : "Sign in"}
       sideTitle="Join Sahasra"
@@ -513,14 +628,41 @@ export default function SignupPage() {
       <AnimatedStepper
         steps={[
           { id: "account", label: "Account", icon: User },
-          { id: "verify", label: "Verify", icon: Phone },
+          { id: "verify", label: "Verify", icon: emailFlow ? Mail : Phone },
         ]}
         current={stepIndex}
         className="mb-6"
       />
 
       <AnimatePresence mode="wait" initial={false}>
-        {step === "verify" ? (
+        {step === "inbox" ? (
+          <motion.div key="inbox-step" variants={variants.fadeUp} initial="hidden" animate="show" exit="exit" className="space-y-4">
+            <div className="flex items-start gap-3 rounded-2xl bg-card p-4 ring-1 ring-inset ring-border">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-portal/12 text-ink-primary">
+                <MailCheck className="size-5" aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1" aria-live="polite">
+                <p className="text-sm font-semibold">Open the link we sent to</p>
+                <p className="mt-0.5 break-all text-sm text-ink-neutral">{describeEmail(email)}</p>
+                <p className="mt-2 text-caption text-ink-neutral">Your account starts working once you confirm. If it isn't there in a minute, check your spam or promotions folder.</p>
+              </div>
+            </div>
+            <ButtonLoadingMorph variant="outline" size="lg" fullWidth onClick={handleResendInboxEmail} disabled={emailResendWait > 0 || resendingEmail}>
+              <RotateCcw className="size-4" aria-hidden />
+              {emailResendWait > 0 ? `Send again in ${emailResendWait}s` : resendingEmail ? "Sending…" : "Send again"}
+            </ButtonLoadingMorph>
+            <button
+              type="button"
+              onClick={() => {
+                setPassword("")
+                setStep("details")
+              }}
+              className="mx-auto flex h-11 items-center gap-1.5 text-sm font-semibold text-ink-neutral hover:text-foreground"
+            >
+              <Pencil className="size-4" aria-hidden /> Wrong address? Go back
+            </button>
+          </motion.div>
+        ) : step === "verify" ? (
           <motion.div key="verify-step" variants={variants.fadeUp} initial="hidden" animate="show" exit="exit" className="space-y-4">
             {isGoogleSignup ? (
               <div className="flex items-center gap-3 rounded-2xl bg-success/10 p-4 ring-1 ring-inset ring-success/40">
@@ -585,7 +727,13 @@ export default function SignupPage() {
 
                 <GenderChoice value={gender} onChange={setGender} disabled={otpSent} />
 
-                {!otpSent ? (
+                {!phoneRequired ? <MarketingConsent checked={marketingConsent} onChange={setMarketingConsent} disabled={sendingOtp} /> : null}
+
+                {!phoneRequired ? (
+                  <ButtonLoadingMorph type="submit" state={sendingOtp ? "loading" : "idle"} size="lg" fullWidth loadingLabel="Creating your account…">
+                    Create account <ArrowRight className="size-4" aria-hidden />
+                  </ButtonLoadingMorph>
+                ) : !otpSent ? (
                   <ButtonLoadingMorph type="submit" state={sendingOtp ? "loading" : "idle"} icon={MessageSquareText} size="lg" fullWidth loadingLabel="Sending code…">
                     Send code
                   </ButtonLoadingMorph>
@@ -652,7 +800,7 @@ export default function SignupPage() {
               <div className="flex items-center justify-center gap-2 rounded-2xl bg-portal/10 px-4 py-3 text-sm font-semibold" aria-live="polite">
                 <BrandDots className="text-portal" /> Creating your account…
               </div>
-            ) : phoneVerified && !emailVerified ? (
+            ) : phoneRequired && phoneVerified && !emailVerified ? (
               <p className="text-center text-caption text-ink-neutral">Phone verified. Open the email link to finish.</p>
             ) : null}
 
@@ -711,8 +859,27 @@ export default function SignupPage() {
               ) : null}
             </div>
 
+            {emailFlow ? (
+              <>
+                <FloatingLabelInput
+                  label="Mobile number"
+                  icon={Phone}
+                  type="tel"
+                  inputMode="numeric"
+                  value={phone}
+                  onChange={e => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  maxLength={10}
+                  autoComplete="tel-national"
+                  hint="+91 · 10 digits"
+                  success={isValidE164Phone(signupPhone)}
+                />
+                <GenderChoice value={gender} onChange={setGender} />
+                <MarketingConsent checked={marketingConsent} onChange={setMarketingConsent} />
+              </>
+            ) : null}
+
             <ButtonLoadingMorph type="submit" state={submitting ? "loading" : "idle"} size="lg" fullWidth loadingLabel="Please wait…">
-              Continue <ArrowRight className="size-4" aria-hidden />
+              {emailFlow ? "Create account" : "Continue"} <ArrowRight className="size-4" aria-hidden />
             </ButtonLoadingMorph>
 
             {attemptedAccount && missingAccount.length ? (
@@ -735,7 +902,7 @@ export default function SignupPage() {
                 <Link to="/privacy" target="_blank" rel="noopener" className="font-semibold text-ink-primary underline underline-offset-2">
                   Privacy Policy
                 </Link>
-                . Next, you'll verify your phone.
+                . {emailFlow ? "Next, you'll confirm your email." : "Next, you'll verify your phone."}
               </span>
             </p>
           </motion.form>

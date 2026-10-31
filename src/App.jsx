@@ -27,6 +27,9 @@ const AdminStylistLiveMonitorPage = lazy(() => import("@/admin/pages/stylist-liv
 const OfferCenterPage = lazy(() => import("@/admin/pages/offer-center-page"))
 const AdminMembershipPage = lazy(() => import("@/admin/pages/membership-page"))
 const AdminFeedbackPage = lazy(() => import("@/admin/pages/feedback-page"))
+const AdminEmailPage = lazy(() => import("@/admin/pages/email-page"))
+const AuthVerifyEmailPage = lazy(() => import("@/auth/pages/auth-verify-email-page"))
+const EmailUnsubscribePage = lazy(() => import("@/auth/pages/email-unsubscribe-page"))
 const AdminLoyaltyPage = lazy(() => import("@/admin/pages/loyalty-page"))
 const EmployeeAppointmentsPage = lazy(() => import("@/employee/pages/appointments-page"))
 const EmployeeDashboardPage = lazy(() => import("@/employee/pages/dashboard-page"))
@@ -117,6 +120,8 @@ function App() {
                 for this click, and in the same browser that would bounce the reader
                 to a dashboard they have no account for yet. */}
             <Route path="/auth/verified" element={<AuthEmailVerifiedPage />} />
+            <Route path="/auth/verify-email" element={<AuthVerifyEmailPage />} />
+            <Route path="/email/unsubscribe" element={<EmailUnsubscribePage />} />
             {/* Public for everyone, signed in or not (linked from the footer and signup). */}
             <Route path="/privacy" element={<LegalPage slug="privacy" />} />
             <Route path="/terms" element={<LegalPage slug="terms" />} />
@@ -140,6 +145,7 @@ function App() {
               <Route path="/admin-dashboard/offers" element={<OfferCenterPage />} />
               <Route path="/admin-dashboard/membership" element={<AdminMembershipPage />} />
               <Route path="/admin-dashboard/feedback" element={<AdminFeedbackPage />} />
+              <Route path="/admin-dashboard/email" element={<AdminEmailPage />} />
               <Route path="/admin-dashboard/loyalty" element={<AdminLoyaltyPage />} />
              </Route>
             </Route>
