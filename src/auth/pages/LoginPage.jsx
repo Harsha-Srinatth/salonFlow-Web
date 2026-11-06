@@ -18,6 +18,7 @@ import {
 } from "@/lib/otp-throttle"
 import {
   cancelPendingSignup as abandonGoogleSignIn,
+  getAuthConfig,
   requestPasswordReset,
   resendEmailVerification,
   sendPhoneOtp,
@@ -50,6 +51,21 @@ export default function LoginPage() {
   // Guards the auto-submit on the sixth digit against a second submit (Enter / button) racing it:
   // a duplicate confirm burns one of the customer's limited attempts.
   const verifyingRef = useRef(false)
+  // Phone OTP sign-in follows the same server switch as phone verification at signup. Hidden until
+  // the server answers, so the tab never flashes up and disappears.
+  const [phoneSignIn, setPhoneSignIn] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    getAuthConfig().then(config => {
+      if (cancelled) return
+      setPhoneSignIn(config.phoneVerificationEnabled !== false)
+      if (config.phoneVerificationEnabled === false) setActiveTab("email")
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     if (loading || !appUser?.role) return
@@ -260,20 +276,22 @@ export default function LoginPage() {
         </>
       }
     >
-      <AnimatedTabBar
-        items={[
-          { value: "email", label: "Email", icon: Mail },
-          { value: "phone", label: "Phone OTP", icon: MessageSquareText },
-        ]}
-        value={activeTab}
-        onChange={switchTab}
-        fullWidth
-        label="Sign-in method"
-        className="mb-6"
-      />
+      {phoneSignIn ? (
+        <AnimatedTabBar
+          items={[
+            { value: "email", label: "Email", icon: Mail },
+            { value: "phone", label: "Phone OTP", icon: MessageSquareText },
+          ]}
+          value={activeTab}
+          onChange={switchTab}
+          fullWidth
+          label="Sign-in method"
+          className="mb-6"
+        />
+      ) : null}
 
       <AnimatePresence mode="wait" initial={false}>
-        {activeTab === "email" ? (
+        {activeTab === "email" || !phoneSignIn ? (
           <motion.form key="email-form" variants={variants.fadeUp} initial="hidden" animate="show" exit="exit" onSubmit={handleEmailLogin} className="space-y-4">
             <FloatingLabelInput label="Email" icon={Mail} type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" inputMode="email" />
             <FloatingLabelInput label="Password" icon={Lock} type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
