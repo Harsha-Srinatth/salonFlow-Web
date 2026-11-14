@@ -1,6 +1,7 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDownLeft, ArrowUpRight, Banknote, BarChart3, Calendar, CalendarRange, ChevronLeft, ChevronRight, Crown, CreditCard, Layers, Receipt, RotateCcw, Smartphone, TrendingUp, UserRound, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Money as Banknote, ChartBar as BarChart3, CalendarBlank as Calendar, CaretLeft as ChevronLeft, CaretRight as ChevronRight, Crown, CreditCard, Stack as Layers, Receipt, ArrowCounterClockwise as RotateCcw, DeviceMobile as Smartphone, TrendUp as TrendingUp, UserCircle as UserRound, Wallet } from "@phosphor-icons/react";
+import { CalendarRange } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { notify } from "@/lib/notify";
@@ -179,7 +180,7 @@ export default function AdminReportsPage() {
           </AnimatePresence>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <div className="stat-strip grid-cols-2 lg:grid-cols-5">
           {CARDS.map((card, i) => (
             <StatCard
               key={card.key}

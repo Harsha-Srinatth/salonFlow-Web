@@ -76,17 +76,51 @@ function FilterChip({ active, onClick, icon: Icon, children, layoutGroup }) {
       aria-pressed={active}
       className={cn(
         "relative flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors",
-        active ? "text-portal-foreground" : "bg-card text-foreground ring-1 ring-inset ring-border/70 hover:ring-portal/40"
+        active ? "text-portal-foreground" : "surface-card text-foreground/85 hover:text-foreground"
       )}
     >
-      {active ? <motion.span layoutId={`${layoutGroup}-pill`} className="absolute inset-0 rounded-full bg-portal shadow-glow" transition={reduce ? { duration: 0 } : spring.snappy} /> : null}
+      {active ? <motion.span layoutId={`${layoutGroup}-pill`} className="absolute inset-0 rounded-full bg-portal" transition={reduce ? { duration: 0 } : spring.snappy} /> : null}
       {Icon ? <Icon className="relative size-4" aria-hidden /> : null}
       <span className="relative">{children}</span>
     </button>
   );
 }
 
-const ServiceCard = memo(function ServiceCard({ service, selected, priced, variant, membershipSegment, hidden, onToggle, onSelectVariant, onOpenDetails, onOpenPhotos, index }) {
+/** Audience as one segmented control (a sunken well with a sliding pill), so it reads apart from the category chips. */
+function Segmented({ items, value, onChange, label, layoutGroup }) {
+  const reduce = useReducedMotion();
+  return (
+    <div role="radiogroup" aria-label={label} className="surface-well inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full p-1 no-scrollbar">
+      {items.map((item) => {
+        const active = item.value === value;
+        const Icon = item.icon;
+        return (
+          <button
+            key={item.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => {
+              haptic("tap");
+              onChange(item.value);
+            }}
+            className={cn("relative flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors sm:px-4", active ? "text-foreground" : "text-ink-neutral hover:text-foreground")}
+          >
+            {active ? <motion.span layoutId={`${layoutGroup}-seg`} className="absolute inset-0 rounded-full bg-card shadow-[0_0_0_1px_hsl(var(--hairline)),0_2px_8px_-2px_hsl(var(--shadow-color)/0.18)]" transition={reduce ? { duration: 0 } : spring.snappy} /> : null}
+            {Icon ? <Icon className="relative size-4" aria-hidden /> : null}
+            <span className="relative">{item.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * One line of the salon menu: a small photo (opens the viewer) or the category icon, the name with
+ * duration and offer, the price, and the add control. Shares a layoutId with the details dialog.
+ */
+const ServiceRow = memo(function ServiceRow({ service, selected, priced, variant, membershipSegment, hidden, onToggle, onSelectVariant, onOpenDetails, onOpenPhotos, index }) {
   const reduce = useReducedMotion();
   const Icon = iconForCategory(service.category ?? "");
   const variants = serviceVariants(service);
@@ -97,53 +131,16 @@ const ServiceCard = memo(function ServiceCard({ service, selected, priced, varia
   const photoCount = images.length;
   const [broken, setBroken] = useState(false);
   const image = images[0];
-  // A card with a working photo opens the full-screen viewer from the photo itself; the rest of
-  // the card (and a card without photos) opens the details.
   const showPhoto = Boolean(image) && !broken;
 
-  const photo = (
-    <span className="relative block aspect-[4/3] w-full overflow-hidden bg-muted">
-      {showPhoto ? (
-        <img
-          src={serviceImageUrl(image, 480, 360)}
-          alt=""
-          loading={index < 4 ? "eager" : "lazy"}
-          decoding="async"
-          onError={() => setBroken(true)}
-          className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-        />
-      ) : (
-        <span className="grid size-full place-items-center bg-gradient-to-br from-portal/16 via-muted to-accent/14 text-portal">
-          <Icon className="relative z-[2] size-10 opacity-80" aria-hidden />
-        </span>
-      )}
-      <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" />
-      {hasOffer && view.percent ? (
-        <span className="absolute top-2.5 left-2.5 rounded-full bg-card/95 px-2 py-1 text-micro font-bold text-ink-success shadow-soft">−{view.percent.toFixed(0)}%</span>
-      ) : null}
-      {photoCount > 1 && showPhoto ? (
-        <span className="absolute top-2.5 right-2.5 flex items-center gap-1 rounded-full bg-black/55 px-2 py-1 text-micro font-semibold text-white">
-          <Images className="size-3" aria-hidden /> {photoCount}
-        </span>
-      ) : null}
-      <span className="absolute bottom-2.5 left-2.5 flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-micro font-semibold text-white">
-        <Clock className="size-3" aria-hidden /> {view.duration} min
-      </span>
-    </span>
-  );
-
   return (
-    // Entrance + hover run in CSS (compositor only). No `layout` on the list item: measuring every
-    // card on each filter/toggle render is what made the catalog stall. The layoutId stays so the
-    // card still morphs into the details dialog when opened.
-    <li style={{ "--enter-delay": `${Math.min(index, 10) * 35}ms` }} className="enter-rise min-w-0 [contain-intrinsic-size:auto_300px] [content-visibility:auto]">
-      <div className="hover-lift h-full rounded-[24px]">
+    <li style={{ "--enter-delay": `${Math.min(index, 10) * 30}ms` }} className="enter-rise -m-1 min-w-0 p-1 [contain-intrinsic-size:auto_96px] [content-visibility:auto]">
       <motion.div
         layoutId={reduce ? undefined : `service-card-${service.id}`}
-        style={{ visibility: hidden ? "hidden" : "visible", borderRadius: 24 }}
+        style={{ visibility: hidden ? "hidden" : "visible", borderRadius: 20 }}
         className={cn(
-          "group relative flex h-full flex-col overflow-hidden bg-card shadow-soft ring-1 ring-inset transition-shadow hover:shadow-lift",
-          selected ? "ring-2 ring-portal shadow-glow" : "ring-border/60"
+          "group relative flex h-full items-center gap-3 p-2.5 pr-3 transition-[box-shadow,background-color] duration-300",
+          selected ? "cursor-pointer bg-portal/[0.06] shadow-[inset_0_0_0_2px_hsl(var(--portal-accent))]" : "surface-card surface-card-hover"
         )}
       >
         {showPhoto ? (
@@ -151,47 +148,64 @@ const ServiceCard = memo(function ServiceCard({ service, selected, priced, varia
             type="button"
             onClick={() => onOpenPhotos(service.id)}
             aria-label={`${service.name}: view ${photoCount === 1 ? "photo" : `${photoCount} photos`} full screen`}
-            className="block cursor-zoom-in outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
+            className="relative z-[1] size-16 shrink-0 cursor-zoom-in overflow-hidden rounded-[14px] bg-muted outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
-            {photo}
+            <img
+              src={serviceImageUrl(image, 160, 160)}
+              alt=""
+              loading={index < 8 ? "eager" : "lazy"}
+              decoding="async"
+              onError={() => setBroken(true)}
+              className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+            />
+            {photoCount > 1 ? (
+              <span className="absolute right-1 bottom-1 flex items-center gap-0.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                <Images className="size-2.5" aria-hidden /> {photoCount}
+              </span>
+            ) : null}
           </button>
-        ) : null}
-        {/* Opens the details only; adding to the booking is the separate control. */}
-        <button
-          type="button"
-          onClick={() => onOpenDetails(service.id)}
-          aria-label={`${service.name}: view details`}
-          className="flex flex-1 flex-col text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          {showPhoto ? null : photo}
-          <span className="flex flex-1 flex-col gap-1 p-3 pb-2 sm:p-4 sm:pb-2">
-            <span className="line-clamp-2 text-[15px] leading-snug font-semibold">{service.name}</span>
-            <span className="mt-auto flex flex-wrap items-baseline gap-x-1.5 pr-12">
-              <span className="font-display text-lg font-bold tabular-nums">{formatRupees(view.final)}</span>
-              {hasOffer ? <span className="text-caption text-ink-neutral line-through">{formatRupees(view.original)}</span> : null}
-            </span>
-            {showMemberHint ? <span className="text-micro font-semibold text-ink-success">Members {formatRupees(view.memberPrice)}</span> : null}
+        ) : (
+          <span aria-hidden className={cn("grid size-16 shrink-0 place-items-center rounded-[14px] transition-colors", selected ? "bg-portal text-portal-foreground" : "bg-portal/10 text-portal")}>
+            <Icon className="size-6" />
           </span>
-        </button>
-        {variants.length ? (
-          <label className="mx-3 mb-3 flex items-center sm:mx-4">
-            <span className="sr-only">{service.name}: choose an option</span>
-            <select
-              value={view.variant?.name ?? ""}
-              onChange={(e) => onSelectVariant(service.id, e.target.value)}
-              className="h-9 w-full min-w-0 rounded-chip bg-muted px-2 pr-12 text-caption font-semibold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            >
-              {variants.map((item) => (
-                <option key={item.name} value={item.name}>
-                  {item.name} · {formatRupees(resolveServicePrice({ ...service, variants: [item] }, item.name, membershipSegment).price)}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        <UserCartToggle added={selected} onChange={(next) => onToggle(service.id, next)} label={service.name} className={cn("absolute right-3", variants.length ? "bottom-[3.25rem]" : "bottom-3")} />
+        )}
+
+        {/* Opens the details (or, where there is no details view, adds/removes the service). */}
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <button
+            type="button"
+            onClick={() => (onOpenDetails ? onOpenDetails(service.id) : onToggle(service.id, !selected))}
+            aria-label={onOpenDetails ? `${service.name}: view details` : `${selected ? "Remove" : "Add"} ${service.name}`} className="min-w-0 text-left outline-none after:absolute after:inset-0 after:rounded-[20px] after:content-[''] focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50">
+            <span className="line-clamp-2 text-[0.9375rem] leading-snug font-semibold">{service.name}</span>
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="font-display text-[1.0625rem] leading-none tabular-nums">{formatRupees(view.final)}</span>
+              {hasOffer ? <span className="text-caption text-ink-neutral line-through">{formatRupees(view.original)}</span> : null}
+              {hasOffer && view.percent ? <span className="rounded-full bg-success/12 px-1.5 py-0.5 text-[10.5px] leading-none font-bold text-ink-success">−{view.percent.toFixed(0)}%</span> : null}
+              <span className="inline-flex items-center gap-1 text-caption text-ink-neutral">
+                <Clock className="size-3" aria-hidden /> {view.duration} min
+              </span>
+            </span>
+            {showMemberHint ? <span className="mt-0.5 block text-micro font-semibold text-ink-success">Members {formatRupees(view.memberPrice)}</span> : null}
+          </button>
+          {variants.length ? (
+            <label className="relative z-[1] flex max-w-60 items-center">
+              <span className="sr-only">{service.name}: choose an option</span>
+              <select
+                value={view.variant?.name ?? ""}
+                onChange={(e) => onSelectVariant(service.id, e.target.value)}
+                className="surface-well h-8 w-full min-w-0 rounded-full px-3 text-caption font-semibold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                {variants.map((item) => (
+                  <option key={item.name} value={item.name}>
+                    {item.name} · {formatRupees(resolveServicePrice({ ...service, variants: [item] }, item.name, membershipSegment).price)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </div>
+        <UserCartToggle added={selected} onChange={(next) => onToggle(service.id, next)} label={service.name} className="z-[1]" />
       </motion.div>
-      </div>
     </li>
   );
 });
@@ -201,10 +215,11 @@ const ServiceCard = memo(function ServiceCard({ service, selected, priced, varia
  * add/remove control per card. Cards share a layoutId with the details dialog (desktop) so opening
  * details expands the card in place; `expandedId` hides the source card while it is expanded.
  */
-export function CustomerServicePicker({ services, loading, selectedIds, pricedServices, variantSelections, membershipSegment, expandedId, onToggle, onSelectVariant, onOpenDetails }) {
+export function CustomerServicePicker({ services, loading, selectedIds, pricedServices, variantSelections, membershipSegment, expandedId, onToggle, onSelectVariant, onOpenDetails, defaultAudience = "ALL" }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("ALL");
-  const [audience, setAudience] = useState("ALL");
+  // `defaultAudience` (WOMEN | MEN | ALL): reception presets it from the walk-in's gender.
+  const [audience, setAudience] = useState(defaultAudience);
   const [child, setChild] = useState("ALL");
   // Options picked on cards that are not in the booking yet; the booking's own choice wins once added.
   const [localChoice, setLocalChoice] = useState({});
@@ -242,6 +257,18 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
     });
   }, [category, child, deferredQuery, audience, services]);
 
+  // "All" with no search reads as a salon menu: one titled section per category, in catalog order.
+  const groups = useMemo(() => {
+    if (category !== "ALL" || deferredQuery.trim()) return [{ key: "flat", title: null, items: visible }];
+    const byKey = new Map();
+    for (const service of visible) {
+      const key = normalize(service.category, "GENERAL");
+      if (!byKey.has(key)) byKey.set(key, []);
+      byKey.get(key).push(service);
+    }
+    return [...byKey.entries()].map(([key, items]) => ({ key, title: titleCase(key), items }));
+  }, [category, deferredQuery, visible]);
+
   const variantFor = (service) => variantSelections?.[service.id] ?? localChoice[service.id] ?? "";
   const handleSelectVariant = (serviceId, name) => {
     setLocalChoice((current) => ({ ...current, [serviceId]: name }));
@@ -268,9 +295,9 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search services"
+          placeholder={`Search ${services.length || ""} services`.replace("  ", " ")}
           aria-label="Search services"
-          className="h-12 w-full rounded-full bg-card pr-12 pl-12 text-base shadow-soft ring-1 ring-inset ring-border/70 outline-none transition-shadow focus-visible:shadow-glow focus-visible:ring-portal/50"
+          className="surface-card h-12 w-full rounded-full pr-12 pl-12 text-base outline-none transition-shadow placeholder:text-ink-neutral focus-visible:shadow-[0_0_0_2px_hsl(var(--portal-accent)/0.5)]"
         />
         <AnimatePresence>
           {query ? (
@@ -292,22 +319,16 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
 
       {audiences.length ? (
         <LayoutGroup id="svc-audience">
-          <div className="no-scrollbar -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] py-0.5" role="group" aria-label="Who is it for">
-            {audiences.map((item) => (
-              <FilterChip
-                key={item.value}
-                layoutGroup="svc-audience"
-                icon={item.icon}
-                active={audience === item.value}
-                onClick={() => {
-                  setAudience(item.value);
-                  setChild("ALL");
-                }}
-              >
-                {item.label}
-              </FilterChip>
-            ))}
-          </div>
+          <Segmented
+            items={audiences}
+            value={audience}
+            label="Who is it for"
+            layoutGroup="svc-audience"
+            onChange={(value) => {
+              setAudience(value);
+              setChild("ALL");
+            }}
+          />
         </LayoutGroup>
       ) : null}
 
@@ -343,43 +364,56 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
       ) : null}
 
       {loading && !services.length ? (
-        <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 2xl:grid-cols-4" aria-label="Loading services">
-          {Array.from({ length: 6 }, (_, i) => (
-            <li key={i} className="overflow-hidden rounded-card bg-card ring-1 ring-inset ring-border/60">
-              <SkeletonShimmer className="aspect-[4/3] w-full rounded-none" />
-              <div className="space-y-2 p-4">
+        <ul className="grid gap-2.5 xl:grid-cols-2" aria-label="Loading services">
+          {Array.from({ length: 8 }, (_, i) => (
+            <li key={i} className="surface-card flex items-center gap-3 rounded-[20px] p-2.5 pr-3">
+              <SkeletonShimmer className="size-16 shrink-0 rounded-[14px]" />
+              <div className="flex-1 space-y-2">
                 <SkeletonShimmer className="h-4 w-3/4" />
-                <SkeletonShimmer className="h-5 w-1/3" />
+                <SkeletonShimmer className="h-4 w-1/3" />
               </div>
+              <SkeletonShimmer className="size-11 shrink-0 rounded-full" />
             </li>
           ))}
         </ul>
       ) : visible.length ? (
-        <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 2xl:grid-cols-4">
-            {visible.map((service, index) => (
-              <ServiceCard
-                key={service.id}
-                index={index}
-                service={service}
-                selected={selected.has(service.id)}
-                hidden={expandedId === service.id}
-                priced={pricedById.get(service.id)}
-                variant={variantFor(service)}
-                membershipSegment={membershipSegment}
-                onSelectVariant={handleSelectVariant}
-                onToggle={handleToggle}
-                onOpenDetails={onOpenDetails}
-                onOpenPhotos={openPhotos}
-              />
-            ))}
-        </ul>
+        <div className="space-y-7">
+          {groups.map((group) => (
+            <section key={group.key} aria-label={group.title ?? "Services"}>
+              {group.title ? (
+                <h3 className="section-title mb-3 flex items-baseline gap-2">
+                  {group.title}
+                  <span className="font-sans text-caption font-semibold text-ink-neutral">{group.items.length}</span>
+                </h3>
+              ) : null}
+              <ul className="grid gap-2.5 xl:grid-cols-2">
+                {group.items.map((service, index) => (
+                  <ServiceRow
+                    key={service.id}
+                    index={index}
+                    service={service}
+                    selected={selected.has(service.id)}
+                    hidden={expandedId === service.id}
+                    priced={pricedById.get(service.id)}
+                    variant={variantFor(service)}
+                    membershipSegment={membershipSegment}
+                    onSelectVariant={handleSelectVariant}
+                    onToggle={handleToggle}
+                    onOpenDetails={onOpenDetails}
+                    onOpenPhotos={openPhotos}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       ) : (
         <EmptyState
           illustration="search"
           title="No matching services"
           compact
           action={
-            <button type="button" onClick={clearFilters} className="inline-flex h-11 items-center gap-2 rounded-control px-4 text-sm font-semibold text-portal hover:bg-portal/10">
+            <button type="button" onClick={clearFilters} className="inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold text-portal hover:bg-portal/10">
               <Sparkles className="size-4" aria-hidden /> Clear filters
             </button>
           }

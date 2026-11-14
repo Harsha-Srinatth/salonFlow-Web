@@ -1,6 +1,28 @@
 "use client"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { CalendarClock, CalendarDays, CircleCheck, CircleDashed, Crown, Eye, Gift, Hourglass, Layers, Pencil, Percent, Plus, Search, Sparkles, Tag, TimerOff, Trash2, Users, X } from "lucide-react"
+import {
+  CalendarDots as CalendarClock,
+  CalendarBlank as CalendarDays,
+  CheckCircle as CircleCheck,
+  CircleDashed,
+  Copy,
+  Crown,
+  Eye,
+  Gift,
+  Hourglass,
+  Stack as Layers,
+  PencilSimple as Pencil,
+  Percent,
+  Plus,
+  MagnifyingGlass as Search,
+  Scissors,
+  Sparkle as Sparkles,
+  Tag,
+  CalendarX as TimerOff,
+  Trash as Trash2,
+  Users,
+  X,
+} from "@phosphor-icons/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { AnimatedTabBar, ButtonLoadingMorph, ErrorState, IconButton, StatCard, TONE_CLASSES } from "@/components/kit"
@@ -13,6 +35,7 @@ import { ErrorBanner } from "@/admin/components/error-banner"
 import { FilterTabs } from "@/admin/components/filter-tabs"
 import { emptyForm, formFromOffer, OfferEditor, payloadFromForm, SEGMENT_META, TYPE_META } from "@/admin/components/offer-editor"
 import { SkeletonCards } from "@/admin/components/skeleton"
+import { SlideOver } from "@/admin/components/slide-over"
 import { Switch } from "@/admin/components/switch"
 import { ToneChip } from "@/admin/components/tone-chip"
 import { getFirebaseIdToken } from "@/lib/auth/auth-client"
@@ -73,7 +96,7 @@ const SOURCE_META = {
   GLOBAL_DISCOUNT: { icon: Percent, title: "Sitewide offer", tone: TONE_CLASSES.primary },
 }
 
-function OfferCard({ offer, index, busy, onToggle, onEdit, onDelete }) {
+function OfferCard({ offer, index, busy, onOpen, onToggle, onEdit, onDelete }) {
   const reduce = useReducedMotion()
   const meta = TYPE_META[offer.type]
   const Icon = meta.icon
@@ -87,21 +110,22 @@ function OfferCard({ offer, index, busy, onToggle, onEdit, onDelete }) {
       exit={{ opacity: 0, scale: 0.96 }}
       whileHover={reduce ? undefined : interaction.cardHover}
       transition={{ ...spring.soft, delay: Math.min(index, 10) * 0.04 }}
-      className={cn("flex flex-col gap-4 rounded-card border border-border/60 bg-card p-4 shadow-soft transition-shadow hover:shadow-lift", (offer.status === "ended" || offer.status === "off") && "opacity-75")}
+      className={cn("surface-card surface-card-hover relative flex flex-col gap-4 rounded-card p-4", (offer.status === "ended" || offer.status === "off") && "opacity-75")}
     >
-      <div className="flex items-start justify-between gap-3">
+      <button type="button" onClick={() => onOpen(offer)} aria-label={`${offer.title}: details`} className="card-hit" />
+      <div className="pointer-events-none flex items-start justify-between gap-3">
         <span title={meta.label} className={cn("grid size-11 shrink-0 place-items-center rounded-2xl ring-1 ring-inset", meta.tone)}>
           <Icon className="size-5" aria-hidden />
           <span className="sr-only">{meta.label}</span>
         </span>
         <div className="text-right">
-          <p className="font-display text-3xl leading-none font-bold tracking-tight tabular-nums">{offer.type === "COMBO" ? inr(offer.offerPrice) : `${offer.discountPercent}%`}</p>
-          {offer.type === "COMBO" && offer.savings ? <p className="mt-1 text-caption font-semibold text-ink-success">Saves {inr(offer.savings)}</p> : offer.type !== "COMBO" ? <p className="mt-1 text-micro font-semibold uppercase text-ink-neutral">off</p> : null}
+          <p className="font-num text-3xl leading-none font-semibold tracking-tight tabular-nums">{offer.type === "COMBO" ? inr(offer.offerPrice) : `${offer.discountPercent}%`}</p>
+          {offer.type === "COMBO" && offer.savings ? <p className="mt-1 text-caption font-semibold text-ink-success">Saves {inr(offer.savings)}</p> : offer.type !== "COMBO" ? <p className="mt-1 text-micro font-semibold text-ink-neutral">off</p> : null}
         </div>
       </div>
 
-      <div className="min-w-0">
-        <h3 className="truncate font-display text-headline font-semibold">{offer.title}</h3>
+      <div className="pointer-events-none min-w-0">
+        <h3 className="truncate font-display text-headline">{offer.title}</h3>
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
           {seg ? (
             <ToneChip tone="plum" icon={seg.icon} size="sm">
@@ -128,7 +152,7 @@ function OfferCard({ offer, index, busy, onToggle, onEdit, onDelete }) {
       </div>
 
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/50 pt-3">
-        <div className="min-w-0 space-y-1">
+        <div className="pointer-events-none min-w-0 space-y-1">
           <ToneChip tone={st.tone} icon={st.icon} size="sm">
             {st.label}
           </ToneChip>
@@ -136,7 +160,7 @@ function OfferCard({ offer, index, busy, onToggle, onEdit, onDelete }) {
             <CalendarDays className="size-3.5" aria-hidden /> {whenLabel(offer, offer.status)}
           </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="card-above flex items-center gap-1">
           <Switch checked={offer.isEnabled} onChange={() => onToggle(offer)} disabled={busy} label={offer.isEnabled ? `Turn off ${offer.title}` : `Turn on ${offer.title}`} />
           <IconButton icon={Pencil} label={`Edit ${offer.title}`} disabled={busy} onClick={() => onEdit(offer)} />
           <IconButton icon={Trash2} label={`Delete ${offer.title}`} disabled={busy} className="text-ink-destructive" onClick={() => onDelete(offer)} />
@@ -172,6 +196,166 @@ function PreviewCard({ item, index }) {
   )
 }
 
+
+const DAY_MS = 86_400_000
+
+/** Where the offer is in its run: a bar from start to end with "ends in n days". */
+function ScheduleBar({ offer, now }) {
+  const start = offer.startAt ? new Date(offer.startAt).getTime() : null
+  const end = offer.endAt ? new Date(offer.endAt).getTime() : null
+  let pct = null
+  let note = "Runs until you turn it off"
+  if (offer.status === "off") note = "Turned off. Customers don't see it."
+  else if (offer.status === "scheduled" && start) note = `Starts in ${Math.max(1, Math.ceil((start - now) / DAY_MS))} days`
+  else if (offer.status === "ended") note = "This offer has ended"
+  else if (end) {
+    const left = Math.max(0, Math.ceil((end - now) / DAY_MS))
+    note = left <= 1 ? "Ends today" : `Ends in ${left} days`
+    if (start && end > start) pct = Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100))
+  }
+  return (
+    <div className="rounded-2xl surface-well p-4">
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <span className="font-semibold">{note}</span>
+        <ToneChip tone={STATUS[offer.status].tone} icon={STATUS[offer.status].icon} size="sm">
+          {STATUS[offer.status].label}
+        </ToneChip>
+      </div>
+      {pct != null ? (
+        <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="Time elapsed">
+          <motion.div className="h-full rounded-full bg-portal" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={spring.soft} />
+        </div>
+      ) : null}
+      <div className="mt-2 flex justify-between text-caption text-ink-neutral">
+        <span>{start ? `From ${dayLabel(offer.startAt)}` : "Started right away"}</span>
+        <span>{end ? `Until ${dayLabel(offer.endAt)}` : "No end date"}</span>
+      </div>
+    </div>
+  )
+}
+
+function PriceRow({ name, base, final, sub }) {
+  const discounted = Number(final) < Number(base)
+  return (
+    <li className="flex items-center gap-3 py-2.5">
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-ink-neutral">
+        <Scissors className="size-4" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold">{name}</span>
+        {sub ? <span className="block text-caption text-ink-neutral">{sub}</span> : null}
+      </span>
+      <span className="text-right text-sm tabular-nums">
+        <span className="block font-semibold">{inr(final)}</span>
+        {discounted ? <span className="block text-caption text-ink-neutral line-through">{inr(base)}</span> : null}
+      </span>
+    </li>
+  )
+}
+
+/** Everything about one offer in one place, with the same actions as the card. */
+function OfferDetail({ offer, now, services, servicesById, busy, onClose, onToggle, onEdit, onDuplicate, onDelete }) {
+  if (!offer) return null
+  const meta = TYPE_META[offer.type]
+  const pct = Number(offer.discountPercent ?? 0)
+  const priced = (svc) => Math.round(Number(svc?.basePrice ?? 0) * (1 - pct / 100))
+  let rows = []
+  let footnote = ""
+  if (offer.type === "COMBO") {
+    rows = (offer.serviceIds ?? []).map((id) => servicesById.get(id)).filter(Boolean).map((svc) => ({ id: svc.id, name: svc.name, base: svc.basePrice, final: svc.basePrice }))
+  } else if (offer.type === "GLOBAL") {
+    const list = [...services].sort((a, b) => Number(b.basePrice ?? 0) - Number(a.basePrice ?? 0))
+    rows = list.slice(0, 6).map((svc) => ({ id: svc.id, name: svc.name, base: svc.basePrice, final: priced(svc) }))
+    footnote = services.length > 6 ? `And ${services.length - 6} more services. A service's own offer wins if it's bigger.` : "A service's own offer wins if it's bigger."
+  } else {
+    const svc = servicesById.get(offer.serviceId)
+    if (svc) rows = [{ id: svc.id, name: svc.name, base: svc.basePrice, final: priced(svc), sub: svc.category ? `${svc.category}`.toLowerCase().replace(/^./, (c) => c.toUpperCase()) : "" }]
+  }
+  const comboActual = offer.type === "COMBO" ? rows.reduce((sum, r) => sum + Number(r.base ?? 0), 0) : 0
+  const comboPct = comboActual ? Math.round((1 - Number(offer.offerPrice ?? 0) / comboActual) * 100) : 0
+  const audience =
+    offer.type === "MEMBERSHIP"
+      ? [offer.membershipSegment]
+      : offer.type === "COMBO"
+        ? offer.visibleSegments ?? []
+        : ["FREE", "BASIC", "PREMIUM"]
+  const Icon = meta.icon
+  return (
+    <SlideOver
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={offer.title}
+      description={`${meta.label} offer`}
+      icon={Icon}
+      size="lg"
+      footer={
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <label className="mr-auto flex items-center gap-2.5 text-sm font-semibold">
+            <Switch checked={offer.isEnabled} onChange={() => onToggle(offer)} disabled={busy} label={offer.isEnabled ? "Turn off" : "Turn on"} />
+            {offer.isEnabled ? "On" : "Off"}
+          </label>
+          <IconButton icon={Trash2} label="Delete" disabled={busy} className="text-ink-destructive" onClick={() => onDelete(offer)} />
+          {offer.type === "COMBO" ? (
+            <ButtonLoadingMorph variant="outline" icon={Copy} onClick={() => onDuplicate(offer)} disabled={busy}>
+              Duplicate
+            </ButtonLoadingMorph>
+          ) : null}
+          <ButtonLoadingMorph icon={Pencil} onClick={() => onEdit(offer)} disabled={busy}>
+            Edit
+          </ButtonLoadingMorph>
+        </div>
+      }
+    >
+      <div className="space-y-5">
+        <div className="surface-lacquer relative overflow-hidden rounded-card p-5">
+          <p className="text-sm opacity-80">{offer.type === "COMBO" ? "Bundle price" : "Discount"}</p>
+          <p className="mt-1 font-num text-[2.75rem] leading-none font-semibold tabular-nums">{offer.type === "COMBO" ? inr(offer.offerPrice) : `${pct}% off`}</p>
+          {offer.type === "COMBO" && comboActual ? (
+            <p className="mt-2 text-sm opacity-90">
+              <span className="line-through opacity-70">{inr(comboActual)}</span> booked separately, saves {inr(Math.max(0, comboActual - Number(offer.offerPrice ?? 0)))}
+              {comboPct > 0 ? ` (${comboPct}%)` : ""}
+            </p>
+          ) : (
+            <p className="mt-2 text-sm opacity-90">{meta.short}</p>
+          )}
+          {offer.description ? <p className="mt-3 max-w-prose text-sm opacity-90">{offer.description}</p> : null}
+        </div>
+
+        <ScheduleBar offer={offer} now={now} />
+
+        <section>
+          <h3 className="section-title">Who sees it</h3>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {audience.map((sg) => {
+              const m = SEGMENT_META[sg]
+              if (!m) return null
+              return (
+                <ToneChip key={sg} tone={offer.type === "MEMBERSHIP" ? "plum" : "neutral"} icon={m.icon} size="sm">
+                  {sg === "FREE" ? "Customers without a plan" : `${m.label} members`}
+                </ToneChip>
+              )
+            })}
+          </div>
+        </section>
+
+        <section>
+          <h3 className="section-title">{offer.type === "COMBO" ? `Included services (${rows.length})` : offer.type === "GLOBAL" ? "Prices customers see" : "Price customers see"}</h3>
+          {rows.length ? (
+            <ul className="mt-1 divide-y divide-border/60">
+              {rows.map((r) => (
+                <PriceRow key={r.id} name={r.name} base={r.base} final={r.final} sub={r.sub} />
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-ink-neutral">The service for this offer is no longer on the menu.</p>
+          )}
+          {footnote ? <p className="mt-2 text-caption text-ink-neutral">{footnote}</p> : null}
+        </section>
+      </div>
+    </SlideOver>
+  )
+}
+
 export default function OfferCenterPage() {
   const { ask, confirmSheet } = useConfirm()
   const [params, setParams] = useSearchParams()
@@ -184,6 +368,7 @@ export default function OfferCenterPage() {
   const [showEnded, setShowEnded] = useState(false)
   const [editor, setEditor] = useState({ open: false, form: null })
   const [busy, setBusy] = useState(false)
+  const [detailKey, setDetailKey] = useState(null) // "TYPE-id" of the offer open in the detail panel
   const [previewSearch, setPreviewSearch] = useState("")
   const [onlyDiscounted, setOnlyDiscounted] = useState(true)
   const previewSegmentRef = useRef("FREE")
@@ -313,7 +498,17 @@ export default function OfferCenterPage() {
   }
 
   const openNew = (type) => setEditor({ open: true, form: type ? emptyForm(type) : null })
-  const openEdit = (offer) => setEditor({ open: true, form: formFromOffer(offer.type, offer) })
+  const openEdit = (offer) => {
+    setDetailKey(null)
+    setEditor({ open: true, form: formFromOffer(offer.type, offer) })
+  }
+  // A copy starts switched off so it never goes live by accident.
+  const duplicateOffer = (offer) => {
+    setDetailKey(null)
+    const form = formFromOffer(offer.type, offer)
+    setEditor({ open: true, form: { ...form, id: undefined, name: `${form.name} (copy)`, isEnabled: false } })
+  }
+  const detailOffer = detailKey ? offers.find((o) => `${o.type}-${o.id}` === detailKey) ?? null : null
 
   async function changeSegment(segment) {
     try {
@@ -355,7 +550,7 @@ export default function OfferCenterPage() {
       <div className="space-y-5">
         <ErrorBanner message={offers.length ? loadError : ""} onRetry={() => reloadAll()} />
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="stat-strip grid-cols-2 lg:grid-cols-4">
           <StatCard icon={Percent} label="Live discounts" value={d.activeDiscounts ?? 0} tone="primary" loading={firstLoad && !loadError} />
           <StatCard icon={Gift} label="Live combos" value={d.activeCombos ?? 0} tone="info" loading={firstLoad && !loadError} />
           <StatCard icon={Crown} label="Member offers" value={(d.premiumOffers ?? 0) + (d.basicOffers ?? 0) + (d.freeOffers ?? 0)} tone="plum" loading={firstLoad && !loadError} />
@@ -394,7 +589,16 @@ export default function OfferCenterPage() {
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     <AnimatePresence mode="popLayout">
                       {visibleOffers.map((offer, index) => (
-                        <OfferCard key={`${offer.type}-${offer.id}`} offer={offer} index={index} busy={busy} onToggle={toggleOffer} onEdit={openEdit} onDelete={deleteOffer} />
+                        <OfferCard
+                          key={`${offer.type}-${offer.id}`}
+                          offer={offer}
+                          index={index}
+                          busy={busy}
+                          onOpen={(o) => setDetailKey(`${o.type}-${o.id}`)}
+                          onToggle={toggleOffer}
+                          onEdit={openEdit}
+                          onDelete={deleteOffer}
+                        />
                       ))}
                     </AnimatePresence>
                   </div>
@@ -410,7 +614,7 @@ export default function OfferCenterPage() {
                     <input value={previewSearch} onChange={(e) => setPreviewSearch(e.target.value)} placeholder="Search" className="h-11 w-full rounded-control bg-card pr-10 pl-10 text-sm shadow-soft ring-1 ring-inset ring-border/60 outline-none placeholder:text-ink-neutral focus-visible:ring-2 focus-visible:ring-portal" />
                     {previewSearch ? (
                       <button type="button" aria-label="Clear search" onClick={() => setPreviewSearch("")} className="tap absolute top-1/2 right-3 grid size-6 -translate-y-1/2 place-items-center rounded-full bg-muted">
-                        <X className="size-3.5" aria-hidden />
+                        <X className="size-3.5" weight="bold" aria-hidden />
                       </button>
                     ) : null}
                   </label>
@@ -435,7 +639,15 @@ export default function OfferCenterPage() {
                 {previewCombos.length ? (
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {previewCombos.map((c) => (
-                      <motion.div key={c.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={spring.soft} className="rounded-card border border-info/30 bg-info/8 p-4 shadow-soft">
+                      <motion.button
+                        type="button"
+                        key={c.id}
+                        onClick={() => setDetailKey(`COMBO-${c.id}`)}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={spring.soft}
+                        className="rounded-card border border-info/30 bg-info/8 p-4 text-left shadow-soft transition-shadow hover:shadow-lift"
+                      >
                         <div className="flex items-center gap-2">
                           <span className={cn("grid size-9 place-items-center rounded-xl ring-1 ring-inset", TONE_CLASSES.info)}>
                             <Gift className="size-[18px]" aria-hidden />
@@ -443,7 +655,7 @@ export default function OfferCenterPage() {
                           <p className="truncate font-display font-semibold">{c.name}</p>
                         </div>
                         <p className="mt-3 flex items-baseline gap-2">
-                          <span className="font-display text-2xl font-bold tabular-nums">{inr(c.offerPrice)}</span>
+                          <span className="font-num text-2xl font-semibold tabular-nums">{inr(c.offerPrice)}</span>
                           <span className="text-sm text-ink-neutral line-through tabular-nums">{inr(c.actual)}</span>
                           {c.savings ? (
                             <ToneChip tone="success" size="sm" className="ml-auto">
@@ -451,7 +663,7 @@ export default function OfferCenterPage() {
                             </ToneChip>
                           ) : null}
                         </p>
-                      </motion.div>
+                      </motion.button>
                     ))}
                   </div>
                 ) : null}
@@ -473,6 +685,21 @@ export default function OfferCenterPage() {
         </AnimatePresence>
       </div>
 
+      <OfferDetail
+        offer={detailOffer}
+        now={now}
+        services={center.services ?? []}
+        servicesById={servicesById}
+        busy={busy}
+        onClose={() => setDetailKey(null)}
+        onToggle={toggleOffer}
+        onEdit={openEdit}
+        onDuplicate={duplicateOffer}
+        onDelete={(o) => {
+          setDetailKey(null)
+          deleteOffer(o)
+        }}
+      />
       <OfferEditor open={editor.open} onOpenChange={(open) => setEditor((e) => ({ ...e, open }))} services={center.services ?? []} initial={editor.form} existingGlobal={center.globalDiscount} onSubmit={saveOffer} />
       {confirmSheet}
     </AdminLayout>

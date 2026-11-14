@@ -65,13 +65,13 @@ export function BrushChart({ data, className }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap gap-x-8 gap-y-2">
           <div>
-            <p className="text-micro font-semibold uppercase text-ink-neutral">
+            <p className="text-micro font-semibold text-ink-neutral">
               {fmt(visible[0])} – {fmt(visible[visible.length - 1])} · net
             </p>
             <AnimatedCounter value={totals.net} format={inr} className="font-display text-2xl font-bold tracking-tight" />
           </div>
           <div>
-            <p className="text-micro font-semibold uppercase text-ink-neutral">Collected</p>
+            <p className="text-micro font-semibold text-ink-neutral">Collected</p>
             <AnimatedCounter value={totals.collected} format={inr} className="font-display text-2xl font-bold tracking-tight text-ink-neutral" />
           </div>
         </div>

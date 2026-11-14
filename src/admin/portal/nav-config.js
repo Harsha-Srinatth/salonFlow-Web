@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Calendar, Crown, Gift, KeyRound, LayoutDashboard, Mail, MessageSquareHeart, Scissors, Settings, Sparkles, UserPlus, UserRound, Users, Wallet } from "lucide-react";
+import { ChatsCircle, Pulse as Activity, ChartBar as BarChart3, CalendarBlank as Calendar, Crown, Gift, Key as KeyRound, SquaresFour as LayoutDashboard, EnvelopeSimple as Mail, ChatCircleText as MessageSquareHeart, Scissors, GearSix as Settings, Sparkle as Sparkles, UserPlus, UserCircle as UserRound, UsersThree as Users, Wallet } from "@phosphor-icons/react";
 
 /**
  * Admin navigation. Only flows that are implemented end-to-end are listed.
@@ -37,6 +37,7 @@ export const adminNavGroups = [
     label: "Insights",
     items: [
       { label: "Revenue", href: "/admin-dashboard/reports", icon: BarChart3, description: "Income, refunds, invoices" },
+      { label: "Messages", href: "/admin-dashboard/messages", icon: ChatsCircle, description: "Customer chats" },
       { label: "Feedback", href: "/admin-dashboard/feedback", icon: MessageSquareHeart, description: "Ratings and complaints" },
       { label: "Customers", href: "/admin-dashboard/customers", icon: UserRound, description: "Client roster" },
       { label: "Settings", href: "/admin-dashboard/settings", icon: Settings, description: "Business profile, salons, AI" },

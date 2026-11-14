@@ -9,15 +9,15 @@ import { useRipple } from "./ripple";
 export const BUTTON_VARIANTS = {
   primary: "bg-portal text-portal-foreground shadow-soft hover:shadow-glow",
   secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-  outline: "border border-border bg-card/60 text-foreground hover:bg-muted",
+  outline: "bg-card text-foreground shadow-[0_0_0_1px_hsl(var(--border))] hover:bg-muted",
   ghost: "text-foreground hover:bg-muted",
   danger: "bg-destructive text-destructive-foreground shadow-soft",
   gold: "bg-gold text-gold-foreground shadow-soft",
 };
 export const BUTTON_SIZES = {
-  sm: "h-9 px-3.5 text-sm gap-1.5 rounded-xl",
-  md: "h-11 px-5 text-sm gap-2 rounded-control",
-  lg: "h-13 px-7 text-base gap-2.5 rounded-control",
+  sm: "h-9 px-4 text-sm gap-1.5 rounded-full",
+  md: "h-11 px-5 text-sm gap-2 rounded-full",
+  lg: "h-13 px-7 text-[0.9375rem] gap-2.5 rounded-full",
 };
 
 const STATE_TONE = { success: "bg-success! text-success-foreground!", error: "bg-destructive! text-destructive-foreground!" };

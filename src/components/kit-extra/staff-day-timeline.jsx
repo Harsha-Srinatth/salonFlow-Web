@@ -47,7 +47,7 @@ export function StaffDayTimeline({ items = [], renderItem, nowMs, layoutGroupId,
                 className="relative flex items-center gap-3 py-1.5"
                 aria-label={`Now, ${salonTimeLabel(new Date(nowMs).toISOString())}`}
               >
-                <span className="w-16 shrink-0 text-right text-micro font-bold text-portal uppercase sm:w-[4.5rem]">Now</span>
+                <span className="w-16 shrink-0 text-right text-micro font-bold text-portal sm:w-[4.5rem]">Now</span>
                 <span aria-hidden className="relative z-[1] size-2.5 shrink-0 rounded-full bg-portal shadow-glow" />
                 <span aria-hidden className="h-0.5 flex-1 rounded-full bg-gradient-to-r from-portal to-transparent" />
               </motion.li>

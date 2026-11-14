@@ -1,5 +1,7 @@
-"use client";
-import { CalendarCheck, Gift, LogOut, Plus, UserPlus, Wifi, WifiOff } from "lucide-react";
+import { useMemo } from "react";
+import { IconContext, CalendarCheck, Gift, SignOut as LogOut, Plus, UserPlus, WifiHigh as Wifi, WifiSlash as WifiOff } from "@phosphor-icons/react";
+
+const ICON_STYLE = { weight: "duotone" };
 import { useLocation, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -7,6 +9,7 @@ import { FloatingActionButton, PortalShell, useAsyncAction, ButtonLoadingMorph }
 import { NotificationBell } from "@/components/shared/notification-bell";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
+import { useSupportUnread } from "@/lib/support-chat";
 import { adminNavItems, adminTabHrefs } from "./nav-config";
 import { useAdminCommands } from "./use-admin-commands";
 
@@ -87,12 +90,16 @@ function QuickActions() {
 export function AdminShell({ pageTitle, description, actions, slotRef, children }) {
   const { pathname } = useLocation();
   const { appUser } = useAuth();
+  const supportUnread = useSupportUnread("admin", appUser?.role === "ADMIN");
+  const nav = useMemo(() => adminNavItems.map((item) => (item.href === "/admin-dashboard/messages" && supportUnread ? { ...item, badge: supportUnread } : item)), [supportUnread]);
   const commands = useAdminCommands();
 
   return (
+   <IconContext.Provider value={ICON_STYLE}>
     <PortalShell
+      pageHeader="content"
       brand={{ name: "Sahasra", tagline: "Admin console", href: "/admin-dashboard" }}
-      nav={adminNavItems}
+      nav={nav}
       tabs={adminTabHrefs}
       title={pageTitle}
       subtitle={description}
@@ -111,5 +118,6 @@ export function AdminShell({ pageTitle, description, actions, slotRef, children 
     >
       {children}
     </PortalShell>
+   </IconContext.Provider>
   );
 }

@@ -38,6 +38,8 @@
   --font-sans: "Figtree", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", Roboto, sans-serif;
   --font-display: "Besley", ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  /* Every number (prices, stats, counts, times): Manrope's open, even figures. Figtree covers any missing glyph. */
+  --font-num: "Manrope", "Figtree", ui-sans-serif, system-ui, sans-serif;
 
   /* Admin-portal chart/status accents (additive — other portals untouched) */
   --color-chart-1: hsl(var(--chart-1));
@@ -168,7 +170,7 @@
     --admin-shadow-color: 152 30% 25%;
     --admin-sidebar-gradient: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(120 20% 98%) 100%);
     --admin-topbar-gradient: linear-gradient(90deg, hsl(0 0% 100% / 0.92) 0%, hsl(120 22% 97% / 0.92) 100%);
-    --admin-hero-gradient: linear-gradient(135deg, hsl(152 38% 32%) 0%, hsl(160 40% 26%) 55%, hsl(38 68% 45%) 130%);
+    --admin-hero-gradient: linear-gradient(165deg, hsl(36 10% 17%) 0%, hsl(30 8% 9%) 100%);
 
     /* ---- Design-system tokens (light, additive — palette above unchanged) ---- */
     --info: 204 62% 42%;
@@ -187,98 +189,114 @@
     --glass-alpha: 0.7;
     --glass-border: 150 30% 20% / 0.08;
     --glass-highlight: 0 0% 100% / 0.7;
-    --aurora-1: 152 45% 70%;
-    --aurora-2: 38 80% 76%;
-    --aurora-3: 165 40% 80%;
+    --aurora-1: 152 38% 74%;
+    --aurora-2: 150 28% 86%;
+    --aurora-3: 160 34% 80%;
     --aurora-opacity: 0.55;
     --grain-opacity: 0.045;
     --scrim: 150 30% 6% / 0.42;
+    --page-wash: 0.07;
+    /* Lacquer (hero surface): charcoal ink with a faint tint of the portal colour, lit by gold. */
+    --lacquer-deep: 0.08;
+    --lacquer-mid: 0.2;
+    --lacquer-glow: 42 70% 60%;
+    --lacquer-glow-alpha: 0.24;
+    --hairline: 150 20% 20% / 0.08;
+    --lacquer-base: 30 8% 9%;
   }
 
-  /* Dark mode — cool ink/slate surfaces, teal primary, indigo accent.
-     Gold survives only as --gold (stars, badges, member price). */
+  /* Dark mode — noir and gold (the palette from the original design, commit 223e58c):
+     neutral near-black surfaces, warm off-white text, gold as the one accent in every portal.
+     Status colours (success, destructive, info) stay distinct so meaning never depends on gold. */
   .dark {
     color-scheme: dark;
 
-    --background: 222 32% 7%;
-    --foreground: 214 32% 93%;
+    --background: 0 0% 7%;
+    --foreground: 45 18% 90%;
 
-    --card: 222 28% 10%;
-    --card-foreground: 214 32% 93%;
+    --card: 0 0% 10.5%;
+    --card-foreground: 45 18% 90%;
 
-    --popover: 222 27% 12%;
-    --popover-foreground: 214 32% 93%;
+    --popover: 0 0% 12%;
+    --popover-foreground: 45 18% 90%;
 
-    --primary: 170 58% 48%;
-    --primary-foreground: 222 45% 8%;
+    --primary: 43 74% 55%;
+    --primary-foreground: 0 0% 7%;
 
-    --secondary: 221 24% 15%;
-    --secondary-foreground: 214 28% 88%;
+    --secondary: 0 0% 15%;
+    --secondary-foreground: 45 18% 85%;
 
-    --muted: 221 24% 14%;
-    --muted-foreground: 216 18% 68%;
+    --muted: 0 0% 13.5%;
+    --muted-foreground: 40 8% 64%;
 
-    --accent: 236 82% 76%;
-    --accent-foreground: 230 45% 10%;
+    --accent: 43 74% 55%;
+    --accent-foreground: 0 0% 7%;
 
-    --border: 220 20% 20%;
-    --input: 220 20% 22%;
-    --ring: 170 58% 52%;
+    --border: 0 0% 18%;
+    --input: 0 0% 20%;
+    --ring: 43 74% 55%;
 
-    --destructive: 356 78% 66%;
-    --destructive-foreground: 222 45% 8%;
+    --destructive: 0 72% 64%;
+    --destructive-foreground: 0 0% 7%;
 
-    --success: 152 52% 50%;
-    --success-foreground: 222 45% 8%;
+    --success: 145 45% 52%;
+    --success-foreground: 0 0% 7%;
 
-    --warning: 36 88% 62%;
-    --warning-foreground: 222 45% 8%;
+    --warning: 38 92% 60%;
+    --warning-foreground: 0 0% 7%;
 
-    --error: 356 78% 66%;
-    --error-foreground: 222 45% 8%;
+    --error: 0 72% 64%;
+    --error-foreground: 0 0% 7%;
 
-    --sidebar: 222 30% 9%;
-    --sidebar-foreground: 214 32% 93%;
-    --sidebar-accent: 221 24% 15%;
-    --sidebar-accent-foreground: 214 32% 93%;
-    --sidebar-border: 220 20% 17%;
-    --sidebar-muted: 216 18% 66%;
-    --sidebar-active: 170 58% 52%;
+    --sidebar: 0 0% 8.5%;
+    --sidebar-foreground: 45 18% 90%;
+    --sidebar-accent: 0 0% 14%;
+    --sidebar-accent-foreground: 45 18% 90%;
+    --sidebar-border: 0 0% 15%;
+    --sidebar-muted: 40 8% 62%;
+    --sidebar-active: 43 74% 58%;
 
-    --chart-1: 170 58% 48%;
-    --chart-2: 236 82% 76%;
-    --chart-3: 204 80% 64%;
-    --chart-4: 280 60% 74%;
-    --chart-5: 350 75% 70%;
+    --chart-1: 43 74% 55%;
+    --chart-2: 30 55% 62%;
+    --chart-3: 200 45% 62%;
+    --chart-4: 150 38% 55%;
+    --chart-5: 0 60% 66%;
 
-    --admin-shadow-color: 225 60% 2%;
-    --admin-sidebar-gradient: linear-gradient(180deg, hsl(222 30% 10%) 0%, hsl(222 32% 8%) 100%);
-    --admin-topbar-gradient: linear-gradient(90deg, hsl(222 28% 10% / 0.88) 0%, hsl(222 30% 9% / 0.88) 100%);
-    --admin-hero-gradient: linear-gradient(135deg, hsl(222 34% 15%) 0%, hsl(224 34% 11%) 55%, hsl(186 55% 20%) 130%);
+    --admin-shadow-color: 0 0% 0%;
+    --admin-sidebar-gradient: linear-gradient(180deg, hsl(0 0% 9%) 0%, hsl(0 0% 7.5%) 100%);
+    --admin-topbar-gradient: linear-gradient(90deg, hsl(0 0% 9% / 0.88) 0%, hsl(0 0% 8% / 0.88) 100%);
+    --admin-hero-gradient: linear-gradient(165deg, hsl(40 16% 13%) 0%, hsl(0 0% 8%) 100%);
 
     /* ---- Design-system tokens (dark) — see src/DESIGN.md ---- */
-    --info: 204 80% 66%;
-    --plum: 280 62% 76%;
-    --gold: 43 74% 60%;
-    --gold-foreground: 30 50% 10%;
-    --ink-primary: 170 60% 62%;
-    --ink-success: 152 55% 62%;
-    --ink-warning: 38 92% 68%;
-    --ink-destructive: 356 85% 74%;
-    --ink-info: 204 85% 72%;
-    --ink-plum: 280 70% 80%;
-    --ink-neutral: 216 18% 72%;
-    --shadow-color: 225 60% 2%;
-    --glass-bg: 222 28% 12%;
-    --glass-alpha: 0.66;
-    --glass-border: 214 40% 90% / 0.08;
-    --glass-highlight: 214 60% 95% / 0.06;
-    --aurora-1: 170 62% 38%;
-    --aurora-2: 236 70% 52%;
-    --aurora-3: 204 70% 40%;
-    --aurora-opacity: 0.32;
-    --grain-opacity: 0.07;
-    --scrim: 225 50% 3% / 0.62;
+    --info: 204 70% 66%;
+    --plum: 280 48% 74%;
+    --gold: 43 74% 58%;
+    --gold-foreground: 0 0% 7%;
+    --ink-primary: 43 82% 64%;
+    --ink-success: 145 50% 62%;
+    --ink-warning: 40 92% 66%;
+    --ink-destructive: 0 80% 72%;
+    --ink-info: 204 80% 72%;
+    --ink-plum: 280 60% 80%;
+    --ink-neutral: 40 7% 66%;
+    --shadow-color: 0 0% 0%;
+    --glass-bg: 0 0% 11%;
+    --glass-alpha: 0.7;
+    --glass-border: 45 30% 90% / 0.08;
+    --glass-highlight: 45 40% 95% / 0.05;
+    --aurora-1: 43 46% 24%;
+    --aurora-2: 38 30% 16%;
+    --aurora-3: 30 20% 12%;
+    --aurora-opacity: 0.3;
+    --grain-opacity: 0.06;
+    --scrim: 0 0% 0% / 0.64;
+    --page-wash: 0.05;
+    --lacquer-deep: 0.06;
+    --lacquer-mid: 0.14;
+    --lacquer-glow: 43 74% 58%;
+    --lacquer-glow-alpha: 0.2;
+    --hairline: 45 30% 90% / 0.08;
+    --lacquer-base: 30 8% 8%;
   }
 
   /* Motion, layering and layout tokens shared by every portal (theme-independent). */
@@ -327,11 +345,8 @@
   [data-accent="indigo"] { --portal-accent: 234 50% 48%; --portal-accent-foreground: 0 0% 100%; }
   [data-accent="rose"] { --portal-accent: 346 55% 44%; --portal-accent-foreground: 0 0% 100%; }
   [data-accent="amber"] { --portal-accent: 28 75% 38%; --portal-accent-foreground: 0 0% 100%; }
-  .dark [data-accent="sage"], .dark[data-accent="sage"] { --portal-accent: 160 50% 52%; --portal-accent-foreground: 222 45% 8%; }
-  .dark [data-accent="teal"], .dark[data-accent="teal"] { --portal-accent: 182 62% 52%; --portal-accent-foreground: 222 45% 8%; }
-  .dark [data-accent="indigo"], .dark[data-accent="indigo"] { --portal-accent: 236 82% 76%; --portal-accent-foreground: 230 45% 10%; }
-  .dark [data-accent="rose"], .dark[data-accent="rose"] { --portal-accent: 346 80% 76%; --portal-accent-foreground: 222 45% 8%; }
-  .dark [data-accent="amber"], .dark[data-accent="amber"] { --portal-accent: 32 85% 66%; --portal-accent-foreground: 222 45% 8%; }
+  /* Dark mode: one accent for every portal (gold on noir). */
+  .dark [data-accent], .dark[data-accent] { --portal-accent: 43 74% 55%; --portal-accent-foreground: 0 0% 7%; }
 
   * {
     @apply border-border outline-ring/50;
@@ -356,13 +371,14 @@
 
   /* The page gradient lives on its own fixed, composited layer. `background-attachment: fixed`
      on body forced a full-viewport repaint on every scroll frame (the main source of scroll jank). */
+  /* One quiet wash from the top edge in the portal's own hue: no diagonal hue blends. */
   body::before {
     content: "";
     position: fixed;
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background-image: linear-gradient(135deg, hsl(var(--background)) 0%, hsl(var(--secondary)) 100%);
+    background-image: radial-gradient(120% 60% at 50% -10%, hsl(var(--portal-accent) / var(--page-wash)) 0%, transparent 60%);
     transform: translateZ(0);
   }
 
@@ -388,14 +404,6 @@
   html.portal-customer {
     --toast-top: 88px;
   }
-  /* Surfaces get the thin outline the original cards had. */
-  html.portal-customer main [class*="bg-card"]:not(button):not(a):not(span):not(input):not(textarea) {
-    border: 1px solid hsl(var(--border));
-  }
-  html.portal-customer main input[class*="bg-card"],
-  html.portal-customer main textarea[class*="bg-card"] {
-    border: 1px solid hsl(var(--border));
-  }
 }
 @media (max-width: 1023px) {
   html.portal-customer {
@@ -405,11 +413,14 @@
 
 @layer utilities {
   .text-gradient-primary {
-    @apply bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent;
+    background: linear-gradient(170deg, hsl(var(--primary)) 10%, color-mix(in oklab, hsl(var(--primary)) 70%, hsl(var(--foreground))) 90%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 
   .text-gradient-light {
-    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--accent)));
+    background: linear-gradient(170deg, hsl(var(--primary)) 10%, color-mix(in oklab, hsl(var(--primary)) 70%, hsl(var(--foreground))) 90%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -547,24 +558,24 @@
   --popover-foreground: hsl(150 28% 10%);
 }
 .dark .bklit-chart {
-  --foreground: hsl(214 32% 93%);
-  --muted-foreground: hsl(216 18% 68%);
-  --chart-1: hsl(170 58% 48%);
-  --chart-2: hsl(236 82% 76%);
-  --chart-3: hsl(204 80% 64%);
-  --chart-4: hsl(280 60% 74%);
-  --chart-5: hsl(350 75% 70%);
-  --chart-line-primary: hsl(170 58% 48%);
-  --chart-line-secondary: hsl(236 82% 76%);
-  --chart-grid: hsl(220 20% 20%);
-  --chart-foreground: hsl(214 32% 93%);
-  --chart-foreground-muted: hsl(216 18% 68%);
-  --chart-label: hsl(216 18% 72%);
-  --chart-background: hsl(222 28% 10%);
-  --chart-crosshair: hsl(236 82% 76%);
-  --chart-tooltip-background: hsl(222 27% 12%);
-  --popover: hsl(222 27% 12%);
-  --popover-foreground: hsl(214 32% 93%);
+  --foreground: hsl(45 18% 90%);
+  --muted-foreground: hsl(40 8% 64%);
+  --chart-1: hsl(43 74% 55%);
+  --chart-2: hsl(30 55% 62%);
+  --chart-3: hsl(200 45% 62%);
+  --chart-4: hsl(150 38% 55%);
+  --chart-5: hsl(0 60% 66%);
+  --chart-line-primary: hsl(43 74% 55%);
+  --chart-line-secondary: hsl(30 55% 62%);
+  --chart-grid: hsl(0 0% 18%);
+  --chart-foreground: hsl(45 18% 90%);
+  --chart-foreground-muted: hsl(40 8% 64%);
+  --chart-label: hsl(40 7% 66%);
+  --chart-background: hsl(0 0% 10.5%);
+  --chart-crosshair: hsl(43 74% 55%);
+  --chart-tooltip-background: hsl(0 0% 12%);
+  --popover: hsl(0 0% 12%);
+  --popover-foreground: hsl(45 18% 90%);
 }
 
 /* ---------- Glide pill (admin/components/glide-nav.jsx), ported from atom-v3 GlideNav ---------- */
@@ -667,7 +678,8 @@
   }
 }
 
-/* Aurora / gradient-mesh backdrop. Add .aurora-animated for slow drifting blobs (transform-only). */
+/* Aurora: a quiet tonal wash. One light source in the portal's hue (top right) and a faint brass
+   warmth (bottom left). No three-colour mesh: blending hues read as muddy on white cards. */
 @utility aurora {
   position: relative;
   isolation: isolate;
@@ -675,16 +687,12 @@
   &::before {
     content: "";
     position: absolute;
-    inset: -20%;
+    inset: 0;
     z-index: -1;
     pointer-events: none;
-    opacity: var(--aurora-opacity);
     background:
-      radial-gradient(48% 42% at 20% 25%, hsl(var(--aurora-1)) 0%, hsl(var(--aurora-1) / 0.45) 35%, transparent 78%),
-      radial-gradient(42% 38% at 80% 20%, hsl(var(--aurora-2)) 0%, hsl(var(--aurora-2) / 0.45) 35%, transparent 78%),
-      radial-gradient(54% 48% at 60% 85%, hsl(var(--aurora-3)) 0%, hsl(var(--aurora-3) / 0.45) 35%, transparent 78%);
-    /* No filter: blur() here — the wide gradient falloff gives the same softness without an
-       offscreen blur pass on every repaint of every card that uses it. */
+      radial-gradient(70% 90% at 100% 0%, hsl(var(--portal-accent) / 0.12) 0%, transparent 70%),
+      radial-gradient(60% 70% at 0% 100%, hsl(var(--gold) / 0.07) 0%, transparent 70%);
   }
 }
 @utility aurora-animated {
@@ -740,7 +748,7 @@
 
 /* Gradient text in the portal accent. */
 @utility text-gradient-portal {
-  background: linear-gradient(120deg, hsl(var(--portal-accent)), hsl(var(--accent)));
+  background: linear-gradient(170deg, hsl(var(--portal-accent)) 10%, color-mix(in oklab, hsl(var(--portal-accent)) 70%, hsl(var(--foreground))) 90%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -949,4 +957,136 @@
   background: hsl(var(--card));
   border: 1px solid hsl(var(--glass-border));
   box-shadow: var(--shadow-float), inset 0 1px 0 hsl(var(--glass-highlight));
+}
+
+
+/* =====================================================================
+   v2 surfaces and type (2026-11). Global: every portal picks these up.
+   ===================================================================== */
+
+/* Lacquer: the one hero surface per screen. The portal accent deepened in its own hue (never a
+   blend into another hue), lit from the top right, with a brass glow low on the left and grain.
+   White text is AA on it in both themes. */
+@utility surface-lacquer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: hsl(0 0% 100%);
+  background:
+    radial-gradient(90% 70% at 100% 0%, hsl(0 0% 100% / 0.14) 0%, transparent 60%),
+    radial-gradient(70% 80% at 0% 110%, hsl(var(--lacquer-glow) / var(--lacquer-glow-alpha)) 0%, transparent 65%),
+    linear-gradient(165deg,
+      color-mix(in oklab, hsl(var(--portal-accent)) calc(var(--lacquer-mid) * 100%), hsl(var(--lacquer-base))) 0%,
+      color-mix(in oklab, hsl(var(--portal-accent)) calc(var(--lacquer-deep) * 100%), hsl(var(--lacquer-base))) 100%);
+  box-shadow: 0 1px 0 hsl(0 0% 100% / 0.12) inset, 0 18px 40px -22px color-mix(in oklab, hsl(var(--portal-accent)) 60%, black);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: 0.09;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+}
+:where(.dark) .surface-lacquer { box-shadow: 0 1px 0 hsl(0 0% 100% / 0.08) inset, 0 0 0 1px hsl(var(--portal-accent) / 0.16), 0 18px 40px -22px black; }
+
+/* Paper card: drawn by light (a hairline ring + soft shadow), not a hard border. */
+@utility surface-card {
+  background: hsl(var(--card));
+  box-shadow: 0 0 0 1px hsl(var(--hairline)), 0 1px 2px hsl(var(--shadow-color) / 0.04), 0 10px 28px -18px hsl(var(--shadow-color) / 0.18);
+}
+/* Anything you can tap that looks like a card: lifts and picks up an accent edge on hover, presses in on tap. */
+@utility surface-card-hover {
+  cursor: pointer;
+  transition: box-shadow 280ms var(--ease-out-expo), transform 320ms var(--ease-spring), background-color 200ms ease;
+  @media (hover: hover) {
+    &:hover { transform: translate3d(0, -2px, 0); box-shadow: 0 0 0 1px hsl(var(--portal-accent) / 0.28), 0 2px 4px hsl(var(--shadow-color) / 0.05), 0 20px 40px -20px hsl(var(--shadow-color) / 0.32); }
+  }
+  &:active { transform: translate3d(0, 0, 0) scale(0.985); transition-duration: 120ms; }
+  &:focus-visible, &:has(> .card-hit:focus-visible) { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .surface-card-hover, .surface-card-hover:hover, .surface-card-hover:active { transform: none; }
+}
+/* Whole-card click target that sits under the card's own buttons (they get .card-above). */
+.card-hit { position: absolute; inset: 0; z-index: 0; border-radius: inherit; outline: none; }
+.card-above { position: relative; z-index: 1; }
+/* Sunken well: inputs, inline stat strips, code boxes. */
+@utility surface-well {
+  background: hsl(var(--muted) / 0.7);
+  box-shadow: inset 0 0 0 1px hsl(var(--hairline));
+}
+
+/* Type, after atom-v3: Besley 400 names things (titles, key numbers) with tight tracking; Figtree
+   explains. Unlayered on purpose so old `font-bold` on display text no longer shouts. */
+h1, h2, h3, h4, h5, h6, .font-display {
+  font-weight: 420;
+  letter-spacing: -0.018em;
+  font-optical-sizing: auto;
+}
+.text-display-2xl, .text-display-xl, .text-display-lg { letter-spacing: -0.03em; }
+.font-display.tabular-nums, .tabular-nums.font-display { font-variant-numeric: lining-nums tabular-nums; }
+
+/* Page heading inside the content (PortalShell pageHeader="content"). */
+.page-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.875rem, 1.45rem + 1.6vw, 2.625rem);
+  line-height: 1.08;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+.page-lede {
+  margin-top: 0.375rem;
+  max-width: 60ch;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: hsl(var(--ink-neutral));
+  text-wrap: pretty;
+}
+
+/* Overline for a section: sentence case, Figtree 600, never all caps. */
+.section-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.3125rem;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+/* Numbers everywhere: anything marked tabular-nums (prices, stats, counters, times, tickets), rolling
+   numbers and the .font-num utility use Manrope with tabular, lining figures. Unlayered so it wins over
+   font-display on the same element; display-sized numbers get a confident 600 with tight tracking. */
+.tabular-nums, number-flow-react, .font-num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  letter-spacing: -0.01em;
+}
+:is(.font-display, h1, h2, h3, h4, h5, h6):is(.tabular-nums, number-flow-react, .font-num),
+.font-display .tabular-nums, .font-display number-flow-react {
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+/* Empty-state orbit: one slow, linear turn (a spin is the one place linear is right). */
+.kit-orbit { animation: kit-spin 36s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .kit-orbit { animation: none; } }
+
+/* A group of StatCards as one divided strip (instead of a box per number). Each cell draws a 1px line
+   to its right and below; the strip clips the ones on its outer edge, and an odd last row stays clean. */
+@utility stat-strip {
+  --strip-lines: 1px 0 0 0 hsl(var(--border) / 0.75), 0 1px 0 0 hsl(var(--border) / 0.75);
+  display: grid;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: hsl(var(--card));
+  box-shadow: 0 0 0 1px hsl(var(--hairline)), 0 10px 28px -18px hsl(var(--shadow-color) / 0.18);
+  & > :is(*, .surface-card, .surface-card-hover:hover) { min-width: 0; border-radius: 0; box-shadow: var(--strip-lines); }
+  & > * :is(.surface-card, .surface-card-hover:hover) { box-shadow: none; }
+  & :is(.surface-card) { border-radius: 0; background: transparent; height: 100%; }
+  & :is(.surface-card-hover):hover { transform: none; background: hsl(var(--portal-accent) / 0.05); }
 }

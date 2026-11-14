@@ -35,7 +35,7 @@ function NotConfigured({ what }) {
 }
 
 function FooterHeading({ children }) {
-  return <h3 className="text-micro font-bold tracking-[0.14em] text-ink-neutral uppercase">{children}</h3>;
+  return <h3 className="text-micro font-bold text-ink-neutral">{children}</h3>;
 }
 
 const rowLink = "inline-flex min-h-11 items-center gap-3 rounded-xl text-sm transition-colors hover:text-ink-primary";

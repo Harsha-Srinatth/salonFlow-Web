@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowRight, Radio } from "lucide-react";
+import { ArrowRight, Broadcast as Radio } from "@phosphor-icons/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StatusChip } from "@/components/kit";
 import { spring } from "@/components/motion";

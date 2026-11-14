@@ -1,6 +1,7 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowUp, Bot, CircleAlert, Lightbulb, PenLine, PlugZap, Sparkles, Headset } from "lucide-react";
+import { Robot as Bot, WarningCircle as CircleAlert, Lightbulb, Sparkle as Sparkles, Headset } from "@phosphor-icons/react";
+import { ArrowUp, PenLine, PlugZap } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BrandDots, ErrorState, IconButton } from "@/components/kit";
 import { SkeletonText, spring } from "@/components/motion";

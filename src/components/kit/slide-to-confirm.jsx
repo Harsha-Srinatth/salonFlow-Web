@@ -9,6 +9,8 @@ const TONES = {
   primary: { track: "bg-portal/10", fill: "bg-portal", thumb: "bg-portal text-portal-foreground", text: "text-portal" },
   danger: { track: "bg-destructive/10", fill: "bg-destructive", thumb: "bg-destructive text-destructive-foreground", text: "text-ink-destructive" },
   gold: { track: "bg-gold/14", fill: "bg-gold", thumb: "bg-gold text-gold-foreground", text: "text-ink-warning" },
+  // On a lacquer (dark, coloured) surface.
+  light: { track: "bg-white/12 ring-1 ring-inset ring-white/20", fill: "bg-white/25", thumb: "bg-white text-[hsl(var(--lacquer-base))]", text: "text-white" },
 };
 const THUMB = 52;
 const PAD = 4;

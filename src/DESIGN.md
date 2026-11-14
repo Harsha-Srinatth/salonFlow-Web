@@ -348,3 +348,94 @@ Smile · blow-dry/keratin → Wind · hair/cut/style → Scissors · premium →
 
 ## 8. Bundle budget
 Entry chunk before this work: **187.1 KB gzip**; after: **176.8 KB gzip**. Heavy libraries (vaul, cmdk, embla, canvas-confetti, gsap, lenis, ogl) must only be reached from lazy route chunks or dynamic imports. If your PR grows the entry chunk by more than 5 KB gzip, say why.
+
+---
+
+## 9. v2 surfaces and type (2026-11-13; supersedes the gradient and display-weight rules above)
+- **No hue-blending gradients.** The green→blue (`portal-accent → ink-info`) and green→gold washes are gone.
+  The one hero surface per screen is **`surface-lacquer`**: the portal accent deepened in its own hue
+  (`color-mix` with `--lacquer-base`), a soft top-right light, a faint brass glow low-left, grain. White text.
+  It follows `data-accent`, so every portal gets its own lacquer. Use it **once per screen**, for the thing the screen is about.
+- `aurora` is now a quiet tonal wash (accent light top-right, faint gold bottom-left). `text-gradient-portal` is tonal.
+- Paper surfaces: **`surface-card`** (hairline ring + soft shadow, no hard border) and `surface-card-hover`; sunken
+  wells (inputs, stat strips, code boxes): **`surface-well`**.
+- **Type (from atom-v3):** Besley at ~400 names things (titles, key numbers) with tight tracking; Figtree explains.
+  An unlayered rule makes every `font-display` / `h1–h6` weight 420, so old `font-bold` no longer applies to Besley.
+  Page heading: `.page-title` + `.page-lede`; section heading: `.section-title`. No all-caps labels, no monospace,
+  no " · " joins in copy (use commas).
+- Controls are pills: `ButtonLoadingMorph` sizes are `rounded-full`; new buttons/inputs use `rounded-full`.
+- Several numbers in a row go in **one divided strip** (`surface-card grid divide-x`), not a box each.
+- `PortalShell pageHeader="content"` puts the title + lede in the page (the top bar keeps logo, search and actions;
+  the phone theme switch moves into the More sheet). The customer portal uses it; other portals switch when redesigned.
+- Phones: no `backdrop-filter` on coarse pointers (`pointer-coarse:backdrop-blur-none`) for bars and sheets.
+- `cn()` knows the type scale (`text-display-xl` etc. are font sizes), so they're no longer dropped next to a text colour.
+- Rolling numbers: `UserNumber` (`kit-extra/user-number.jsx`, `@number-flow/react`).
+- **Numbers: Manrope** (`--font-num`, `font-num`). Anything with `tabular-nums`, every `AnimatedCounter` and
+  `UserNumber`, uses it automatically (unlayered rule in globals.css); display-size numbers are 650 with tight tracking.
+  Mark any new number with `tabular-nums`. Besley stays for words only.
+- **Pop-ups:** `MorphDialog` and `SpringBottomSheet` share `kit/modal-header.jsx`: a tone-tinted glow, an icon
+  medallion with a one-time halo, a Besley title, and a round close button (sheets now always show one when
+  dismissible). The footer fades the content under it. `SpringBottomSheet` takes `tone`; desktop scrims blur.
+- **Actionable cards:** `surface-card-hover` lifts, picks up an accent edge and presses in. For a card that holds
+  its own buttons, put a `.card-hit` button first (whole-card target) and lift the card's buttons above it.
+- **Icons (customer portal):** Phosphor duotone via `IconContext` in `UserFrame`; active nav items switch to fill.
+  Other portals still use lucide until they're redesigned (`PortalShell` passes `weight`, lucide ignores it).
+- **Reward vault:** `kit-extra/user-reward-reel.jsx`, a coverflow reel of prize cards (photo, price struck through
+  to Free) that spins and lands on the drawn card.
+- **Empty / error states (all portals):** `EmptyState` and `ErrorState` draw an `Illustration` glyph: a duotone icon
+  in a tinted medallion, a quiet ring, a slow dashed orbit with one satellite dot, over a fading dot grid. Pass
+  `illustration` (calendar, search, queue, gift, bag, sparkle) or any `icon`; `tone` recolours it. Use
+  `variant="row"` for small spots inside cards and lists, `bare` inside an existing card. Title of 2–5 words, one
+  sentence that says what will appear or what to do, one action. No hand-written "No data" paragraphs.
+- **Reception portal (v2, 2026-11-13):** `pageHeader="content"`, Phosphor duotone. Today = day hero (progress +
+  New walk-in / Collect) → linked ops strip → live queue; arrivals and stylists in a side column on desktop.
+  Walk-in = stepper + one step card + sticky summary (desktop) / sticky total bar (phone) that says what's missing.
+  Phones go to the server as +91 E.164 (`toE164Phone`); the session and live socket are shared across pages.
+- **Stylist portal (v2, 2026-11-13):** `pageHeader="content"`, Phosphor duotone, indigo lacquer. My day = one hero
+  (client in the chair with live timer + hold to finish, else next client + Start, always "Then …") → linked shift
+  strip (`?filter=waiting|active` on Bookings) → queue timeline. One shared queue + socket (`EmployeeQueueProvider`
+  in the shell) and a cached staff session. `isStartedPendingAutoComplete` now means "past its planned end, before
+  the salon-midnight auto-finish" (`getAutoCompleteAtMs` uses salon midnight via `salonDayStartMs`).
+- **Admin portal (v2, 2026-11-14):** `pageHeader="content"` (Dashboard title is the greeting; its hero is the day
+  summary on lacquer), Phosphor duotone with `weight="bold"` on plain line glyphs (+, −, ×, ✓). Stat groups use the
+  **`stat-strip`** utility (any StatCards inside become one divided strip). Services is a management list (thumb,
+  name + details, price, Live switch, edit; whole row opens the editor). Tables use sentence-case headers.
+  `AnimatedCounter` animates from what's on screen and reads `format` through a ref (inline formatters froze numbers).
+- **Landing + auth (v2, 2026-11-14):** no single-word italic/gradient accents in headlines (`RevealText` ignores
+  `accent` styling), no all-caps overlines, hero on a tonal wash (no WebGL tri-colour aurora; `--aurora-*` are now
+  one hue family), the closing CTA is the landing's lacquer moment, ratings band is a `stat-strip`. Service photos are
+  mapped to matching subjects (`landing-data.js`). `AuthLayout`: desktop brand panel is lacquer + salon photo with the
+  logo on a white badge; phones keep the light header.
+- **Sign in / sign up order:** Google comes first on both (`GoogleButton` from `auth-page-shell.jsx`: white pill,
+  official mark, its own busy state), then a one-line reason, then `AuthDivider` ("or sign in with" / "or sign up with
+  email"), then the method tabs and form. The "switch to sign up / sign in" link sits at the foot of the card
+  (`bottomPrompt`/`bottomLink`/`bottomLabel`), not under the title. Signup shows a two-bar `SignupProgress` ("Step 1 of
+  2" + what comes next) in the shell's `top` slot instead of the icon stepper; gender is a pill segmented control;
+  marketing consent is a `surface-well` row.
+- **Detail on click, everywhere (2026-11-14):** list cards are whole-card buttons (`.card-hit`, controls in
+  `.card-above`) that open a `SlideOver` with the full record and its actions: Feedback (rating breakdown bars that
+  filter, stylist scores, tag cloud, reply thread with quick-reply templates, internal note, prev/next and arrow keys,
+  `?open=<id>` / `?stylist=<id>` deep links), Offers (price breakdown, schedule progress, audience, Duplicate),
+  Customers (client profile from `GET /api/admin/customers[/:customerKey]`: segment, lifetime numbers, favourites,
+  next visit, history, reviews). Dashboard KPI cards navigate; the dashboard has a Reviews panel.
+- **Reviews:** customers rate with stars, then rating-matched chips (`lib/feedback-tags.js`, must match
+  `FEEDBACK_TAGS` in `bn/src/feedback/service.js`), an optional comment and, for 1-3 stars, "Ask the manager to
+  contact me" (files a complaint). Home shows "How was your …?" for the latest unrated visit (14 days); a tapped star
+  deep-links to `booking-history?rate=<id>&stars=n`. Posted reviews open read-only with the salon's reply.
+- **Desk and stylist context:** the reception walk-in lookup returns `history` (visits, usual service and stylist,
+  no-shows, existing booking); completed schedule rows offer "Book again"; the reception Schedule loads the selected
+  day / two-week window via `fetchReceptionBookingsRange` (the plain fetch is today-only). Stylist appointment cards
+  have "Client history" (`GET /api/staff/bookings/:id/client`, own bookings only); stylist Profile shows "My reviews".
+- **Theme (2026-11-14, supersedes the teal/indigo dark palette):** dark mode is noir and gold (from commit 223e58c):
+  near-black neutral surfaces, warm off-white text, gold `43 74% 55%` as the single accent in every portal
+  (`.dark [data-accent]`), status colours kept distinct. Light mode keeps each portal's accent, but every hero
+  (`surface-lacquer`, admin hero) is charcoal ink lit by gold, never a two-hue gradient.
+- **Pricing:** plans are tiers. Cards say "Everything in <lower plan>, plus" and drop "All … benefits" lines; the
+  comparison ticks a benefit from the first plan that has it onwards (no dashes under plans that include it). The
+  recommended plan gets a charcoal "Recommended" chip and a gold ring; prices show the per-month equivalent; FAQ below.
+- **Support messaging:** `bn/src/support/service.js` (ported from Eve's recruiter conversations: per-thread seq,
+  per-side read markers, idempotent `clientMessageId`, row lock, rate limit; bodies never logged). Customers have one
+  thread with Sahasra (`/user-dashboard/messages`); admins get an inbox (`/admin-dashboard/messages`, `?c=<id>`),
+  can start a chat with any customer, resolve/reopen, and see unread badges in the nav. Live via the portal socket
+  (`support.message.v1`, `support.read.v1`, `support.status.v1` to `notify:role:ADMIN` + the customer's room).
+  UI: `components/support/chat-thread.jsx` + `use-thread.js`, API and hooks in `lib/support-chat.js`.

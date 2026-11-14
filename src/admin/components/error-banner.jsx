@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CircleAlert, RotateCcw } from "lucide-react";
+import { WarningCircle as CircleAlert, ArrowCounterClockwise as RotateCcw } from "@phosphor-icons/react";
 import { ButtonLoadingMorph, TONE_CLASSES, useAsyncAction } from "@/components/kit";
 import { spring } from "@/components/motion";
 import { cn } from "@/lib/utils";

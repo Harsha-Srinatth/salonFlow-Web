@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Check } from "lucide-react";
+import { Check } from "@phosphor-icons/react";
 import { haptic, interaction, spring } from "@/components/motion";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +30,7 @@ export function ToggleChip({ selected, children, className, size = "default", di
       <AnimatePresence initial={false}>
         {selected ? (
           <motion.span key="c" initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.4 }} transition={spring.bouncy} className="inline-flex">
-            <Check className="size-3.5" aria-hidden strokeWidth={3} />
+            <Check className="size-3.5" weight="bold" aria-hidden strokeWidth={3} />
           </motion.span>
         ) : null}
       </AnimatePresence>

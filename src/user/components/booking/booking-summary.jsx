@@ -1,16 +1,16 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CalendarClock, Info, ShoppingBag, UserRound, X } from "lucide-react";
+import { CalendarDots as CalendarClock, Info, ShoppingBag, UserCircle as UserRound, X } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/format";
 import { spring } from "@/components/motion/presets";
-import { AnimatedCounter } from "@/components/motion/animated-counter";
+import { UserNumber } from "@/components/kit-extra/user-number";
 
 const money = (n) => formatMoney(n);
 
 function CountBadge({ count }) {
   const reduce = useReducedMotion();
   return (
-    <span className="relative grid size-11 shrink-0 place-items-center rounded-2xl bg-portal/12 text-portal">
+    <span className="relative grid size-11 shrink-0 place-items-center rounded-full bg-portal/10 text-portal">
       <ShoppingBag className="size-5" aria-hidden />
       <AnimatePresence mode="popLayout" initial={false}>
         {count ? (
@@ -46,13 +46,13 @@ export function CartBar({ visible, count, total, caption, blocker, actions, chip
           transition={spring.sheet}
           className="fixed inset-x-0 bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.5rem)] z-sticky px-3 lg:hidden"
         >
-          <div className="glass-strong mx-auto max-w-xl space-y-2.5 rounded-sheet p-3 shadow-float">
+          <div className="mx-auto max-w-xl space-y-2.5 rounded-sheet bg-card/95 p-3 shadow-[0_0_0_1px_hsl(var(--hairline)),var(--shadow-float)] backdrop-blur-xl pointer-coarse:bg-card pointer-coarse:backdrop-blur-none">
             {chips}
             <div className="flex items-center gap-3 px-0.5">
               <CountBadge count={count} />
               <div className="min-w-0 flex-1">
                 <p className={cn("truncate text-caption", blocker ? "font-semibold text-ink-warning" : "text-ink-neutral")}>{blocker ?? caption}</p>
-                <AnimatedCounter value={total} format={money} duration={0.6} className="font-display text-lg leading-tight font-bold" />
+                <UserNumber value={total} money className="block font-display text-[1.25rem] leading-tight" />
               </div>
             </div>
             {actions}
@@ -68,10 +68,10 @@ export function BookingAside({ services, priceOf, onRemove, canRemove, when, sty
   const reduce = useReducedMotion();
   return (
     <aside className="hidden lg:block" aria-label="Your booking">
-      <div className="sticky top-[calc(var(--topbar-h)+1.5rem)] space-y-4 rounded-card bg-card p-5 shadow-soft ring-1 ring-inset ring-border/60">
+      <div className="surface-card sticky top-[calc(var(--topbar-h)+1.5rem)] space-y-4 rounded-card p-5">
         <div className="flex items-center gap-3">
           <CountBadge count={services.length} />
-          <h2 className="font-display text-headline font-semibold">Your booking</h2>
+          <h2 className="section-title">Your booking</h2>
         </div>
 
         {services.length ? (
@@ -99,7 +99,7 @@ export function BookingAside({ services, priceOf, onRemove, canRemove, when, sty
             </AnimatePresence>
           </ul>
         ) : (
-          <p className="rounded-2xl bg-muted/60 p-4 text-caption text-ink-neutral">No services yet</p>
+          <p className="surface-well rounded-2xl p-4 text-caption text-ink-neutral">Add services from the menu to start.</p>
         )}
 
         {when || stylist ? (
@@ -138,11 +138,11 @@ export function BookingAside({ services, priceOf, onRemove, canRemove, when, sty
 
         <div className="flex items-end justify-between border-t border-dashed border-border pt-3">
           <span className="text-sm font-semibold">Total</span>
-          <AnimatedCounter value={total} format={money} duration={0.6} className="font-display text-title font-bold text-portal" />
+          <UserNumber value={total} money className="font-display text-title text-portal" />
         </div>
 
         {blocker ? (
-          <p className="flex items-center gap-2 rounded-2xl bg-warning/12 px-3 py-2 text-caption font-semibold text-ink-warning">
+          <p className="flex items-center gap-2 rounded-full bg-warning/12 px-3.5 py-2 text-caption font-semibold text-ink-warning">
             <Info className="size-4 shrink-0" aria-hidden /> {blocker}
           </p>
         ) : null}

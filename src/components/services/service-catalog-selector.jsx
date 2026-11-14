@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/kit/empty-state";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -177,7 +178,7 @@ export function ServiceCatalogSelector({
 
       <div className="grid grid-cols-1 gap-3 rounded-md border p-3 xl:grid-cols-2">
         {!filteredServices.length ? (
-          <p className="text-xs text-muted-foreground">No services found. Try changing filters.</p>
+          <EmptyState variant="row" bare illustration="search" title="No services found" description="Try a different search or filter." className="xl:col-span-2" />
         ) : null}
 
         {filteredServices.map((service) => {

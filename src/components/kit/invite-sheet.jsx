@@ -40,16 +40,16 @@ export function InviteSheet({ open, onOpenChange, link, code, shareText = DEFAUL
 
   return (
     <ResponsiveModal open={open} onOpenChange={onOpenChange} title="Invite a friend" description="They get a welcome bonus, you earn when they visit." icon={QrCode} size="sm">
-      <div className="mx-auto mt-1 w-fit rounded-3xl bg-white p-4 shadow-soft">
+      <div className="mx-auto mt-1 w-fit rounded-[28px] bg-white p-4 shadow-[0_0_0_1px_hsl(var(--hairline)),0_18px_40px_-20px_hsl(var(--shadow-color)/0.45)]">
         <QRCode value={link || " "} size={176} fgColor="#0b1220" bgColor="#ffffff" aria-label="QR code for your invite link" />
       </div>
-      {code ? <p className="mt-3 text-center font-mono text-lg font-bold tracking-[0.25em]">{code}</p> : null}
+      {code ? <p className="mt-4 text-center text-lg font-semibold tracking-[0.18em] tabular-nums">{code}</p> : null}
       <div className="mt-5 grid grid-cols-3 gap-2">
         {options.map(({ id, icon: Icon, label, onClick, href }) => {
-          const cls = "flex flex-col items-center gap-2 rounded-2xl bg-card p-3 text-caption font-semibold ring-1 ring-inset ring-border/60 transition-colors hover:bg-muted";
+          const cls = "surface-card surface-card-hover flex flex-col items-center gap-2 rounded-[20px] p-3 text-caption font-semibold";
           const inner = (
             <>
-              <span className="grid size-11 place-items-center rounded-2xl bg-portal/12 text-portal">
+              <span className="grid size-11 place-items-center rounded-full bg-portal/12 text-portal">
                 <Icon className="size-5" aria-hidden />
               </span>
               {label}
@@ -66,7 +66,7 @@ export function InviteSheet({ open, onOpenChange, link, code, shareText = DEFAUL
           );
         })}
       </div>
-      <p className="mt-4 truncate rounded-xl bg-muted px-3 py-2 text-center text-caption text-ink-neutral">{link}</p>
+      <p className="surface-well mt-4 truncate rounded-full px-4 py-2.5 text-center text-caption text-ink-neutral">{link}</p>
     </ResponsiveModal>
   );
 }

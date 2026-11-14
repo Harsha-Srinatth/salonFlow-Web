@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AlertOctagon, ChevronLeft, ChevronRight, Clock, Save, Timer, TrendingDown, Undo2, Wallet } from "lucide-react";
+import { CaretLeft as ChevronLeft, CaretRight as ChevronRight, Clock, FloppyDisk as Save, Timer, TrendDown as TrendingDown, ArrowUUpLeft as Undo2, Wallet } from "@phosphor-icons/react";
+import { AlertOctagon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { notify as toast } from "@/lib/notify";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -129,10 +130,10 @@ export default function AdminStaffPayrollPage() {
   return (
     <AdminLayout pageTitle="Payroll" description="Overrun penalties per stylist">
       <div className="space-y-5">
-        <div className="grid grid-cols-3 gap-3">
+        <div className="stat-strip grid-cols-3">
           <StatCard icon={Wallet} label="Total cut" value={totalCut} format={inr} tone="destructive" loading={loading && !items.length && !loadError} />
           <StatCard icon={Clock} label="Overtime min" value={totalOvertimeMinutes} tone="warning" loading={loading && !items.length && !loadError} />
-          <StatCard icon={TrendingDown} label="Stylists" value={items.length} tone="neutral" loading={loading && !items.length && !loadError} />
+          <StatCard icon={TrendingDown} label="Stylists this month" value={items.length} tone="neutral" loading={loading && !items.length && !loadError} />
         </div>
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
@@ -202,16 +203,16 @@ export default function AdminStaffPayrollPage() {
                       <motion.li key={item.stylistId} layout={!reduce} initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ ...spring.soft, delay: Math.min(index, 10) * 0.04 }} className="rounded-2xl bg-muted/40 p-3.5 ring-1 ring-inset ring-border/60">
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex min-w-0 items-center gap-3">
-                            <span className="w-5 text-center font-display text-sm font-bold text-ink-neutral">{index + 1}</span>
+                            <span className="w-5 text-center text-sm font-semibold text-ink-neutral tabular-nums">{index + 1}</span>
                             <AvatarBadge name={item.stylistName} size="sm" />
                             <div className="min-w-0">
                               <p className="truncate font-semibold">{item.stylistName}</p>
                               <p className="text-caption text-ink-neutral">
-                                {item.bookingsCount} done · {item.overtimeMinutes} min over
+                                {item.bookingsCount} done, {item.overtimeMinutes} min over
                               </p>
                             </div>
                           </div>
-                          <p className="shrink-0 font-display font-bold tabular-nums text-ink-destructive">−{inr(penalty)}</p>
+                          <p className={cn("shrink-0 font-semibold tabular-nums", penalty > 0 ? "text-ink-destructive" : "text-ink-neutral")}>{penalty > 0 ? `−${inr(penalty)}` : "No deduction"}</p>
                         </div>
                         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
                           <motion.div className="h-full origin-left rounded-full bg-destructive/70" initial={{ scaleX: 0 }} animate={{ scaleX: penalty / maxPenalty }} transition={{ ...spring.gentle, delay: 0.1 }} />

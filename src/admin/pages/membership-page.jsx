@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AlertTriangle, ChevronLeft, ChevronRight, CreditCard, Crown, ExternalLink, Plus, RefreshCw, RotateCcw, Save, Search, ShieldCheck, Sparkles, Star, Tag, Trash2, Users, Webhook } from "lucide-react";
+import { Warning as AlertTriangle, CaretLeft as ChevronLeft, CaretRight as ChevronRight, CreditCard, Crown, ArrowSquareOut as ExternalLink, Plus, ArrowsClockwise as RefreshCw, ArrowCounterClockwise as RotateCcw, FloppyDisk as Save, MagnifyingGlass as Search, ShieldCheck, Sparkle as Sparkles, Star, Tag, Trash as Trash2, UsersThree as Users } from "@phosphor-icons/react";
+import { Webhook } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { notify as toast } from "@/lib/notify";
 import { AdminLayout } from "../portal/admin-layout";
@@ -91,7 +92,7 @@ function PlanEditor({ segment, icon: Icon, saved, form, onChange, onSave }) {
 
       <div className="flex-1 space-y-5 p-4 sm:p-5">
         <div className="rounded-2xl bg-portal/8 p-4 ring-1 ring-inset ring-portal/20 focus-within:ring-2 focus-within:ring-portal">
-          <label htmlFor={`price-${segment}`} className="text-micro font-semibold uppercase text-ink-neutral">
+          <label htmlFor={`price-${segment}`} className="text-micro font-semibold text-ink-neutral">
             Price · Razorpay charge
           </label>
           <div className="mt-1 flex items-baseline gap-2">
@@ -411,7 +412,7 @@ export default function AdminMembershipPage() {
           ) : null}
         </AnimatePresence>
 
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="stat-strip grid-cols-2 xl:grid-cols-4">
           <StatCard icon={Users} label="Free" value={counts.FREE ?? 0} tone="neutral" loading={firstLoad} />
           <StatCard icon={Star} label="Basic" value={counts.BASIC ?? 0} tone="gold" loading={firstLoad} />
           <StatCard icon={Crown} label="Premium" value={counts.PREMIUM ?? 0} tone="gold" loading={firstLoad} />

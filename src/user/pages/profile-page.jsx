@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { BellRing, Cake, CalendarCheck, Check, ChevronRight, Crown, Gift, LogOut, Mail, Moon, Pencil, Phone, Sun, User, UserRound, X } from "lucide-react";
+import { BellRinging as BellRing, Cake, CalendarCheck, Check, CaretRight as ChevronRight, Crown, Gift, SignOut as LogOut, EnvelopeSimple as Mail, Moon, PencilSimple as Pencil, Phone, Sun, User, UserCircle as UserRound, X } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -46,7 +46,7 @@ function BirthdayField({ value, onChange }) {
     const iso = `${next.y || ""}-${next.m || ""}-${next.d || ""}`;
     onChange(iso);
   };
-  const cls = "h-12 w-full min-w-0 rounded-control bg-card px-3 text-sm font-medium ring-1 ring-inset ring-border outline-none focus-visible:ring-2 focus-visible:ring-portal";
+  const cls = "surface-well h-12 w-full min-w-0 rounded-full px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-portal";
   return (
     <fieldset className="space-y-2">
       <legend className="mb-2 flex items-center gap-2 text-caption font-semibold text-ink-neutral">
@@ -82,17 +82,19 @@ function BirthdayField({ value, onChange }) {
   );
 }
 
-function InfoRow({ icon: Icon, label, children }) {
+function InfoRow({ icon: Icon, label, children, onClick }) {
+  const Comp = onClick ? "button" : "div";
   return (
-    <div className="flex items-center gap-4 py-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-portal/12 text-portal">
-        <Icon className="size-5" aria-hidden />
+    <Comp type={onClick ? "button" : undefined} onClick={onClick} aria-label={onClick ? `Edit ${label.toLowerCase()}` : undefined} className={cn("group flex w-full items-center gap-4 py-3 text-left", onClick && "-mx-2 rounded-2xl px-2 transition-colors hover:bg-muted/60")}>
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-portal/10 text-portal">
+        <Icon className="size-[18px]" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-caption text-ink-neutral">{label}</p>
         <div className="truncate text-[15px] font-semibold">{children}</div>
       </div>
-    </div>
+      {onClick ? <Pencil className="size-4 shrink-0 text-ink-neutral opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-60" aria-hidden /> : null}
+    </Comp>
   );
 }
 
@@ -134,7 +136,7 @@ function EmailPreferences({ reduce }) {
   }
 
   return (
-    <section className="rounded-card bg-card p-2 ring-1 ring-inset ring-border/60" aria-label="Email preferences">
+    <section className="surface-card rounded-card p-2" aria-label="Email preferences">
       <SettingRow icon={BellRing} label="Offers by email" onClick={() => toggle("marketingEmails")} trailing={<Switch on={preferences.marketingEmails} reduce={reduce} />} />
       <SettingRow icon={CalendarCheck} label="Booking updates by email" onClick={() => toggle("bookingEmails")} trailing={<Switch on={preferences.bookingEmails} reduce={reduce} />} />
     </section>
@@ -145,7 +147,7 @@ function SettingRow({ icon: Icon, label, onClick, to, trailing, tone }) {
   const cls = cn("flex h-14 w-full items-center gap-3 rounded-2xl px-3 text-left text-sm font-semibold transition-colors hover:bg-muted", tone === "danger" && "text-ink-destructive hover:bg-destructive/10");
   const inner = (
     <>
-      <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", tone === "danger" ? "bg-destructive/12" : "bg-muted")}>
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-full", tone === "danger" ? "bg-destructive/12" : "surface-well")}>
         <Icon className="size-[18px]" aria-hidden />
       </span>
       <span className="flex-1">{label}</span>
@@ -218,33 +220,33 @@ export default function UserProfilePage() {
   const age = calculateAge(form.dateOfBirth);
 
   return (
-    <UserLayout pageTitle="Profile" width="md">
+    <UserLayout pageTitle="Profile" subtitle="Your details and preferences" width="md">
       <div className="space-y-4">
         <motion.section
           initial={reduce ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={spring.soft}
-          className="aurora grain relative isolate flex flex-wrap items-center gap-4 overflow-hidden rounded-card bg-card p-5 ring-1 ring-inset ring-border/60 sm:p-6"
+          className="surface-lacquer flex flex-wrap items-center gap-4 rounded-card p-5 sm:p-6"
         >
-          <Avatar name={appUser.name} size="xl" className="relative z-[2] shadow-lift" />
-          <div className="relative z-[2] min-w-0 flex-1 basis-40">
-            <h2 className="truncate font-display text-title font-bold">{appUser.name}</h2>
-            <p className="truncate text-caption text-ink-neutral">{appUser.email}</p>
+          <Avatar name={appUser.name} size="xl" className="ring-2 ring-white/25" />
+          <div className="min-w-0 flex-1 basis-40">
+            <h2 className="truncate font-display text-title">{appUser.name}</h2>
+            <p className="truncate text-caption text-white/75">{appUser.email}</p>
           </div>
           <Link
             to="/user-dashboard/membership"
-            className={cn("relative z-[2] inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold", member ? "bg-gold/18 text-ink-warning ring-1 ring-inset ring-gold/40" : "bg-card text-foreground ring-1 ring-inset ring-border")}
+            className={cn("inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold", member ? "bg-white text-[hsl(var(--lacquer-base))]" : "bg-white/12 text-white ring-1 ring-inset ring-white/20 hover:bg-white/18")}
           >
             <Crown className="size-4" aria-hidden />
             {member ? segment.charAt(0) + segment.slice(1).toLowerCase() : "Free"}
           </Link>
         </motion.section>
 
-        <section className="rounded-card bg-card p-5 ring-1 ring-inset ring-border/60 sm:p-6">
+        <section className="surface-card rounded-card p-5 sm:p-6">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-display text-headline font-semibold">Details</h2>
+            <h2 className="section-title">Details</h2>
             {editing ? null : (
-              <button type="button" onClick={() => setEditing(true)} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-semibold hover:bg-muted/70">
+              <button type="button" onClick={() => setEditing(true)} className="surface-well inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold hover:bg-muted">
                 <Pencil className="size-4" aria-hidden /> Edit
               </button>
             )}
@@ -259,7 +261,7 @@ export default function UserProfilePage() {
                     <UserRound className="size-4 text-portal" aria-hidden /> Gender
                   </p>
                   <LayoutGroup id="profile-gender">
-                    <div role="radiogroup" aria-label="Gender" className="grid grid-cols-3 gap-2 rounded-full bg-muted p-1">
+                    <div role="radiogroup" aria-label="Gender" className="surface-well grid grid-cols-3 gap-1 rounded-full p-1">
                       {GENDERS.map((g) => {
                         const active = form.gender === g.value;
                         return (
@@ -305,10 +307,10 @@ export default function UserProfilePage() {
                     {formatPhone(appUser.phone)}
                   </InfoRow>
                 ) : null}
-                <InfoRow icon={UserRound} label="Gender">
+                <InfoRow icon={UserRound} label="Gender" onClick={() => setEditing(true)}>
                   {GENDER_LABELS[appUser.gender] ?? <Unset>Add gender</Unset>}
                 </InfoRow>
-                <InfoRow icon={Cake} label="Birthday">
+                <InfoRow icon={Cake} label="Birthday" onClick={() => setEditing(true)}>
                   {appUser.dateOfBirth ? formatIsoDate(appUser.dateOfBirth, { day: "numeric", month: "long", year: "numeric" }) : <Unset>Add birthday</Unset>}
                 </InfoRow>
               </motion.div>
@@ -316,9 +318,11 @@ export default function UserProfilePage() {
           </AnimatePresence>
         </section>
 
+        <h2 className="section-title px-1 pt-3">Emails</h2>
         <EmailPreferences reduce={reduce} />
 
-        <section className="rounded-card bg-card p-2 ring-1 ring-inset ring-border/60" aria-label="Settings">
+        <h2 className="section-title px-1 pt-3">App</h2>
+        <section className="surface-card rounded-card p-2" aria-label="Settings">
           <SettingRow
             icon={isDark ? Sun : Moon}
             label={isDark ? "Light mode" : "Dark mode"}

@@ -1,6 +1,7 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, Baby, Check, Crown, Gift, IndianRupee, Percent, Search, Star, Tag, User, UserRound, Users, X } from "lucide-react";
+import { ArrowLeft, Check, Crown, Gift, CurrencyInr as IndianRupee, Percent, MagnifyingGlass as Search, Star, Tag, User, UserCircle as UserRound, UsersThree as Users, X } from "@phosphor-icons/react";
+import { Baby } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatedTabBar, ButtonLoadingMorph, FloatingLabelInput, TONE_CLASSES, useAsyncAction } from "@/components/kit";
 import { haptic, interaction, spring } from "@/components/motion";
@@ -90,7 +91,7 @@ function SearchBox({ value, onChange, placeholder = "Search" }) {
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-11 w-full rounded-control bg-muted/60 pr-10 pl-10 text-sm outline-none placeholder:text-ink-neutral focus-visible:ring-2 focus-visible:ring-portal" />
       {value ? (
         <button type="button" aria-label="Clear" onClick={() => onChange("")} className="tap absolute top-1/2 right-3 grid size-6 -translate-y-1/2 place-items-center rounded-full bg-muted">
-          <X className="size-3.5" aria-hidden />
+          <X className="size-3.5" weight="bold" aria-hidden />
         </button>
       ) : null}
     </div>
@@ -110,7 +111,7 @@ function ServiceRadioList({ services, value, onChange }) {
             <li key={s.id}>
               <button type="button" role="radio" aria-checked={on} onClick={() => onChange(s.id)} className={cn("flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors", on ? "bg-portal text-portal-foreground" : "hover:bg-muted")}>
                 <span className="flex min-w-0 items-center gap-2">
-                  {on ? <Check className="size-4 shrink-0" /> : null}
+                  {on ? <Check className="size-4 shrink-0" weight="bold" /> : null}
                   <span className="truncate font-medium">{s.name}</span>
                 </span>
                 <span className={cn("shrink-0 text-caption tabular-nums", on ? "opacity-90" : "text-ink-neutral")}>{inr(s.basePrice)}</span>

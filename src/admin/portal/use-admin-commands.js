@@ -1,5 +1,5 @@
 import { selectAppointmentsList } from "@/admin/lib/selectors";
-import { CalendarClock, Gift, Moon, Plus, Scissors, Store, Sun, UserPlus, UserRound, Users } from "lucide-react";
+import { CalendarDots as CalendarClock, Gift, Moon, Plus, Scissors, Storefront as Store, Sun, UserPlus, UserCircle as UserRound, UsersThree as Users } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";

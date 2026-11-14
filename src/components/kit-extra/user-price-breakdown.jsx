@@ -15,7 +15,7 @@ const money = (n) => formatMoney(n);
 export function UserPriceBreakdown({ lines, total, totalLabel = "Total", className }) {
   const reduce = useReducedMotion();
   return (
-    <div className={cn("rounded-card bg-card p-5 ring-1 ring-inset ring-border/60", className)}>
+    <div className={cn("surface-card rounded-card p-5", className)}>
       <ul className="space-y-2.5">
         <AnimatePresence initial={false} mode="popLayout">
           {lines.map((line) => {

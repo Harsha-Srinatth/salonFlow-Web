@@ -115,7 +115,7 @@ export function LandingStatusPage({ kind = "notFound", onRetry, className }) {
           {kind === "notFound" ? <SnipIllustration /> : <Illustration name={kind === "offline" ? "offline" : "error"} className="h-40 sm:h-48" />}
         </motion.div>
         {kind === "notFound" ? (
-          <motion.p variants={variants.fadeUp} className="mt-2 text-micro font-bold tracking-[0.2em] text-ink-neutral uppercase">
+          <motion.p variants={variants.fadeUp} className="mt-2 text-micro font-bold text-ink-neutral">
             Error 404
           </motion.p>
         ) : null}

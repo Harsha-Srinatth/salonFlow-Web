@@ -13,16 +13,7 @@ import { spring } from "@/components/motion/presets";
 export function LandingReferralPreview({ to = "/auth/signup", className }) {
   const reduce = useReducedMotion();
   return (
-    <div className={cn("relative isolate overflow-hidden rounded-card p-5 text-white shadow-float sm:p-6", className)}>
-      <div aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(135deg,hsl(var(--portal-accent)),hsl(var(--ink-info))_120%)]" />
-      <div aria-hidden className="absolute inset-0 -z-[1] hidden bg-[hsl(222_45%_6%/0.5)] dark:block" />
-      <div aria-hidden className="grain absolute inset-0 -z-[1]" />
-      <motion.div
-        aria-hidden
-        className="absolute -top-10 -right-10 -z-[1] size-40 rounded-blob bg-white/15 blur-xl"
-        animate={reduce ? undefined : { rotate: 360 }}
-        transition={{ duration: 30, repeat: Infinity, ease: "linear" }}
-      />
+    <div className={cn("surface-lacquer rounded-card p-5 sm:p-6", className)}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="flex items-center gap-1.5 text-caption font-semibold opacity-90">
@@ -42,8 +33,8 @@ export function LandingReferralPreview({ to = "/auth/signup", className }) {
 
       <div className="mt-5 flex items-center gap-2 rounded-2xl bg-black/15 p-1.5 pl-4 backdrop-blur">
         <span className="min-w-0 flex-1">
-          <span className="block text-micro font-semibold uppercase opacity-80">Your code</span>
-          <span className="block truncate font-mono text-lg font-bold tracking-[0.2em]" aria-label="Your code appears after sign up">
+          <span className="block text-micro font-semibold opacity-80">Your code</span>
+          <span className="block truncate text-base font-semibold tracking-[0.14em]" aria-label="Your code appears after sign up">
             ••••••
           </span>
         </span>
@@ -53,7 +44,7 @@ export function LandingReferralPreview({ to = "/auth/signup", className }) {
       </div>
 
       <motion.div whileTap={reduce ? undefined : { scale: 0.97 }} transition={spring.snappy} className="mt-5">
-        <Link to={to} className="shine inline-flex h-12 w-full items-center justify-center gap-2 rounded-control bg-white text-sm font-bold text-[hsl(222_45%_10%)]">
+        <Link to={to} className="shine inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-[hsl(var(--lacquer-base))]">
           <Share2 className="size-4" aria-hidden /> Get my invite link
         </Link>
       </motion.div>

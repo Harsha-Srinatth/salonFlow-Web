@@ -1,14 +1,14 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { Clock, Eye, EyeOff, Images, Layers, Pencil, Plus, Scissors, Search, X } from "lucide-react";
+import { Clock, Eye, EyeSlash as EyeOff, Images, Stack as Layers, PencilSimple as Pencil, Plus, Scissors, MagnifyingGlass as Search, X } from "@phosphor-icons/react";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
-import { ButtonLoadingMorph, ErrorState, IconButton, PriceTag, StatCard } from "@/components/kit";
+import { ButtonLoadingMorph, ErrorState, IconButton, StatCard } from "@/components/kit";
 import { EmptyState } from "@/admin/components/empty-state";
 import { FilterTabs } from "@/admin/components/filter-tabs";
 import { ServiceEditorDrawer } from "@/admin/components/service-editor-drawer";
-import { SkeletonCards } from "@/admin/components/skeleton";
+import { SkeletonList } from "@/components/motion/skeleton-shimmer";
 import { Switch } from "@/admin/components/switch";
 import { apiJson } from "@/lib/api-json";
 import { formatDuration, formatMoney } from "@/lib/format";
@@ -31,82 +31,86 @@ const AUDIENCE_FILTERS = [
 const isKids = (g) => g === "BOY" || g === "GIRL";
 const categoryOf = (service) => `${service.category ?? "GENERAL"}`.trim().toUpperCase() || "GENERAL";
 
-/** Cover photo with a shimmer until it loads and an icon tile when there is none. */
-function Cover({ service }) {
+/** Square thumbnail: the first photo (shimmer while loading) or the service's icon. */
+function Thumb({ service }) {
   const [state, setState] = useState("loading");
-  const src = serviceImageUrl(serviceImages(service)[0], 640, 400);
+  const src = serviceImageUrl(serviceImages(service)[0], 160, 160);
   const Icon = iconForService(service);
   if (!src || state === "error") {
     return (
-      <div className="grid size-full place-items-center bg-gradient-to-br from-portal/14 to-muted text-portal">
-        <Icon className="size-10" aria-hidden />
-      </div>
+      <span className="grid size-full place-items-center bg-portal/10 text-portal">
+        <Icon className="size-6" aria-hidden />
+      </span>
     );
   }
   return (
     <>
       {state === "loading" ? <span aria-hidden className="kit-shimmer absolute inset-0" /> : null}
-      <img src={src} alt="" loading="lazy" decoding="async" onLoad={() => setState("ready")} onError={() => setState("error")} className={cn("size-full object-cover transition-[opacity,transform] duration-500 group-hover:scale-105", state === "ready" ? "opacity-100" : "opacity-0")} />
+      <img src={src} alt="" loading="lazy" decoding="async" onLoad={() => setState("ready")} onError={() => setState("error")} className={cn("size-full object-cover transition-opacity duration-500", state === "ready" ? "opacity-100" : "opacity-0")} />
     </>
   );
 }
 
+/**
+ * One service as a management row: thumbnail, name with category and details, price, the live
+ * switch and edit. The whole row opens the editor; the switch and button sit above that target.
+ */
 const ServiceCard = memo(function ServiceCard({ service, index, onEdit, onToggle }) {
   const photos = serviceImages(service).length;
   const price = Number(service.basePrice ?? 0);
   const member = service.memberPrice == null || service.memberPrice === "" ? null : Number(service.memberPrice);
   const variants = Array.isArray(service.variants) ? service.variants.length : 0;
   const AudienceIcon = iconForAudience(service.gender);
-  const CategoryIcon = iconForCategory(service.category);
-  // Plain element + CSS motion: with ~150 services, per-card `layout` springs and blurred chips made
-  // the grid stall whenever a filter, the editor drawer or a toggle re-rendered it.
+  const category = categoryOf(service);
+  // Plain element + CSS motion: with ~150 services, per-row `layout` springs made the list stall.
   return (
     <article
-      style={{ "--enter-delay": `${Math.min(index, 10) * 40}ms` }}
-      className={cn("enter-rise hover-lift cv-auto group relative flex flex-col overflow-hidden rounded-card border border-border/60 bg-card shadow-soft", !service.isActive && "opacity-75")}
+      style={{ "--enter-delay": `${Math.min(index, 10) * 30}ms` }}
+      className={cn("enter-rise cv-auto-row surface-card surface-card-hover group relative flex min-w-0 items-center gap-3.5 rounded-[20px] p-2.5 pr-3 sm:gap-4", !service.isActive && "opacity-70")}
     >
-      <button type="button" onClick={() => onEdit(service.id)} aria-label={`Edit ${service.name}`} className="relative block aspect-[16/10] w-full overflow-hidden text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-portal">
-        <Cover service={service} />
-        <span className="photo-chip absolute top-2 left-2 inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold">
-          <CategoryIcon className="size-3.5" aria-hidden /> {categoryOf(service)}
-        </span>
+      <button type="button" onClick={() => onEdit(service.id)} aria-label={`Edit ${service.name}`} className="card-hit" />
+      <span className="pointer-events-none relative size-16 shrink-0 overflow-hidden rounded-[14px]">
+        <Thumb service={service} />
         {photos > 1 ? (
-          <span className="photo-chip absolute right-2 bottom-2 inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold">
-            <Images className="size-3.5" aria-hidden /> {photos}
+          <span className="absolute right-1 bottom-1 inline-flex items-center gap-0.5 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">
+            <Images className="size-2.5" aria-hidden /> {photos}
           </span>
         ) : null}
-      </button>
+      </span>
 
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <div className="min-w-0">
-          <h3 className="truncate font-display text-headline font-semibold">{service.name}</h3>
-          <p className="mt-0.5 line-clamp-2 min-h-9 text-caption text-ink-neutral">{service.description || "No description yet"}</p>
-        </div>
-        <PriceTag amount={price} size="md" />
-        <ul className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-ink-neutral">
-          {member != null && member < price ? <li className="inline-flex h-7 items-center rounded-full bg-gold/16 px-2.5 text-ink-warning ring-1 ring-inset ring-gold/35">Member {formatMoney(member)}</li> : null}
-          <li className="inline-flex h-7 items-center gap-1 rounded-full bg-muted px-2.5">
+      <div className="pointer-events-none relative min-w-0 flex-1">
+        <h3 className="truncate font-sans text-[0.9375rem] font-semibold">{service.name}</h3>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-caption text-ink-neutral">
+          <span className="font-semibold text-foreground tabular-nums sm:hidden">{formatMoney(price)}</span>
+          <span className="truncate max-sm:hidden">{category.charAt(0) + category.slice(1).toLowerCase()}</span>
+          <span className="inline-flex items-center gap-1 tabular-nums">
             <Clock className="size-3.5" aria-hidden /> {formatDuration(service.duration ?? 30)}
-          </li>
-          <li className="inline-flex h-7 items-center gap-1 rounded-full bg-muted px-2.5">
-            <AudienceIcon className="size-3.5" aria-hidden /> {AUDIENCE_LABEL[service.gender] ?? "Unisex"}
-          </li>
-          {variants ? (
-            <li className="inline-flex h-7 items-center gap-1 rounded-full bg-muted px-2.5">
-              <Layers className="size-3.5" aria-hidden /> {variants}
-            </li>
-          ) : null}
-        </ul>
-        <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-3">
-          <span className="flex items-center gap-2.5 text-caption font-semibold">
-            <Switch checked={Boolean(service.isActive)} onChange={() => void onToggle(service)} label={service.isActive ? `Hide ${service.name}` : `Show ${service.name}`} />
-            <span className={cn("inline-flex items-center gap-1", service.isActive ? "text-ink-success" : "text-ink-neutral")}>
-              {service.isActive ? <Eye className="size-3.5" aria-hidden /> : <EyeOff className="size-3.5" aria-hidden />}
-              {service.isActive ? "Live" : "Hidden"}
-            </span>
           </span>
-          <IconButton icon={Pencil} label={`Edit ${service.name}`} variant="soft" onClick={() => onEdit(service.id)} />
-        </div>
+          <span className="inline-flex items-center gap-1">
+            <AudienceIcon className="size-3.5" aria-hidden /> {AUDIENCE_LABEL[service.gender] ?? "Unisex"}
+          </span>
+          {variants ? (
+            <span className="inline-flex items-center gap-1 tabular-nums">
+              <Layers className="size-3.5" aria-hidden /> {variants} options
+            </span>
+          ) : null}
+        </p>
+      </div>
+
+      <div className="pointer-events-none relative hidden shrink-0 text-right sm:block">
+        <p className="text-[1.0625rem] font-semibold tabular-nums">{formatMoney(price)}</p>
+        {member != null && member < price ? <p className="text-micro font-semibold text-ink-warning tabular-nums">Members {formatMoney(member)}</p> : null}
+      </div>
+
+      <div className="relative z-[1] flex shrink-0 items-center gap-2">
+        <span className="flex flex-col items-center gap-0.5">
+          <Switch checked={Boolean(service.isActive)} onChange={() => void onToggle(service)} label={service.isActive ? `Hide ${service.name}` : `Show ${service.name}`} />
+          <span className={cn("inline-flex items-center gap-1 text-[10.5px] font-semibold", service.isActive ? "text-ink-success" : "text-ink-neutral")}>
+            {service.isActive ? <Eye className="size-3" aria-hidden /> : <EyeOff className="size-3" aria-hidden />}
+            {service.isActive ? "Live" : "Hidden"}
+          </span>
+        </span>
+        <IconButton icon={Pencil} label={`Edit ${service.name}`} variant="soft" className="max-sm:hidden" onClick={() => onEdit(service.id)} />
       </div>
     </article>
   );
@@ -222,7 +226,7 @@ export default function AdminServicesPage() {
       }
     >
       <div className="space-y-5">
-        <div className="grid grid-cols-3 gap-3">
+        <div className="stat-strip grid-cols-3">
           <StatCard icon={Scissors} label="Services" value={services.length} tone="primary" loading={!loaded && !services.length} />
           <StatCard icon={Eye} label="Live" value={activeCount} tone="success" loading={!loaded && !services.length} />
           <StatCard icon={Images} label="No photo" value={photoless} tone={photoless ? "warning" : "neutral"} loading={!loaded && !services.length} />
@@ -237,7 +241,7 @@ export default function AdminServicesPage() {
               <AnimatePresence>
                 {searchText ? (
                   <motion.button initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} type="button" aria-label="Clear search" onClick={() => setSearchText("")} className="tap absolute top-1/2 right-3 grid size-6 -translate-y-1/2 place-items-center rounded-full bg-muted">
-                    <X className="size-3.5" aria-hidden />
+                    <X className="size-3.5" weight="bold" aria-hidden />
                   </motion.button>
                 ) : null}
               </AnimatePresence>
@@ -255,7 +259,7 @@ export default function AdminServicesPage() {
         {loadFailed && !services.length ? (
           <ErrorState title="Couldn't load services" description={appointmentsError ?? undefined} onRetry={load} />
         ) : !loaded && !services.length ? (
-          <SkeletonCards count={6} />
+          <SkeletonList rows={6} />
         ) : !filteredServices.length ? (
           <EmptyState
             illustration={services.length ? "search" : "bag"}
@@ -266,7 +270,7 @@ export default function AdminServicesPage() {
             onAction={services.length ? resetFilters : () => setEditor({ open: true, serviceId: null })}
           />
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2.5 2xl:grid-cols-2">
             {filteredServices.map((service, index) => (
               <ServiceCard key={service.id} service={service} index={index} onEdit={openEditor} onToggle={toggleActive} />
             ))}

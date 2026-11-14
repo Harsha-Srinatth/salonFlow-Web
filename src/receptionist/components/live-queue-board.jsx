@@ -5,7 +5,7 @@ import { SkeletonListItem } from "@/components/motion";
 import { cn } from "@/lib/utils";
 import { groupQueueByStatus } from "@/receptionist/lib/booking-utils";
 import { ReceptionBookingCard } from "@/receptionist/components/reception-booking-card";
-import { Hourglass, Scissors } from "lucide-react";
+import { HourglassMedium as Hourglass, Scissors } from "@phosphor-icons/react";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { spring } from "@/components/motion/presets";
 
@@ -14,10 +14,10 @@ function Lane({ title, icon: Icon, tone, bookings, empty, nowMs, isCriticalDelay
   return (
     <section aria-label={title} className="min-w-0 space-y-3">
       <header className="flex items-center gap-2">
-        <span className={cn("grid size-9 place-items-center rounded-xl", tone)}>
-          <Icon className="size-4.5" aria-hidden />
+        <span className={cn("grid size-8 place-items-center rounded-full", tone)}>
+          <Icon className="size-4" aria-hidden />
         </span>
-        <h3 className="font-display text-headline font-semibold">{title}</h3>
+        <h3 className="font-sans text-[0.9375rem] font-semibold">{title}</h3>
         <AnimatePresence mode="popLayout" initial={false}>
           <motion.span
             key={bookings.length}
@@ -25,7 +25,7 @@ function Lane({ title, icon: Icon, tone, bookings, empty, nowMs, isCriticalDelay
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.8 }}
             transition={spring.bouncy}
-            className="grid h-7 min-w-7 place-items-center rounded-full bg-muted px-2 text-caption font-bold tabular-nums"
+            className="grid h-6 min-w-6 place-items-center rounded-full bg-muted px-2 text-caption font-semibold tabular-nums"
             aria-label={`${bookings.length} bookings`}
           >
             {bookings.length}
@@ -80,7 +80,7 @@ export function LiveQueueBoard({ queue, loading, nowMs, isCriticalDelay, updatin
 
   return (
     <LayoutGroup id="reception-queue">
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-6 xl:grid-cols-2">
         <Lane
           title="Up next"
           icon={Hourglass}
@@ -91,7 +91,7 @@ export function LiveQueueBoard({ queue, loading, nowMs, isCriticalDelay, updatin
           updatingBookingId={updatingBookingId}
           onCancel={onCancel}
           onCollect={onCollect}
-          empty={<EmptyState compact illustration="queue" title="No one waiting" description="Walk-ins and online bookings land here." className="border border-dashed border-border/80" />}
+          empty={<EmptyState variant="row" illustration="queue" title="No one waiting" description="Walk-ins and online bookings land here." />}
         />
         <Lane
           title="In service"
@@ -103,7 +103,7 @@ export function LiveQueueBoard({ queue, loading, nowMs, isCriticalDelay, updatin
           updatingBookingId={updatingBookingId}
           onCancel={onCancel}
           onCollect={onCollect}
-          empty={<EmptyState compact icon={Scissors} title="Chairs are free" description="Stylists start services from their portal." className="border border-dashed border-border/80" />}
+          empty={<EmptyState variant="row" icon={Scissors} tone="info" title="Chairs are free" description="Stylists start services from their portal." />}
         />
       </div>
     </LayoutGroup>

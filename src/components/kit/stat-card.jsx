@@ -52,7 +52,7 @@ export function StatCard({ icon: Icon, label, value, format, delta, deltaLabel =
       whileHover={reduce ? undefined : interaction.cardHover}
       whileTap={onClick && !reduce ? interaction.press : undefined}
       transition={spring.soft}
-      className={cn("@container relative flex w-full min-w-0 flex-col overflow-hidden rounded-card border border-border/60 bg-card p-4 text-left shadow-soft transition-shadow hover:shadow-lift", className)}
+      className={cn("@container surface-card surface-card-hover relative flex w-full min-w-0 flex-col overflow-hidden rounded-card p-4 text-left", className)}
     >
       <div className="flex min-w-0 flex-col items-start gap-2 @[11rem]:flex-row @[11rem]:items-center @[11rem]:gap-3">
         {Icon ? (
@@ -62,7 +62,7 @@ export function StatCard({ icon: Icon, label, value, format, delta, deltaLabel =
         ) : null}
         <span className="line-clamp-2 min-w-0 text-caption leading-snug font-semibold text-ink-neutral">{label}</span>
       </div>
-      <AnimatedCounter value={value} format={format} className="mt-3 font-display text-[1.75rem] leading-none font-bold tracking-tight" />
+      <AnimatedCounter value={value} format={format} className="mt-3 font-display text-[1.75rem] leading-none tabular-nums" />
       {delta != null ? (
         <span className={cn("mt-2 inline-flex items-center gap-1 text-caption font-semibold", up ? "text-ink-success" : "text-ink-destructive")}>
           {up ? <TrendingUp className="size-3.5" aria-hidden /> : <TrendingDown className="size-3.5" aria-hidden />}

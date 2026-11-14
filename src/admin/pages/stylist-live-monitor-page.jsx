@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Activity, AlertTriangle, CircleCheck, Timer } from "lucide-react";
+import { Pulse as Activity, Warning as AlertTriangle, CheckCircle as CircleCheck, Timer } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { ErrorState, ProgressRing, StatCard } from "@/components/kit";
@@ -19,13 +19,15 @@ function formatMs(ms) {
   const abs = Math.max(0, Math.abs(ms));
   const mins = Math.floor(abs / 60000);
   const secs = Math.floor((abs % 60000) / 1000);
+  // Past an hour, "+4h 20m" reads better than "+260:21".
+  if (mins >= 60) return `${ms < 0 ? "+" : ""}${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m`;
   return `${ms < 0 ? "+" : ""}${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 const STATE = {
   ok: { label: "On track", tone: "success", ring: "success", icon: CircleCheck, ink: "text-ink-success" },
-  over: { label: "Overtime", tone: "warning", ring: "warning", icon: Timer, ink: "text-ink-warning" },
-  critical: { label: "Critical", tone: "destructive", ring: "destructive", icon: AlertTriangle, ink: "text-ink-destructive" },
+  over: { label: "Running over", tone: "warning", ring: "warning", icon: Timer, ink: "text-ink-warning" },
+  critical: { label: "10+ min over", tone: "destructive", ring: "destructive", icon: AlertTriangle, ink: "text-ink-destructive" },
 };
 
 /** Live countdown for every service in progress. Overtime after the planned duration, critical after +10 min. */
@@ -65,10 +67,12 @@ export default function AdminStylistLiveMonitorPage() {
   return (
     <AdminLayout pageTitle="Live floor" description="Services in progress, live">
       <div className="space-y-5">
-        <div className="grid grid-cols-3 gap-3">
+        <div className="stat-strip grid-cols-3">
           <StatCard icon={Activity} label="In service" value={cards.length} tone="info" loading={firstLoad} />
-          <StatCard icon={Timer} label="Overtime" value={over} tone="warning" loading={firstLoad} />
-          <StatCard icon={AlertTriangle} label="Critical" value={critical} tone="destructive" loading={firstLoad} />
+          {/* "Over time" counts everyone past the planned end; it used to leave out the 10+ min ones, so a
+              client 25 min over showed "Overtime 0". */}
+          <StatCard icon={Timer} label="Over time" value={over + critical} tone="warning" loading={firstLoad} />
+          <StatCard icon={AlertTriangle} label="10+ min over" value={critical} tone="destructive" loading={firstLoad} />
         </div>
 
         {appointmentsError && !appointments.length ? (
@@ -78,7 +82,7 @@ export default function AdminStylistLiveMonitorPage() {
         ) : !cards.length ? (
           <EmptyState illustration="queue" title="Nobody in the chair" description="Started services appear here with a live countdown." />
         ) : (
-          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
             <AnimatePresence initial={false}>
               {cards.map(({ booking, remainingMs, state, progress }) => {
                 const s = STATE[state];
@@ -90,7 +94,7 @@ export default function AdminStylistLiveMonitorPage() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0 }}
                     transition={spring.soft}
-                    className={cn("flex items-center gap-4 rounded-card border bg-card p-4 shadow-soft", state === "critical" ? "border-destructive/40" : "border-border/60")}
+                    className={cn("surface-card flex items-center gap-4 rounded-card p-4", state === "critical" && "shadow-[0_0_0_1px_hsl(var(--destructive)/0.45),var(--shadow-soft)]")}
                   >
                     <ProgressRing value={Math.round(progress * 100)} size={72} stroke={7} tone={s.ring} label={`${booking.service} progress`} showValue={false}>
                       <AvatarBadge name={booking.customer} size="md" />
@@ -98,10 +102,10 @@ export default function AdminStylistLiveMonitorPage() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{booking.customer}</p>
                       <p className="truncate text-caption text-ink-neutral">{booking.service}</p>
-                      <p className="truncate text-caption text-ink-neutral">{booking.stylistName ?? "—"}</p>
+                      <p className="truncate text-caption text-ink-neutral">{booking.stylistName ? `with ${booking.stylistName}` : "No stylist yet"}</p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1.5">
-                      <span className={cn("font-display text-xl font-bold tabular-nums", s.ink)} aria-label={remainingMs < 0 ? `${formatMs(remainingMs)} over` : `${formatMs(remainingMs)} left`}>
+                      <span className={cn("text-xl font-semibold tabular-nums", s.ink)} aria-label={remainingMs < 0 ? `${formatMs(remainingMs)} over` : `${formatMs(remainingMs)} left`}>
                         {formatMs(remainingMs)}
                       </span>
                       <ToneChip tone={s.tone} icon={s.icon} size="sm">

@@ -90,7 +90,7 @@ export function ReceptionCancelSheet({ booking, open, onOpenChange }) {
             onConfirm={confirm}
             resetAfter={null}
           />
-          <button type="button" onClick={() => onOpenChange(false)} className="mt-2 h-11 w-full rounded-control text-sm font-semibold text-ink-neutral hover:bg-muted">
+          <button type="button" onClick={() => onOpenChange(false)} className="mt-2 h-11 w-full rounded-full text-sm font-semibold text-ink-neutral hover:bg-muted">
             Keep booking
           </button>
         </div>
@@ -105,11 +105,11 @@ export function ReceptionCancelSheet({ booking, open, onOpenChange }) {
       ) : null}
       {canCancel ? (
         <div className="space-y-4">
-          <div className="flex items-center justify-between rounded-2xl bg-muted/60 px-4 py-3">
+          <div className="surface-well flex items-center justify-between rounded-2xl px-4 py-3">
             <span className="inline-flex items-center gap-2 text-sm text-ink-neutral">
               <Wallet className="size-4" aria-hidden /> Paid
             </span>
-            <span className="font-display text-lg font-bold tabular-nums">{formatCurrency(held)}</span>
+            <span className="text-lg font-semibold tabular-nums">{formatCurrency(held)}</span>
           </div>
 
           <div>
@@ -117,7 +117,7 @@ export function ReceptionCancelSheet({ booking, open, onOpenChange }) {
               Refund · policy {preview.policy?.percent ?? 0}%{preview.policy?.tierLabel ? ` (${preview.policy.tierLabel})` : ""}
             </p>
             <LayoutGroup id={pillId}>
-              <div role="radiogroup" aria-labelledby={`${pillId}-label`} className="grid grid-cols-5 gap-1 rounded-full bg-muted p-1">
+              <div role="radiogroup" aria-labelledby={`${pillId}-label`} className="surface-well grid grid-cols-5 gap-1 rounded-full p-1">
                 {options.map((value) => {
                   const active = value === percent;
                   return (
@@ -143,11 +143,11 @@ export function ReceptionCancelSheet({ booking, open, onOpenChange }) {
           <dl className="grid grid-cols-2 gap-2">
             <div className="rounded-2xl bg-primary/10 p-3">
               <dt className="text-caption text-ink-neutral">To customer</dt>
-              <dd className="font-display text-lg font-bold text-ink-primary tabular-nums">{formatCurrency(refund)}</dd>
+              <dd className="text-lg font-semibold text-ink-primary tabular-nums">{formatCurrency(refund)}</dd>
             </div>
-            <div className="rounded-2xl bg-muted/60 p-3">
+            <div className="surface-well rounded-2xl p-3">
               <dt className="text-caption text-ink-neutral">Salon keeps</dt>
-              <dd className="font-display text-lg font-bold tabular-nums">{formatCurrency(retained)}</dd>
+              <dd className="text-lg font-semibold tabular-nums">{formatCurrency(retained)}</dd>
             </div>
           </dl>
           {held > 0 && refund > 0 ? (

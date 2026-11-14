@@ -7,7 +7,6 @@ import { GOOGLE_RATING } from "@/lib/public-claims";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { spring, variants } from "@/components/motion/presets";
 import { MagneticButton } from "@/components/motion/magnetic-button";
-import { AuroraBackground } from "@/components/kit/aurora-background";
 import { BUTTON_SIZES, BUTTON_VARIANTS } from "@/components/kit/button-loading-morph";
 import { Rating } from "@/components/kit/rating";
 import { RevealText } from "./section-heading";
@@ -142,11 +141,11 @@ export default function HeroSection() {
 
   return (
     <section ref={ref} id="home" aria-labelledby="hero-title" className="relative isolate flex min-h-[100svh] items-center overflow-hidden pt-[calc(6.5rem+var(--safe-top))] pb-20">
-      <AuroraBackground webgl animated grain />
+      <div aria-hidden className="aurora absolute inset-0 -z-[2]" />
+      <div aria-hidden className="absolute inset-x-0 bottom-0 -z-[1] h-40 bg-gradient-to-b from-transparent to-background" />
       <motion.div aria-hidden style={{ y: farY }} className="absolute top-28 -left-24 -z-[1] size-80 rounded-blob bg-portal/15 blur-3xl" />
       <motion.div aria-hidden style={{ y: nearY }} className="absolute top-[22%] right-[6%] -z-[1] hidden size-44 rounded-full border border-portal/25 md:block" />
       <motion.div aria-hidden style={{ y: nearY }} className="absolute bottom-[18%] left-[44%] -z-[1] size-3 rounded-full bg-gold/80" />
-      <motion.div aria-hidden style={{ y: farY }} className="absolute right-[30%] bottom-[8%] -z-[1] size-56 rounded-blob bg-accent/10 blur-3xl" />
 
       <div className="mx-auto grid w-full max-w-[var(--content-max)] items-center gap-14 px-[var(--gutter)] lg:grid-cols-[1.15fr_0.85fr]">
         <motion.div style={{ y: copyY, scale: copyScale, opacity: copyOpacity }} className="origin-top-left">
@@ -159,7 +158,7 @@ export default function HeroSection() {
             <Sparkles className="size-4 text-ink-primary" aria-hidden /> Unisex &amp; family salon
           </motion.p>
 
-          <h1 id="hero-title" className="mt-5 font-display text-display-2xl font-bold">
+          <h1 id="hero-title" className="mt-5 font-display text-display-2xl">
             <RevealText immediate text="Look good." delay={0.1} />
             <br />
             <RevealText immediate text="Feel confident." accent={["confident"]} delay={0.35} />
@@ -214,7 +213,7 @@ export default function HeroSection() {
         {desktop ? <HeroVisual y={visualY} /> : null}
       </div>
 
-      <a href="#services" aria-label="Scroll to services" className="absolute bottom-[calc(1rem+var(--safe-bottom))] left-1/2 hidden -translate-x-1/2 flex-col items-center gap-1 text-micro font-semibold tracking-[0.16em] text-ink-neutral uppercase md:flex">
+      <a href="#services" aria-label="Scroll to services" className="absolute bottom-[calc(1rem+var(--safe-bottom))] left-1/2 hidden -translate-x-1/2 flex-col items-center gap-1 text-micro font-semibold text-ink-neutral md:flex">
         <span className="grid h-10 w-6 justify-center rounded-full border-2 border-current pt-1.5">
           <span className="landing-cue block size-1.5 rounded-full bg-current" />
         </span>

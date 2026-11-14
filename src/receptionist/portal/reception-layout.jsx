@@ -11,24 +11,28 @@ import {
   RECEPTION_WALK_IN,
   receptionNavItems,
 } from "@/receptionist/portal/nav-config";
-import { CalendarSearch, CreditCard, LogOut, Search, UserPlus } from "lucide-react";
+import { IconContext, CalendarDots as CalendarSearch, CreditCard, SignOut as LogOut, MagnifyingGlass as Search, UserPlus } from "@phosphor-icons/react";
+import { clearReceptionSession } from "@/receptionist/hooks/use-reception-session";
 import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import { createShellFrame } from "@/components/kit/shell-frame";
+
+const ICON_STYLE = { weight: "duotone" };
 
 export function ReceptionSignOutButton() {
   const navigate = useNavigate();
   return (
     <button
       type="button"
-      className="flex h-11 w-full items-center gap-2 rounded-2xl px-3 text-sm font-semibold text-ink-destructive hover:bg-destructive/10"
+      className="flex h-14 w-full items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-ink-destructive hover:bg-destructive/10"
       onClick={async () => {
+        clearReceptionSession();
         await staffLogout();
         navigate("/auth/login", { replace: true });
       }}
     >
-      <LogOut className="size-4" aria-hidden /> Sign out
+      <span className="grid size-9 place-items-center rounded-full bg-destructive/12"><LogOut className="size-[18px]" aria-hidden /></span> Sign out
     </button>
   );
 }
@@ -68,7 +72,9 @@ function ReceptionShell({ pageTitle, pageSubtitle, actions, realtimeConnected, u
   }, [bookings, navigate]);
 
   return (
+   <IconContext.Provider value={ICON_STYLE}>
     <PortalShell
+      pageHeader="content"
       brand={{ name: "Sahasra", tagline: "Reception desk", href: receptionNavItems[0].href }}
       nav={receptionNavItems}
       title={pageTitle}
@@ -100,6 +106,7 @@ function ReceptionShell({ pageTitle, pageSubtitle, actions, realtimeConnected, u
       <StaffRealtimeBanner connected={realtimeConnected} />
       {children}
     </PortalShell>
+   </IconContext.Provider>
   );
 }
 

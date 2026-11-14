@@ -20,7 +20,7 @@ export const canCompleteBooking = (booking) => normalizeBookingStatus(booking?.s
 export function buildAppointmentCardModels(queue, nowMs) {
   return (queue ?? []).map((booking) => {
     const isStarted = normalizeBookingStatus(booking.status) === "STARTED";
-    const pendingAutoComplete = isStartedPendingAutoComplete(booking);
+    const pendingAutoComplete = isStartedPendingAutoComplete(booking, nowMs);
     const displayStatus = getBookingDisplayStatus(booking);
     const pendingCountdownMs = pendingAutoComplete ? getPendingAutoCompleteCountdownMs(booking, nowMs) : 0;
     const pendingTimerText = formatCountdownMs(pendingCountdownMs);
@@ -29,8 +29,9 @@ export function buildAppointmentCardModels(queue, nowMs) {
     const elapsedMs = Math.max(0, nowMs - startAt);
     const remainMs = durationMs - elapsedMs;
     const graceMs = 10 * 60 * 1000;
-    const inRedZone = isStarted && !pendingAutoComplete && remainMs <= 0 && remainMs >= -graceMs;
-    const beyondGrace = isStarted && !pendingAutoComplete && remainMs < -graceMs;
+    // Over-time states don't depend on the midnight auto-finish (that made beyondGrace never true).
+    const inRedZone = isStarted && remainMs <= 0 && remainMs >= -graceMs;
+    const beyondGrace = isStarted && remainMs < -graceMs;
     const mins = Math.floor(Math.abs(remainMs) / 60000);
     const secs = Math.floor((Math.abs(remainMs) % 60000) / 1000);
     const serviceTimerText = `${remainMs < 0 ? "-" : ""}${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;

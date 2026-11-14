@@ -6,14 +6,15 @@ import { NextArrivals } from "@/receptionist/components/next-arrivals";
 import { PaymentSheet } from "@/receptionist/components/payment-sheet";
 import { ReceptionCancelSheet } from "@/receptionist/components/reception-cancel-sheet";
 import { StylistFloor } from "@/receptionist/components/stylist-floor";
-import { TodayOverview } from "@/receptionist/components/today-overview";
+import { DayHero, OpsStrip } from "@/receptionist/components/today-overview";
 import { useDelayAlerts } from "@/receptionist/hooks/use-delay-alerts";
 import { useReceptionBootstrap } from "@/receptionist/hooks/use-reception-bootstrap";
 import { useReceptionSession } from "@/receptionist/hooks/use-reception-session";
 import { computeOpsMetrics } from "@/receptionist/lib/booking-utils";
 import { ReceptionLayout } from "@/receptionist/portal/reception-layout";
 import { fetchReceptionBookings, fetchReceptionQueue } from "@/store/reception-bookings-slice";
-import { Activity, RefreshCw } from "lucide-react";
+import { ArrowsClockwise as RefreshCw } from "@phosphor-icons/react";
+import { formatIsoDate, salonDateIso } from "@/lib/salon-date";
 import { useCallback, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -60,28 +61,35 @@ export default function ReceptionDashboardPage() {
     [dispatch]
   );
 
-  if (loading) return <BrandLoader fullScreen label="Opening the desk…" />;
+  if (loading) return <BrandLoader className="py-24" label="Opening the desk…" />;
   if (!user) return null;
 
   const firstLoad = (bookingsLoading || queueLoading) && !bookings.length && !queue.length;
+  const today = formatIsoDate(salonDateIso(0), { weekday: "long", day: "numeric", month: "long" });
 
   return (
-    <ReceptionLayout pageTitle="Today" pageSubtitle={`${greeting()}, ${user.name}`} realtimeConnected={realtimeConnected} user={user}>
+    <ReceptionLayout
+      pageTitle={`${greeting()}, ${user.name?.split(" ")[0] ?? "there"}`}
+      pageSubtitle={today}
+      realtimeConnected={realtimeConnected}
+      user={user}
+      hideFab
+      actions={<IconButton icon={RefreshCw} label="Refresh" className="hidden sm:inline-grid" onClick={() => void refresh()} />}
+    >
       <PullToRefresh onRefresh={refresh}>
-        <div className="space-y-6 sm:space-y-8">
-          {error && !bookings.length && !queue.length ? (
-            <ErrorState title="Couldn't load today" description={error} onRetry={refresh} />
-          ) : (
-            <>
-              <TodayOverview metrics={metrics} loading={firstLoad} />
-              <NextArrivals queue={queue} nowMs={nowMinute * 60000} />
-              <StylistFloor stylists={stylists} queue={queue} loading={firstLoad} />
-              <section aria-label="Live queue" className="space-y-4">
-                <div className="flex items-center gap-2">
-                  <Activity className="size-5 text-portal" aria-hidden />
-                  <h2 className="flex-1 font-display text-title font-bold">Live queue</h2>
-                  <IconButton icon={RefreshCw} label="Refresh" variant="outline" onClick={() => void refresh()} />
-                </div>
+        {error && !bookings.length && !queue.length ? (
+          <ErrorState title="Couldn't load today" description={error} onRetry={refresh} />
+        ) : (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 [&>*]:min-w-0">
+            {/* Main column: the day, its numbers, and the live queue */}
+            <div className="space-y-6 lg:col-span-8">
+              <DayHero metrics={metrics} loading={firstLoad} />
+              <OpsStrip metrics={metrics} loading={firstLoad} />
+              <div className="lg:hidden">
+                <NextArrivals queue={queue} nowMs={nowMinute * 60000} />
+              </div>
+              <section id="live-queue" aria-label="Live queue" className="scroll-mt-24">
+                <SectionTitle title="Live queue" note={realtimeConnected ? "Updates as stylists start and finish" : "Pull down or refresh to update"} />
                 <LiveQueueBoard
                   queue={queue}
                   loading={queueLoading}
@@ -92,13 +100,30 @@ export default function ReceptionDashboardPage() {
                   onCollect={(booking) => setCollectFor(booking.id)}
                 />
               </section>
-            </>
-          )}
-        </div>
+            </div>
+
+            {/* Side column (desktop): who's arriving and who's free */}
+            <aside className="space-y-6 lg:col-span-4" aria-label="Arrivals and stylists">
+              <div className="hidden lg:block">
+                <NextArrivals queue={queue} nowMs={nowMinute * 60000} stacked />
+              </div>
+              <StylistFloor stylists={stylists} queue={queue} loading={firstLoad} stacked />
+            </aside>
+          </div>
+        )}
       </PullToRefresh>
 
       <ReceptionCancelSheet booking={cancelTarget} open={Boolean(cancelTarget)} onOpenChange={(open) => !open && setCancelTarget(null)} />
       <PaymentSheet open={paymentOpen} onOpenChange={closePayment} initialBookingId={collectFor} />
     </ReceptionLayout>
+  );
+}
+
+function SectionTitle({ title, note }) {
+  return (
+    <div className="mb-3">
+      <h2 className="section-title">{title}</h2>
+      {note ? <p className="mt-0.5 text-caption text-ink-neutral">{note}</p> : null}
+    </div>
   );
 }

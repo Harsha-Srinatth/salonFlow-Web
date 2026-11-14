@@ -2,6 +2,7 @@
 import { useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/components/auth/auth-provider";
+import { IconContext } from "@phosphor-icons/react";
 import { PortalShell } from "@/components/kit";
 import { cn } from "@/lib/utils";
 import { usePortalClass } from "@/lib/use-portal-class";
@@ -40,16 +41,19 @@ function StandaloneShell({ title, actions, children }) {
   usePortalClass();
   const { appUser, logout } = useAuth();
   return (
+    <IconContext.Provider value={{ weight: "duotone" }}>
     <PortalShell
       brand={{ name: "Sahasra", tagline: "Your salon" }}
       nav={USER_NAV}
       tabs={USER_TABS}
       title={title}
+      pageHeader="content"
       actions={actions}
       user={appUser ? { name: appUser.name ?? "Guest", role: appUser.email } : undefined}
       userMenu={<SignOutButton onSignOut={() => void logout()} />}
     >
       {children}
     </PortalShell>
+    </IconContext.Provider>
   );
 }

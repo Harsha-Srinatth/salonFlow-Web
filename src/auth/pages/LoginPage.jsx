@@ -2,10 +2,10 @@ import { GOOGLE_RATING } from "@/lib/public-claims";
 import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { AnimatePresence, motion } from "motion/react"
-import { CalendarCheck, Gift, KeyRound, Lock, LogIn, Mail, MessageSquareText, Pencil, Phone, Star } from "lucide-react"
+import { ArrowRight, CalendarCheck, ChatCircleText, DeviceMobile, EnvelopeSimple, Gift, LockSimple, PencilSimple, Phone, Star } from "@phosphor-icons/react"
 import { toast } from "@/lib/notify";
 import { useAuth } from "@/components/auth/auth-provider"
-import { AuthDivider, AuthPageShell, GoogleLogo } from "@/auth/components/auth-page-shell"
+import { AuthDivider, AuthPageShell, GoogleButton } from "@/auth/components/auth-page-shell"
 import { getFirebaseAuthErrorMessage } from "@/auth/lib/auth-errors"
 import { isValidE164Phone, toE164Phone } from "@/auth/lib/phone"
 import { getDashboardPathByRole } from "@/lib/auth/role-routing"
@@ -45,6 +45,8 @@ export default function LoginPage() {
   const [phone, setPhone] = useState("")
   const [activeTab, setActiveTab] = useState("email")
   const [submitting, setSubmitting] = useState(false)
+  // Which button shows the work: the Google pill or the form's submit button.
+  const [googleBusy, setGoogleBusy] = useState(false)
   const [otpSent, setOtpSent] = useState(false)
   const [otp, setOtp] = useState("")
   const [otpError, setOtpError] = useState(false)
@@ -211,6 +213,7 @@ export default function LoginPage() {
 
   async function handleGoogleLogin() {
     setSubmitting(true)
+    setGoogleBusy(true)
     try {
       await signInWithGoogle()
       const syncedUser = await syncSessionWithBackend()
@@ -243,6 +246,7 @@ export default function LoginPage() {
       toast.error("Google sign-in failed", { description: getFirebaseAuthErrorMessage(error) })
     } finally {
       setSubmitting(false)
+      setGoogleBusy(false)
     }
   }
 
@@ -252,55 +256,61 @@ export default function LoginPage() {
     setOtp("")
     setOtpError(false)
   }
-  const busy = submitting ? "loading" : "idle"
+  const emailBusy = submitting && !googleBusy ? "loading" : "idle"
 
   return (
     <AuthPageShell
       title="Sign in"
-      subtitle="New here?"
-      subtitleLink="/auth/signup"
-      subtitleLinkLabel="Create an account"
+      subtitle="Welcome back. It takes a few seconds."
+      bottomPrompt="New to Sahasra?"
+      bottomLink="/auth/signup"
+      bottomLabel="Create an account"
       sideTitle="Welcome back"
       sideDescription="Sign in to book, track your visit and use your rewards."
       sideCards={[
         { icon: Star, text: GOOGLE_RATING.label },
         { icon: CalendarCheck, text: "Book online" },
-        { icon: Gift, text: "Refer & earn" },
+        { icon: Gift, text: "Refer and earn" },
       ]}
       footer={
         <>
-          Staff, first time?{" "}
+          Staff signing in for the first time?{" "}
           <Link to="/staff/verify-otp" className="tap font-semibold text-ink-primary underline-offset-4 hover:underline">
-            Verify phone &amp; set password
+            Set your password
           </Link>
         </>
       }
     >
+      <GoogleButton onClick={handleGoogleLogin} disabled={submitting && !googleBusy} busy={googleBusy} />
+      <p className="mt-2.5 text-center text-caption text-ink-neutral">Fastest way in, no password to remember</p>
+
+      <AuthDivider label={phoneSignIn ? "or sign in with" : "or sign in with email"} />
+
       {phoneSignIn ? (
         <AnimatedTabBar
           items={[
-            { value: "email", label: "Email", icon: Mail },
-            { value: "phone", label: "Phone OTP", icon: MessageSquareText },
+            { value: "email", label: "Email", icon: EnvelopeSimple },
+            { value: "phone", label: "Phone", icon: DeviceMobile },
           ]}
           value={activeTab}
           onChange={switchTab}
           fullWidth
           label="Sign-in method"
-          className="mb-6"
+          className="mb-5"
         />
       ) : null}
 
       <AnimatePresence mode="wait" initial={false}>
         {activeTab === "email" || !phoneSignIn ? (
-          <motion.form key="email-form" variants={variants.fadeUp} initial="hidden" animate="show" exit="exit" onSubmit={handleEmailLogin} className="space-y-4">
-            <FloatingLabelInput label="Email" icon={Mail} type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" inputMode="email" />
-            <FloatingLabelInput label="Password" icon={Lock} type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
-            <div className="flex justify-end">
-              <button type="button" onClick={handleForgotPassword} disabled={submitting} className="tap inline-flex items-center gap-1.5 text-sm font-semibold text-ink-primary disabled:opacity-50">
-                <KeyRound className="size-4" aria-hidden /> Forgot password?
+          <motion.form key="email-form" variants={variants.fadeUp} initial="hidden" animate="show" exit="exit" onSubmit={handleEmailLogin} className="space-y-3">
+            <FloatingLabelInput label="Email" icon={EnvelopeSimple} type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" inputMode="email" />
+            <FloatingLabelInput label="Password" icon={LockSimple} type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
+            <div className="flex justify-end pb-1">
+              <button type="button" onClick={handleForgotPassword} disabled={submitting} className="tap -my-1 h-9 rounded-full px-1 text-sm font-semibold text-ink-primary underline-offset-4 hover:underline disabled:opacity-50">
+                Forgot password?
               </button>
             </div>
-            <ButtonLoadingMorph type="submit" state={busy} icon={LogIn} size="lg" fullWidth loadingLabel="Signing in…" successLabel="Signed in">
+            <ButtonLoadingMorph type="submit" state={emailBusy} icon={ArrowRight} size="lg" fullWidth loadingLabel="Signing in…" successLabel="Signed in">
               Sign in
             </ButtonLoadingMorph>
           </motion.form>
@@ -317,18 +327,31 @@ export default function LoginPage() {
                   onChange={e => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
                   maxLength={10}
                   autoComplete="tel-national"
-                  hint="+91 · 10 digits"
+                  hint="We'll text a 6-digit code to this +91 number"
                   success={phone.length === 10}
                 />
-                <ButtonLoadingMorph type="submit" state={busy} icon={MessageSquareText} size="lg" fullWidth loadingLabel="Sending code…">
+                <ButtonLoadingMorph type="submit" state={emailBusy} icon={ChatCircleText} size="lg" fullWidth loadingLabel="Sending code…">
                   Send code
                 </ButtonLoadingMorph>
               </>
             ) : (
               <>
-                <p className="text-center text-sm text-ink-neutral">
-                  Code sent to <span className="font-semibold text-foreground tabular-nums">+91 {phone}</span>
-                </p>
+                <div className="flex items-center justify-between gap-3 rounded-2xl surface-well px-4 py-3">
+                  <p className="min-w-0 text-sm text-ink-neutral">
+                    Code sent to <span className="font-semibold text-foreground tabular-nums">+91 {phone}</span>
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpSent(false)
+                      setOtp("")
+                      setOtpError(false)
+                    }}
+                    className="tap inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink-primary hover:bg-muted"
+                  >
+                    <PencilSimple className="size-4" aria-hidden /> Change
+                  </button>
+                </div>
                 <OtpInput
                   value={otp}
                   onChange={value => {
@@ -339,31 +362,14 @@ export default function LoginPage() {
                   error={otpError}
                   disabled={submitting}
                 />
-                <ButtonLoadingMorph type="submit" state={busy} icon={LogIn} size="lg" fullWidth loadingLabel="Verifying…">
-                  Verify &amp; sign in
+                <ButtonLoadingMorph type="submit" state={emailBusy} icon={ArrowRight} size="lg" fullWidth loadingLabel="Verifying…">
+                  Verify and sign in
                 </ButtonLoadingMorph>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOtpSent(false)
-                    setOtp("")
-                    setOtpError(false)
-                  }}
-                  className="mx-auto flex h-11 items-center gap-1.5 text-sm font-semibold text-ink-neutral hover:text-foreground"
-                >
-                  <Pencil className="size-4" aria-hidden /> Edit number
-                </button>
               </>
             )}
           </motion.form>
         )}
       </AnimatePresence>
-
-      <AuthDivider label="or" />
-
-      <ButtonLoadingMorph variant="outline" size="lg" fullWidth onClick={handleGoogleLogin} disabled={submitting}>
-        <GoogleLogo /> Continue with Google
-      </ButtonLoadingMorph>
     </AuthPageShell>
   )
 }

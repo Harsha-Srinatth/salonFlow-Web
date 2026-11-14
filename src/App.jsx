@@ -27,6 +27,7 @@ const AdminStylistLiveMonitorPage = lazy(() => import("@/admin/pages/stylist-liv
 const OfferCenterPage = lazy(() => import("@/admin/pages/offer-center-page"))
 const AdminMembershipPage = lazy(() => import("@/admin/pages/membership-page"))
 const AdminFeedbackPage = lazy(() => import("@/admin/pages/feedback-page"))
+const AdminMessagesPage = lazy(() => import("@/admin/pages/messages-page"))
 const AdminEmailPage = lazy(() => import("@/admin/pages/email-page"))
 const AuthVerifyEmailPage = lazy(() => import("@/auth/pages/auth-verify-email-page"))
 const EmailUnsubscribePage = lazy(() => import("@/auth/pages/email-unsubscribe-page"))
@@ -49,6 +50,7 @@ const ReceptionProfilePage = lazy(() => import("@/receptionist/pages/profile-pag
 const ReceptionWalkInPage = lazy(() => import("@/receptionist/pages/walk-in-page"))
 const UserAppointmentsPage = lazy(() => import("@/user/pages/appointments-page"))
 const UserBookingHistoryPage = lazy(() => import("@/user/pages/booking-history-page"))
+const UserMessagesPage = lazy(() => import("@/user/pages/messages-page"))
 const UserOffersPage = lazy(() => import("@/user/pages/offers-page"))
 const UserDashboardPage = lazy(() => import("@/user/pages/dashboard-page"))
 const UserMembershipPage = lazy(() => import("@/user/pages/membership-page"))
@@ -145,6 +147,7 @@ function App() {
               <Route path="/admin-dashboard/offers" element={<OfferCenterPage />} />
               <Route path="/admin-dashboard/membership" element={<AdminMembershipPage />} />
               <Route path="/admin-dashboard/feedback" element={<AdminFeedbackPage />} />
+              <Route path="/admin-dashboard/messages" element={<AdminMessagesPage />} />
               <Route path="/admin-dashboard/email" element={<AdminEmailPage />} />
               <Route path="/admin-dashboard/loyalty" element={<AdminLoyaltyPage />} />
              </Route>
@@ -177,6 +180,7 @@ function App() {
               <Route path="/user-dashboard/membership" element={<UserMembershipPage />} />
               <Route path="/user-dashboard/loyalty" element={<UserLoyaltyPage />} />
               <Route path="/user-dashboard/booking-history" element={<UserBookingHistoryPage />} />
+              <Route path="/user-dashboard/messages" element={<UserMessagesPage />} />
               <Route path="/user-dashboard/profile" element={<UserProfilePage />} />
              </Route>
             </Route>

@@ -1,6 +1,7 @@
 "use client";
 import { motion, useReducedMotion } from "motion/react";
-import { CircleX, Landmark, Smartphone, Undo2, Wallet } from "lucide-react";
+import { XCircle as CircleX, DeviceMobile as Smartphone, ArrowUUpLeft as Undo2, Wallet } from "@phosphor-icons/react";
+import { Landmark } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ErrorState, ResponsiveModal, SlideToConfirm } from "@/components/kit";
 import { AnimatedCounter, SkeletonText, haptic, spring } from "@/components/motion";
@@ -137,7 +138,7 @@ export function CancelBookingSheet({ bookingId, open, onOpenChange, loadPreview,
                   >
                     {on ? <motion.span layoutId="refund-pill" className="absolute inset-0 rounded-xl bg-portal" transition={reduce ? { duration: 0 } : spring.snappy} /> : null}
                     <span className="relative">{value}%</span>
-                    {value === preview.policy?.percent ? <span className={cn("relative text-[9px] font-semibold uppercase", on ? "opacity-90" : "text-ink-neutral")}>policy</span> : null}
+                    {value === preview.policy?.percent ? <span className={cn("relative text-[9px] font-semibold", on ? "opacity-90" : "text-ink-neutral")}>policy</span> : null}
                   </button>
                 );
               })}
@@ -146,13 +147,13 @@ export function CancelBookingSheet({ bookingId, open, onOpenChange, loadPreview,
 
           <dl className="grid grid-cols-2 gap-2">
             <div className="rounded-2xl bg-info/12 p-3 ring-1 ring-inset ring-info/25">
-              <dt className="text-micro font-semibold uppercase text-ink-info">Returned</dt>
+              <dt className="text-micro font-semibold text-ink-info">Returned</dt>
               <dd>
                 <AnimatedCounter value={refund} format={fmt} className="font-display text-xl font-bold tabular-nums" />
               </dd>
             </div>
             <div className="rounded-2xl bg-muted/60 p-3 ring-1 ring-inset ring-border">
-              <dt className="text-micro font-semibold uppercase text-ink-neutral">Kept</dt>
+              <dt className="text-micro font-semibold text-ink-neutral">Kept</dt>
               <dd>
                 <AnimatedCounter value={retained} format={fmt} className="font-display text-xl font-bold tabular-nums" />
               </dd>

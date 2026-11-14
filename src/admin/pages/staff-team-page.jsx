@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Check, ConciergeBell, Hourglass, Mail, Pencil, Phone, Scissors, Search, Trash2, UserPlus, UserRound, Users } from "lucide-react";
+import { CalendarDots, Check, HourglassMedium as Hourglass, Star, EnvelopeSimple as Mail, PencilSimple as Pencil, Phone, Scissors, MagnifyingGlass as Search, Trash as Trash2, UserPlus, UserCircle as UserRound, UsersThree as Users } from "@phosphor-icons/react";
+import { ConciergeBell } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -16,6 +17,7 @@ import { SkeletonCards } from "@/admin/components/skeleton";
 import { SlideOver } from "@/admin/components/slide-over";
 import { Switch } from "@/admin/components/switch";
 import { AllowedServicesPicker } from "@/admin/components/allowed-services-picker";
+import { apiJson } from "@/lib/api-json";
 import { formatPhone } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { iconForAudience } from "@/lib/service-icons";
@@ -32,6 +34,12 @@ const GENDER_TYPES = ["UNISEX", "WOMEN", "MEN"].map((value) => ({ value, label: 
 const roleLabel = (role) => (role === "STAFF" ? "Stylist" : role === "RECEPTIONIST" ? "Reception" : role);
 
 export default function AdminTeamPage() {
+  const [scores, setScores] = useState({});
+  useEffect(() => {
+    apiJson("/api/admin/feedback?limit=1", { auth: true })
+      .then((res) => setScores(Object.fromEntries((res.summary?.stylists ?? []).map((st) => [st.stylistId, st]))))
+      .catch(() => {});
+  }, []);
   const reduce = useReducedMotion();
   const { appUser } = useAuth();
   const dispatch = useDispatch();
@@ -117,7 +125,7 @@ export default function AdminTeamPage() {
       }
     >
       <div className="space-y-5">
-        <div className="grid grid-cols-3 gap-3">
+        <div className="stat-strip grid-cols-3">
           <StatCard icon={Users} label="Team" value={staff.length} tone="primary" loading={loading && !staff.length} />
           <StatCard icon={Scissors} label="Stylists" value={staff.filter((s) => s.role === "STAFF").length} tone="info" loading={loading && !staff.length} />
           <StatCard icon={Hourglass} label="Pending" value={pending} tone={pending ? "warning" : "neutral"} loading={loading && !staff.length} />
@@ -157,9 +165,10 @@ export default function AdminTeamPage() {
                   exit={{ opacity: 0, scale: 0.96 }}
                   whileHover={reduce ? undefined : interaction.cardHover}
                   transition={{ ...spring.soft, delay: Math.min(index, 10) * 0.04 }}
-                  className="flex flex-col rounded-card border border-border/60 bg-card p-4 shadow-soft transition-shadow hover:shadow-lift"
+                  className="surface-card surface-card-hover relative flex flex-col rounded-card p-4"
                 >
-                  <div className="flex items-start gap-3">
+                  <button type="button" onClick={() => dispatch(startEditStaff(member))} aria-label={`Edit ${member.name}`} className="card-hit" />
+                  <div className="pointer-events-none flex items-start gap-3">
                     <AvatarBadge name={member.name} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-semibold">{member.name}</p>
@@ -171,7 +180,7 @@ export default function AdminTeamPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="mt-3 space-y-1 text-caption text-ink-neutral">
+                  <div className="pointer-events-none mt-3 space-y-1 text-caption text-ink-neutral">
                     <p className="flex items-center gap-1.5 truncate">
                       <Mail className="size-3.5 shrink-0" aria-hidden /> {member.email}
                     </p>
@@ -179,7 +188,29 @@ export default function AdminTeamPage() {
                       <Phone className="size-3.5 shrink-0" aria-hidden /> {formatPhone(member.phone) || "—"}
                     </p>
                   </div>
-                  <div className="mt-4 flex gap-2">
+                  {member.role !== "RECEPTIONIST" ? (
+                    <div className="card-above mt-3 flex flex-wrap gap-2">
+                      {scores[member.id] ? (
+                        <Link
+                          to={`/admin-dashboard/feedback?stylist=${encodeURIComponent(member.id)}`}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-full bg-gold/12 px-3 text-caption font-semibold hover:bg-gold/20"
+                        >
+                          <Star className="size-3.5 text-ink-warning" weight="fill" aria-hidden />
+                          <span className="tabular-nums">{scores[member.id].average.toFixed(1)}</span>
+                          <span className="text-ink-neutral">({scores[member.id].count} reviews)</span>
+                        </Link>
+                      ) : (
+                        <span className="inline-flex h-8 items-center rounded-full bg-muted px-3 text-caption text-ink-neutral">No reviews yet</span>
+                      )}
+                      <Link
+                        to={`/admin-dashboard/appointments?q=${encodeURIComponent(member.name)}`}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-muted px-3 text-caption font-semibold hover:bg-muted/70"
+                      >
+                        <CalendarDots className="size-3.5" aria-hidden /> Bookings
+                      </Link>
+                    </div>
+                  ) : null}
+                  <div className="card-above mt-4 flex gap-2">
                     <ButtonLoadingMorph size="md" variant="secondary" icon={Pencil} className="flex-1" onClick={() => dispatch(startEditStaff(member))}>
                       Edit
                     </ButtonLoadingMorph>

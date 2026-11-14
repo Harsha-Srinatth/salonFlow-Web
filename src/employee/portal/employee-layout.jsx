@@ -5,22 +5,27 @@ import { StaffLivePill, StaffRealtimeBanner } from "@/components/kit-extra/staff
 import { NotificationBell } from "@/components/shared/notification-bell";
 import { staffLogout } from "@/lib/staff-auth-client";
 import { employeeNavItems } from "@/employee/portal/nav-config";
-import { LogOut } from "lucide-react";
+import { IconContext, SignOut as LogOut } from "@phosphor-icons/react";
+import { clearEmployeeSession } from "@/employee/hooks/use-employee-session";
+import { EmployeeQueueProvider } from "@/employee/hooks/use-employee-queue";
 import { useNavigate } from "react-router-dom";
 import { createShellFrame } from "@/components/kit/shell-frame";
+
+const ICON_STYLE = { weight: "duotone" };
 
 export function EmployeeSignOutButton() {
   const navigate = useNavigate();
   return (
     <button
       type="button"
-      className="flex h-11 w-full items-center gap-2 rounded-2xl px-3 text-sm font-semibold text-ink-destructive hover:bg-destructive/10"
+      className="flex h-14 w-full items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-ink-destructive hover:bg-destructive/10"
       onClick={async () => {
+        clearEmployeeSession();
         await staffLogout();
         navigate("/auth/login", { replace: true });
       }}
     >
-      <LogOut className="size-4" aria-hidden /> Sign out
+      <span className="grid size-9 place-items-center rounded-full bg-destructive/12"><LogOut className="size-[18px]" aria-hidden /></span> Sign out
     </button>
   );
 }
@@ -32,7 +37,9 @@ export function EmployeeSignOutButton() {
  */
 function EmployeeShell({ pageTitle, pageSubtitle, actions, realtimeConnected, user, children }) {
   return (
+   <IconContext.Provider value={ICON_STYLE}>
     <PortalShell
+      pageHeader="content"
       brand={{ name: "Sahasra", tagline: "Stylist floor", href: employeeNavItems[0].href }}
       nav={employeeNavItems}
       title={pageTitle}
@@ -49,8 +56,9 @@ function EmployeeShell({ pageTitle, pageSubtitle, actions, realtimeConnected, us
       }
     >
       <StaffRealtimeBanner connected={realtimeConnected} />
-      {children}
+      <EmployeeQueueProvider user={user}>{children}</EmployeeQueueProvider>
     </PortalShell>
+   </IconContext.Provider>
   );
 }
 

@@ -7,11 +7,17 @@ const defaultFormat = (n) => Math.round(n).toLocaleString("en-IN");
 /**
  * Counts up to `value` when first visible, then animates between later values. Writes textContent
  * directly (no re-render per frame). Pass `format` for currency: format={formatMoney}.
+ *
+ * It animates from the number currently on screen, and `format` is read through a ref. Before, an
+ * inline `format` (a new function each render) restarted the effect mid count-up; the restart
+ * "animated" from the final value to itself, so the number froze wherever it was (e.g. 120 of 144).
  * @param {{ value: number, from?: number, duration?: number, format?: (n:number)=>string, className?: string }} props
  */
 export function AnimatedCounter({ value, from = 0, duration = 1.1, format = defaultFormat, className, ...rest }) {
   const ref = useRef(null);
-  const last = useRef(from);
+  const shown = useRef(from);
+  const formatRef = useRef(format);
+  formatRef.current = format;
   const inView = useInView(ref, { once: true, amount: 0.4 });
   const reduce = useReducedMotion();
   const target = Number.isFinite(Number(value)) ? Number(value) : 0;
@@ -19,24 +25,26 @@ export function AnimatedCounter({ value, from = 0, duration = 1.1, format = defa
   useEffect(() => {
     const el = ref.current;
     if (!el || !inView) return undefined;
-    if (reduce) {
-      el.textContent = format(target);
-      last.current = target;
+    const write = (n) => {
+      shown.current = n;
+      el.textContent = formatRef.current(n);
+    };
+    if (reduce || shown.current === target) {
+      write(target);
       return undefined;
     }
-    const controls = animate(last.current, target, {
-      duration,
-      ease: ease.outExpo,
-      onUpdate: (n) => {
-        el.textContent = format(n);
-      },
-    });
-    last.current = target;
+    const controls = animate(shown.current, target, { duration, ease: ease.outExpo, onUpdate: write, onComplete: () => write(target) });
+    // If interrupted, the next run continues from whatever is on screen now.
     return () => controls.stop();
-  }, [target, inView, reduce, duration, format]);
+  }, [target, inView, reduce, duration]);
+
+  // A format change alone (e.g. locale) re-renders the settled number.
+  useEffect(() => {
+    if (ref.current && inView) ref.current.textContent = formatRef.current(shown.current);
+  }, [format, inView]);
 
   return (
-    <span ref={ref} className={className} style={{ fontVariantNumeric: "tabular-nums lining-nums" }} aria-label={format(target)} {...rest}>
+    <span ref={ref} className={["tabular-nums", className].filter(Boolean).join(" ")} aria-label={formatRef.current(target)} {...rest}>
       {format(from)}
     </span>
   );

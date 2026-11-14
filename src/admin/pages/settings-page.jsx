@@ -1,12 +1,13 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Building2, Check, Clock, Facebook, Globe, Hash, HelpCircle, Instagram, Link2, Mail, MapPin, MessageCircle, Phone, Plus, Save, ScrollText, ShieldCheck, Store, Trash2, Undo2, Youtube } from "lucide-react";
+import { Buildings as Building2, Check, Clock, FacebookLogo as Facebook, Globe, Hash, Question as HelpCircle, InstagramLogo as Instagram, EnvelopeSimple as Mail, MapPin, ChatCircle as MessageCircle, Phone, Plus, FloppyDisk as Save, Scroll as ScrollText, ShieldCheck, Storefront as Store, Trash as Trash2, ArrowUUpLeft as Undo2 } from "@phosphor-icons/react";
+import { Link2, Youtube } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { notify as toast } from "@/lib/notify";
 import { useDispatch, useSelector } from "react-redux";
 import { createSalonAsync, fetchAdminDashboardData, resetNewSalon, setNewSalonField } from "@/store/admin-dashboard-slice";
-import { ButtonLoadingMorph, ErrorState, FloatingLabelInput, IconButton, ProgressRing, useAsyncAction } from "@/components/kit";
+import { ButtonLoadingMorph, EmptyState, ErrorState, FloatingLabelInput, IconButton, ProgressRing, useAsyncAction } from "@/components/kit";
 import { SkeletonCard, SkeletonText, spring } from "@/components/motion";
 import { dateTimeOf } from "@/admin/lib/safe-format";
 import { useUnsavedGuard } from "@/admin/lib/use-unsaved-guard";
@@ -163,7 +164,7 @@ function Section({ id, icon: Icon, title, description, complete, children, index
         <AnimatePresence initial={false}>
           {complete ? (
             <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={spring.bouncy} className="grid size-7 shrink-0 place-items-center rounded-full bg-success/12 text-ink-success" title="Complete">
-              <Check className="size-4" aria-hidden />
+              <Check className="size-4" weight="bold" aria-hidden />
               <span className="sr-only">Complete</span>
             </motion.span>
           ) : null}
@@ -356,7 +357,7 @@ export default function AdminSettingsPage() {
                       {active ? <motion.span layoutId="settings-nav" className="absolute inset-0 rounded-full bg-portal/12 ring-1 ring-inset ring-portal/20 lg:rounded-2xl" transition={reduce ? { duration: 0 } : spring.snappy} /> : null}
                       <Icon className="relative size-4" aria-hidden />
                       <span className="relative flex-1 text-left">{section.label}</span>
-                      {sectionComplete(section) ? <Check className="relative size-3.5 text-ink-success" aria-label="complete" /> : null}
+                      {sectionComplete(section) ? <Check className="relative size-3.5 text-ink-success" weight="bold" aria-label="complete" /> : null}
                     </button>
                   </li>
                 );
@@ -468,12 +469,12 @@ export default function AdminSettingsPage() {
                     </AnimatePresence>
                   </ul>
                 ) : (
-                  <p className="rounded-2xl border border-dashed border-border py-5 text-center text-caption text-ink-neutral">No salon yet</p>
+                  <EmptyState variant="row" illustration="sparkle" title="No salon yet" description="Add your first salon below." />
                 )}
 
                 <div className="space-y-3 rounded-2xl border border-dashed border-portal/30 bg-portal/5 p-4">
                   <p className="flex items-center gap-2 text-sm font-semibold">
-                    <Plus className="size-4 text-portal" aria-hidden /> Add a salon
+                    <Plus className="size-4 text-portal" weight="bold" aria-hidden /> Add a salon
                   </p>
                   <div className="grid gap-3 md:grid-cols-2">
                     {[
@@ -540,7 +541,7 @@ export default function AdminSettingsPage() {
                     </motion.div>
                   ))}
                 </AnimatePresence>
-                {!profile.faq.length ? <p className="rounded-2xl border border-dashed border-border py-6 text-center text-caption text-ink-neutral">No questions yet</p> : null}
+                {!profile.faq.length ? <EmptyState variant="row" illustration="search" title="No questions yet" description="Answers you add here help customers and the assistant." /> : null}
                 <ButtonLoadingMorph
                   variant="outline"
                   icon={Plus}
@@ -572,7 +573,7 @@ export default function AdminSettingsPage() {
             </div>
 
             <div className="rounded-card border border-border/60 bg-card p-4 shadow-soft">
-              <p className="mb-3 text-micro font-semibold uppercase text-ink-neutral">Footer preview</p>
+              <p className="mb-3 text-micro font-semibold text-ink-neutral">Footer preview</p>
               <div className="space-y-2 rounded-2xl bg-foreground p-4 text-sm text-background">
                 <p className="font-display text-base font-semibold">{profile.businessName || "Your salon"}</p>
                 {profile.tagline ? <p className="text-xs opacity-80">{profile.tagline}</p> : null}

@@ -15,9 +15,9 @@ export function ToggleRow({ icon: Icon, title, hint, checked, onChange, amount, 
         haptic("tap");
         onChange(!checked);
       }}
-      className={cn("flex w-full items-center gap-3 rounded-card bg-card p-4 text-left shadow-soft ring-1 ring-inset transition-shadow", checked ? "ring-portal/40" : "ring-border/60", className)}
+      className={cn("flex w-full items-center gap-3 rounded-card p-4 text-left transition-shadow", checked ? "bg-card shadow-[0_0_0_2px_hsl(var(--portal-accent)/0.45)]" : "surface-card", className)}
     >
-      <span className={cn("grid size-11 shrink-0 place-items-center rounded-2xl", tone === "gold" ? "bg-gold/16 text-ink-warning" : "bg-portal/12 text-portal")}>
+      <span className={cn("grid size-11 shrink-0 place-items-center rounded-full", tone === "gold" ? "bg-gold/16 text-ink-warning" : "bg-portal/12 text-portal")}>
         <Icon className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">

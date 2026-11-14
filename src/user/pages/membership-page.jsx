@@ -1,6 +1,6 @@
 "use client";
 import { motion, useReducedMotion } from "motion/react";
-import { BadgePercent, Check, Clock, Crown, Gift, Headset, Minus, ShieldAlert, Sparkles, XCircle } from "lucide-react";
+import { SealPercent as BadgePercent, CaretDown, Check, Clock, Crown, Gift, Headset, ShieldWarning as ShieldAlert, Star, XCircle } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { BrandLoader, ButtonLoadingMorph, ErrorState, MorphDialog, ResponsiveModal, useAsyncAction } from "@/components/kit";
@@ -26,112 +26,155 @@ const PERKS = [
 ];
 const ACTION_LABEL = { BUY: "Get", RENEW: "Renew", UPGRADE: "Upgrade to" };
 const formatDate = (value) => (value ? formatIsoDate(salonDateOf(value), { day: "numeric", month: "short", year: "numeric" }) : "");
+/** "Basic Membership" -> "Basic" for narrow table headers. */
+const shortName = (name = "") => name.replace(/\s*membership$/i, "") || name;
 const periodLabel = (plan) => (plan.durationMonths === 1 ? "/month" : plan.durationMonths === 12 ? "/year" : `/${plan.durationMonths} months`);
 
-function PlanCard({ plan, index, isCurrentPlan, isRecommended, expiresAt, disabled, onChoose }) {
+/** "All free plan benefits" style lines are replaced by "Everything in Free, plus" and the ticks below. */
+const isInheritLine = (b) => /^all\b.*\bbenefits?\.?$/i.test(`${b}`.trim());
+const ownBenefits = (plan) => (plan?.benefits ?? []).filter((b) => !isInheritLine(b));
+const perMonth = (plan) => (plan.durationMonths > 1 ? Math.round(Number(plan.priceAmount ?? 0) / plan.durationMonths) : null);
+
+function PlanCard({ plan, previous, index, isCurrentPlan, isRecommended, expiresAt, disabled, onChoose }) {
   const reduce = useReducedMotion();
   const paid = Number(plan.priceAmount ?? 0) > 0;
   const action = plan.purchaseAction;
+  const monthly = paid ? perMonth(plan) : null;
+  const benefits = ownBenefits(plan);
   return (
     <motion.div
       initial={reduce ? false : { opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ ...spring.soft, delay: reduce ? 0 : index * 0.07 }}
-      whileHover={reduce ? undefined : interaction.cardHover}
-      style={{ borderRadius: 24 }}
       className={cn(
-        "relative flex flex-col gap-5 overflow-hidden bg-card p-6 shadow-soft ring-1 ring-inset transition-shadow hover:shadow-lift",
-        isCurrentPlan ? "ring-2 ring-portal shadow-glow" : isRecommended ? "ring-2 ring-gold/60" : "ring-border/60",
-        isRecommended && "shine shine-auto"
+        "relative flex flex-col rounded-[24px] p-6 sm:p-7",
+        isRecommended ? "bg-card shadow-[0_0_0_1.5px_hsl(var(--gold)),0_24px_48px_-28px_hsl(var(--shadow-color)/0.45)]" : "surface-card",
+        isCurrentPlan && !isRecommended && "shadow-[0_0_0_1.5px_hsl(var(--foreground)/0.7)]"
       )}
     >
-      {isCurrentPlan || isRecommended ? (
-        <span className={cn("absolute top-5 right-5 rounded-full px-3 py-1 text-micro font-bold", isCurrentPlan ? "bg-portal text-portal-foreground" : "bg-gold/20 text-ink-warning")}>
-          {isCurrentPlan ? "Current" : "Best value"}
-        </span>
-      ) : null}
-      <div>
-        <span className={cn("grid size-12 place-items-center rounded-2xl", paid ? "bg-gold/16 text-ink-warning" : "bg-muted text-ink-neutral")}>
-          <Crown className="size-6" aria-hidden />
-        </span>
-        <h3 className="mt-4 font-display text-title font-bold">{plan.name}</h3>
-        {plan.tagline ? <p className="mt-0.5 text-caption text-ink-neutral">{plan.tagline}</p> : null}
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="font-display text-title">{shortName(plan.name)}</h3>
+          <p className="mt-1 min-h-10 text-sm text-ink-neutral">{plan.tagline}</p>
+        </div>
+        {isRecommended ? (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[hsl(var(--lacquer-base))] px-3 py-1 text-caption font-semibold text-white">
+            <Star className="size-3.5 text-gold" weight="fill" aria-hidden /> Recommended
+          </span>
+        ) : isCurrentPlan ? (
+          <span className="shrink-0 rounded-full bg-muted px-3 py-1 text-caption font-semibold">Your plan</span>
+        ) : null}
       </div>
-      <p className="font-display">
-        {paid ? (
-          <>
-            <span className="text-display-lg leading-none font-bold">{formatMoney(plan.priceAmount)}</span>
-            <span className="ml-1 font-sans text-sm text-ink-neutral">{periodLabel(plan)}</span>
-          </>
+
+      <div className="mt-6">
+        <p className="flex items-baseline gap-1.5">
+          <span className="font-num text-[2.5rem] leading-none font-semibold tracking-tight tabular-nums">{formatMoney(paid ? plan.priceAmount : 0)}</span>
+          <span className="text-sm text-ink-neutral">{paid ? periodLabel(plan) : "forever"}</span>
+        </p>
+        <p className="mt-1.5 h-5 text-caption text-ink-neutral">{monthly ? `About ${formatMoney(monthly)} a month, paid once` : paid ? "Paid once, no auto-renewal" : "No payment needed"}</p>
+      </div>
+
+      <div className="mt-6">
+        {action && onChoose ? (
+          <ButtonLoadingMorph variant={isRecommended ? "primary" : "secondary"} fullWidth disabled={disabled} onClick={() => onChoose(plan)}>
+            {action === "RENEW" ? `Renew ${shortName(plan.name)}` : action === "UPGRADE" ? `Upgrade to ${shortName(plan.name)}` : `Get ${shortName(plan.name)}`}
+          </ButtonLoadingMorph>
         ) : (
-          <span className="text-display-lg leading-none font-bold">{formatMoney(0)}</span>
+          <div className="grid h-11 place-items-center rounded-full bg-muted text-sm font-semibold text-ink-neutral">{isCurrentPlan ? (paid && expiresAt ? `Active until ${formatDate(expiresAt)}` : "Current plan") : "Included"}</div>
         )}
-      </p>
-      <ul className="flex-1 space-y-2.5">
-        {(plan.benefits ?? []).map((benefit) => (
-          <li key={benefit} className="flex items-start gap-2.5 text-sm font-medium">
-            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-success/12 text-ink-success">
-              <Check className="size-3.5" strokeWidth={3} aria-hidden />
-            </span>
-            {benefit}
-          </li>
-        ))}
-      </ul>
-      {isCurrentPlan && paid && expiresAt ? <p className="text-center text-caption font-semibold text-ink-neutral">Valid until {formatDate(expiresAt)}</p> : null}
-      {action && onChoose ? (
-        <ButtonLoadingMorph variant={isRecommended || action === "RENEW" ? "primary" : "secondary"} fullWidth disabled={disabled} onClick={() => onChoose(plan)} icon={Crown}>
-          {`${ACTION_LABEL[action]} ${plan.name}`}
-        </ButtonLoadingMorph>
-      ) : null}
+      </div>
+
+      <div className="mt-6 flex-1 border-t border-border/70 pt-5">
+        <p className="mb-3 text-sm font-semibold">{previous ? `Everything in ${shortName(previous.name)}, plus` : "What's included"}</p>
+        <ul className="space-y-2.5">
+          {benefits.map((benefit) => (
+            <li key={benefit} className="flex items-start gap-2.5 text-sm">
+              <Check className="mt-0.5 size-4 shrink-0 text-ink-success" weight="bold" aria-hidden />
+              {benefit}
+            </li>
+          ))}
+        </ul>
+      </div>
     </motion.div>
   );
 }
 
-/** Benefit × plan matrix built from each plan's own `benefits` list (no invented rows). */
+/**
+ * Benefit x plan matrix. Plans are tiers: a higher plan includes every benefit of the plans below it,
+ * so each row is ticked from the first plan that offers it onwards (no dashes under plans that do
+ * include it). "All ... benefits" lines are dropped as rows; the inheritance already shows them.
+ */
 function ComparePlans({ plans }) {
-  const rows = useMemo(() => Array.from(new Set(plans.flatMap((p) => p.benefits ?? []))), [plans]);
+  const rows = useMemo(() => {
+    const out = [];
+    plans.forEach((plan, tier) => {
+      for (const b of ownBenefits(plan)) if (!out.some((r) => r.label === b)) out.push({ label: b, from: tier });
+    });
+    return out;
+  }, [plans]);
   if (plans.length < 2 || !rows.length) return null;
   return (
     <section aria-label="Compare plans">
-      <SectionHeading icon={Sparkles} title="Compare" />
-      <div className="overflow-hidden rounded-card bg-card ring-1 ring-inset ring-border/60">
-        <table className="w-full table-fixed text-sm">
+      <SectionHeading title="Compare plans" />
+      <div className="surface-card overflow-x-auto rounded-card">
+        <table className="w-full min-w-[34rem] text-sm">
           <thead>
             <tr className="border-b border-border/60">
-              <th scope="col" className="p-3 text-left text-caption font-semibold text-ink-neutral">
-                <span className="sr-only">Benefit</span>
+              <th scope="col" className="p-4 text-left font-semibold text-ink-neutral">
+                Benefit
               </th>
               {plans.map((p) => (
-                <th key={p.segment} scope="col" className="w-[4.25rem] px-1 py-3 text-center font-display text-[12px] font-bold break-words sm:w-28 sm:text-sm">
-                  {p.name}
+                <th key={p.segment} scope="col" className="w-28 px-2 py-4 text-center font-display text-base">
+                  {shortName(p.name)}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row} className="border-b border-border/40 last:border-0">
-                <th scope="row" className="p-3 text-left text-[13px] font-medium sm:text-sm">
-                  {row}
+              <tr key={row.label} className="border-b border-border/40 last:border-0">
+                <th scope="row" className="p-4 text-left font-medium">
+                  {row.label}
                 </th>
-                {plans.map((p) => {
-                  const has = (p.benefits ?? []).includes(row);
-                  return (
-                    <td key={p.segment} className="px-1 py-3 text-center">
-                      {has ? (
-                        <span className="mx-auto grid size-6 place-items-center rounded-full bg-success/12 text-ink-success" aria-label="Included">
-                          <Check className="size-3.5" strokeWidth={3} aria-hidden />
-                        </span>
-                      ) : (
-                        <Minus className="mx-auto size-4 text-ink-neutral/50" aria-label="Not included" />
-                      )}
-                    </td>
-                  );
-                })}
+                {plans.map((p, tier) => (
+                  <td key={p.segment} className="px-2 py-4 text-center">
+                    {tier >= row.from ? (
+                      <Check className="mx-auto size-5 text-ink-success" weight="bold" aria-label="Included" />
+                    ) : (
+                      <span className="sr-only">Not included</span>
+                    )}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
         </table>
+      </div>
+    </section>
+  );
+}
+
+const FAQ = [
+  { q: "How do I pay?", a: "Once, through Razorpay: UPI, cards or netbanking. The plan is active as soon as the payment is confirmed." },
+  { q: "Does it renew automatically?", a: "No. A plan runs for its period and then ends. You can renew it from this page whenever you like." },
+  { q: "How do member prices work?", a: "When you book while signed in, member prices and member-only combos are applied for you at checkout." },
+  { q: "Can I move to a higher plan?", a: "Yes. Choose Upgrade on the plan you want; the new plan's benefits apply as soon as it's active." },
+];
+
+function PlanFaq() {
+  return (
+    <section aria-label="Questions">
+      <SectionHeading title="Questions" />
+      <div className="surface-card divide-y divide-border/60 rounded-card">
+        {FAQ.map((item) => (
+          <details key={item.q} className="group px-5 py-1 [&_summary::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 font-semibold">
+              {item.q}
+              <CaretDown className="size-4 shrink-0 text-ink-neutral transition-transform group-open:rotate-180" aria-hidden />
+            </summary>
+            <p className="pb-4 text-sm leading-relaxed text-ink-neutral">{item.a}</p>
+          </details>
+        ))}
       </div>
     </section>
   );
@@ -170,7 +213,7 @@ function ResultDialog({ result, onClose }) {
           )}
           {result.message ? <p className="text-sm text-ink-neutral">{result.message}</p> : null}
           {state === "ACTIVE" && result.expiresAt ? <p className="text-sm font-semibold">Valid until {formatDate(result.expiresAt)}</p> : null}
-          <button type="button" onClick={onClose} className={cn("mt-2 h-11 w-full rounded-control text-sm font-semibold", state === "ACTIVE" ? "bg-portal text-portal-foreground shadow-soft" : "bg-secondary")}>
+          <button type="button" onClick={onClose} className={cn("mt-2 h-12 w-full rounded-full text-sm font-semibold", state === "ACTIVE" ? "bg-portal text-portal-foreground shadow-soft" : "bg-secondary")}>
             {state === "ACTIVE" ? "Start saving" : state === "PENDING" ? "Keep browsing" : "Close"}
           </button>
         </div>
@@ -234,10 +277,10 @@ export default function UserMembershipPage() {
   const isFree = !currentPlan?.isPaid;
   const online = membership?.onlinePaymentsEnabled !== false;
   const paidPlans = (membership?.allPlans ?? []).filter((plan) => plan.segment !== "FREE");
-  const comparePlans = [membership?.freePlan, ...paidPlans].filter(Boolean);
+  const comparePlans = [membership?.freePlan, ...[...paidPlans].sort((a, b) => Number(a.priceAmount ?? 0) - Number(b.priceAmount ?? 0))].filter(Boolean);
 
   return (
-    <UserLayout pageTitle="Membership">
+    <UserLayout pageTitle="Membership" subtitle="Member prices, combos and priority booking">
       {loading ? (
         <div className="grid gap-4 md:grid-cols-3">
           {Array.from({ length: 3 }, (_, i) => (
@@ -252,59 +295,63 @@ export default function UserMembershipPage() {
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={spring.soft}
-            className="relative isolate flex flex-wrap items-center gap-4 overflow-hidden rounded-card p-6 text-white shadow-float sm:p-8"
+            className="surface-lacquer rounded-card p-6 sm:p-8"
           >
-            <div aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(135deg,hsl(var(--portal-accent)),hsl(var(--ink-info))_130%)]" />
-            <div aria-hidden className="absolute inset-0 -z-[1] hidden bg-[hsl(222_45%_6%/0.55)] dark:block" />
-            <div aria-hidden className="grain absolute inset-0 -z-[1]" />
-            <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/15 backdrop-blur">
-              <Crown className={cn("size-7", !isFree && "text-gold")} aria-hidden />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-caption font-semibold opacity-85">Your plan</p>
-              <p className="font-display text-display-lg leading-tight font-bold">{currentPlan?.name ?? "Free"}</p>
-              {currentPlan?.isPaid && currentPlan.expiresAt ? <p className="mt-0.5 text-sm opacity-85">Valid until {formatDate(currentPlan.expiresAt)}</p> : null}
-              {currentPlan?.lapsed ? <p className="mt-0.5 text-sm font-semibold">Ended · renew for member prices</p> : null}
-            </div>
-            {!isFree ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-[hsl(222_45%_14%)]">
-                <Check className="size-4" strokeWidth={3} aria-hidden /> Active
+            <div className="flex flex-wrap items-start gap-4">
+              <span className="grid size-14 shrink-0 place-items-center rounded-full bg-white/12 ring-1 ring-inset ring-white/20">
+                <Crown className={cn("size-7", !isFree && "text-gold")} aria-hidden />
               </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-caption font-semibold text-white/70">Your plan</p>
+                <p className="font-display text-display-lg leading-tight">{currentPlan?.name ?? "Free"}</p>
+                {currentPlan?.isPaid && currentPlan.expiresAt ? <p className="mt-1 text-sm text-white/80">Valid until {formatDate(currentPlan.expiresAt)}</p> : null}
+                {currentPlan?.lapsed ? <p className="mt-1 text-sm font-semibold">Ended. Renew for member prices.</p> : null}
+              </div>
+              {!isFree ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[hsl(var(--lacquer-base))]">
+                  <Check className="size-4" strokeWidth={3} aria-hidden /> Active
+                </span>
+              ) : null}
+            </div>
+            {isFree ? (
+              <ul aria-label="Member perks" className="mt-6 flex flex-wrap gap-2">
+                {PERKS.map(({ icon: Icon, title }, i) => (
+                  <motion.li
+                    key={title}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ ...spring.soft, delay: 0.15 + i * 0.05 }}
+                    className="inline-flex h-9 items-center gap-2 rounded-full bg-white/10 px-3.5 text-caption font-semibold ring-1 ring-inset ring-white/15"
+                  >
+                    <Icon className="size-4 text-white/80" aria-hidden /> {title}
+                  </motion.li>
+                ))}
+              </ul>
             ) : null}
           </motion.section>
 
-          {isFree ? (
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {PERKS.map(({ icon: Icon, title }, i) => (
-                <motion.div key={title} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ ...spring.soft, delay: 0.1 + i * 0.05 }} className="flex items-center gap-3 rounded-card bg-card p-4 ring-1 ring-inset ring-border/60">
-                  <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-portal/12 text-portal">
-                    <Icon className="size-5" aria-hidden />
-                  </span>
-                  <span className="text-sm font-semibold">{title}</span>
-                </motion.div>
-              ))}
-            </div>
-          ) : null}
+          {!online ? <p className="surface-well rounded-full px-5 py-3 text-sm text-ink-neutral">Online payment is off right now. Ask at the desk to activate a plan.</p> : null}
 
-          {!online ? <p className="rounded-2xl bg-muted px-4 py-3 text-sm text-ink-neutral">Online payment is off right now. Ask at the desk to activate a plan.</p> : null}
+          <SectionHeading title={isFree ? "Choose a plan" : "Plans"} note="Pay once. No auto-renewal." />
 
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {membership?.freePlan ? <PlanCard index={0} plan={membership.freePlan} isCurrentPlan={isFree} /> : null}
-            {paidPlans.map((plan, i) => (
+          <div className="grid items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {comparePlans.map((plan, i) => (
               <PlanCard
                 key={plan.segment}
-                index={i + 1}
+                index={i}
                 plan={plan}
-                isCurrentPlan={currentPlan?.segment === plan.segment}
+                previous={i > 0 ? comparePlans[i - 1] : null}
+                isCurrentPlan={plan.segment === "FREE" ? isFree : currentPlan?.segment === plan.segment}
                 isRecommended={isFree && plan.segment === "BASIC"}
                 expiresAt={currentPlan?.expiresAt}
                 disabled={!online || busy}
-                onChoose={online ? setChosen : undefined}
+                onChoose={plan.segment !== "FREE" && online ? setChosen : undefined}
               />
             ))}
           </div>
 
           <ComparePlans plans={comparePlans} />
+          <PlanFaq />
         </div>
       )}
 
@@ -320,11 +367,11 @@ export default function UserMembershipPage() {
         {chosen ? (
           <div className="space-y-4">
             <p className="font-display">
-              <span className="text-display-lg font-bold">{formatMoney(chosen.priceAmount)}</span>
+              <span className="text-display-lg tabular-nums">{formatMoney(chosen.priceAmount)}</span>
               <span className="ml-1 font-sans text-sm text-ink-neutral">{periodLabel(chosen)}</span>
             </p>
             <ul className="space-y-2">
-              {(chosen.benefits ?? []).map((benefit, i) => (
+              {ownBenefits(chosen).map((benefit, i) => (
                 <motion.li key={benefit} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ ...spring.soft, delay: i * 0.05 }} className="flex items-center gap-2.5 text-sm font-medium">
                   <Check className="size-4 text-ink-success" strokeWidth={3} aria-hidden /> {benefit}
                 </motion.li>

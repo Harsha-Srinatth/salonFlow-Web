@@ -1,5 +1,5 @@
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { Check, Shuffle } from "lucide-react";
+import { Check, Shuffle } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { haptic, interaction, spring } from "@/components/motion/presets";
 import { Avatar } from "@/components/kit";
@@ -38,11 +38,11 @@ export function StylistPicker({ stylists, value, onChange, freeCounts, dayLabel,
                 onChange(stylist.id);
               }}
               className={cn(
-                "relative flex min-h-20 items-center gap-3 rounded-card p-4 text-left shadow-soft ring-1 ring-inset transition-shadow",
-                active ? "ring-transparent" : "bg-card ring-border/60 hover:shadow-lift"
+                "relative flex min-h-20 items-center gap-3 rounded-card p-4 text-left transition-shadow",
+                active ? "bg-card" : "surface-card surface-card-hover"
               )}
             >
-              {active ? <motion.span layoutId="stylist-pill" transition={reduce ? { duration: 0 } : spring.snappy} className="absolute inset-0 rounded-card bg-portal/10 shadow-glow ring-2 ring-inset ring-portal" /> : null}
+              {active ? <motion.span layoutId="stylist-pill" transition={reduce ? { duration: 0 } : spring.snappy} className="absolute inset-0 rounded-card bg-portal/[0.07] ring-2 ring-inset ring-portal" /> : null}
               {any ? (
                 <span className="relative grid size-11 shrink-0 place-items-center rounded-full bg-portal text-portal-foreground">
                   <Shuffle className="size-5" aria-hidden />

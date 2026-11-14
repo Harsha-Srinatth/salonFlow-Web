@@ -9,7 +9,7 @@ export function ScrollProgress({ container, className }) {
   return (
     <motion.div
       aria-hidden
-      className={cn("pointer-events-none fixed inset-x-0 top-0 z-toast h-[3px] origin-left bg-gradient-to-r from-portal to-accent", className)}
+      className={cn("pointer-events-none fixed inset-x-0 top-0 z-toast h-[3px] origin-left bg-portal", className)}
       style={{ scaleX }}
     />
   );

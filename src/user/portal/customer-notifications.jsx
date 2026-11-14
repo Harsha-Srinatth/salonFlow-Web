@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AlertTriangle, Ban, Bell, CalendarCheck, CalendarClock, CheckCheck, Flag, Gift, Hourglass, MessageCircle, Star } from "lucide-react";
+import { Warning as AlertTriangle, Prohibit as Ban, CalendarCheck, CalendarDots as CalendarClock, Flag, Gift, HourglassMedium as Hourglass } from "@phosphor-icons/react";
+import { Bell, Checks as CheckCheck, ChatCircle as MessageCircle, Star } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,8 @@ const TYPE_META = {
   FEEDBACK_NEW: { icon: Star, tone: "gold" },
   FEEDBACK_COMPLAINT: { icon: Flag, tone: "destructive" },
   FEEDBACK_RESPONDED: { icon: MessageCircle, tone: "success" },
+  SUPPORT_MESSAGE: { icon: MessageCircle, tone: "info" },
+  SUPPORT_REPLY: { icon: MessageCircle, tone: "success" },
   REFERRAL_REWARDED: { icon: Gift, tone: "gold" },
   REFERRAL_PENDING: { icon: Hourglass, tone: "warning" },
   REFERRAL_REJECTED: { icon: Ban, tone: "warning" },
@@ -30,6 +33,7 @@ const TYPE_META = {
 function linkFor(type = "") {
   if (type.startsWith("BOOKING") || type === "FEEDBACK_RESPONDED") return "/user-dashboard/booking-history";
   if (type === "QUEUE_APPROACHING") return "/user-dashboard/queue";
+  if (type === "SUPPORT_REPLY") return "/user-dashboard/messages";
   if (type.startsWith("REFERRAL")) return "/user-dashboard/loyalty";
   return null;
 }
@@ -154,7 +158,7 @@ export function NotificationCenter({ state }) {
         size="md"
         footer={
           items.length ? (
-            <button type="button" disabled={!unread} onClick={markAll} className="inline-flex h-11 items-center justify-center gap-2 rounded-control px-4 text-sm font-semibold text-portal hover:bg-portal/10 disabled:text-ink-neutral disabled:opacity-60">
+            <button type="button" disabled={!unread} onClick={markAll} className="inline-flex h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-portal hover:bg-portal/10 disabled:text-ink-neutral disabled:opacity-60">
               <CheckCheck className="size-4" aria-hidden /> Mark all read
             </button>
           ) : null
@@ -176,7 +180,7 @@ export function NotificationCenter({ state }) {
                     onClick={() => select(n)}
                     className={cn("flex w-full items-start gap-3 rounded-2xl p-3 text-left transition-colors hover:bg-muted", !n.read && "bg-portal/6")}
                   >
-                    <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl ring-1 ring-inset", TONE_CLASSES[meta.tone] ?? TONE_CLASSES.primary)}>
+                    <span className={cn("grid size-10 shrink-0 place-items-center rounded-full ring-1 ring-inset", TONE_CLASSES[meta.tone] ?? TONE_CLASSES.primary)}>
                       <Icon className="size-[18px]" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">

@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/kit/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Gift, Sparkles, Tag } from "lucide-react";
@@ -49,7 +50,7 @@ export function CustomerOffersPanel({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">No active offers right now. Check back soon.</p>
+          <EmptyState variant="row" bare illustration="gift" title="No offers right now" description="New deals show up here first." />
         </CardContent>
       </Card>
     );

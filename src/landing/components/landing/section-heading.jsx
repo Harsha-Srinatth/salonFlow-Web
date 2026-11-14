@@ -19,7 +19,9 @@ export function RevealText({ text, accent = [], as: Tag = "span", className, del
         {words.map((word, i) => (
           <span key={`${word}-${i}`} className="inline-block overflow-hidden pb-[0.12em] align-bottom">
             <motion.span
-              className={cn("inline-block", accents.has(norm(word)) && "pr-[0.08em] italic text-gradient-portal")}
+              // `accent` is kept for callers but no longer restyles a word: one italic, gradient word
+              // per headline read as a template. Headlines are plain Besley.
+              className={cn("inline-block", accents.has(norm(word)) && "pr-[0.02em]")}
               variants={{ hidden: { y: "110%", rotate: 4 }, show: { y: "0%", rotate: 0, transition: spring.gentle } }}
             >
               {word}
@@ -42,19 +44,19 @@ export function SectionHeading({ icon: Icon, overline, title, accent, sub, align
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={spring.soft}
-        className="inline-flex h-8 items-center gap-2 rounded-full bg-portal/10 px-3 text-micro font-bold tracking-[0.14em] text-ink-primary uppercase"
+        className="inline-flex items-center gap-2 text-sm font-semibold text-ink-primary"
       >
         {Icon ? <Icon className="size-3.5" aria-hidden /> : null}
         {overline}
       </motion.p>
-      <RevealText id={id} as="h2" text={title} accent={accent} className="max-w-3xl font-display text-display-lg font-bold text-balance" />
+      <RevealText id={id} as="h2" text={title} accent={accent} className="max-w-3xl font-display text-display-lg text-balance" />
       {sub ? (
         <motion.p
           initial={reduce ? false : { opacity: 0 }}
           whileInView={{ opacity: 1 }}
           viewport={{ once: true }}
           transition={{ duration: 0.6, delay: 0.25 }}
-          className="max-w-md text-body text-ink-neutral"
+          className="max-w-md text-[1.0625rem] leading-relaxed text-ink-neutral"
         >
           {sub}
         </motion.p>

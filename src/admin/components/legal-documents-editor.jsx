@@ -1,5 +1,5 @@
 "use client";
-import { ExternalLink, FileText, RotateCcw, Save, ShieldCheck } from "lucide-react";
+import { ArrowSquareOut as ExternalLink, FileText, ArrowCounterClockwise as RotateCcw, FloppyDisk as Save, ShieldCheck } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { ButtonLoadingMorph, ErrorState, FloatingLabelInput, useAsyncAction } from "@/components/kit";
 import { SkeletonText } from "@/components/motion";

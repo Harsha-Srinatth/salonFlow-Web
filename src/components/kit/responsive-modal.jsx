@@ -17,7 +17,7 @@ export function ResponsiveModal({ open, onOpenChange, title, description, icon, 
     );
   }
   return (
-    <SpringBottomSheet open={open} onOpenChange={onOpenChange} title={title} description={description} icon={icon} footer={footer} handleOnly={handleOnly} className={className}>
+    <SpringBottomSheet open={open} onOpenChange={onOpenChange} title={title} description={description} icon={icon} tone={tone} footer={footer} handleOnly={handleOnly} className={className}>
       {children}
     </SpringBottomSheet>
   );
@@ -60,7 +60,7 @@ export function ConfirmSheet({ open, onOpenChange, title, description, icon, kin
           onConfirm={confirm}
           resetAfter={null}
         />
-        <button type="button" onClick={() => onOpenChange(false)} className="mt-2 h-11 w-full rounded-control text-sm font-semibold text-ink-neutral hover:bg-muted">
+        <button type="button" onClick={() => onOpenChange(false)} className="mt-2 h-11 w-full rounded-full text-sm font-semibold text-ink-neutral hover:bg-muted">
           {cancelLabel}
         </button>
       </div>

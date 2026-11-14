@@ -1,6 +1,7 @@
 "use client";
 import { AnimatePresence, motion, Reorder, useReducedMotion } from "motion/react";
-import { Check, ChevronLeft, ChevronRight, Clock, GripVertical, ImagePlus, IndianRupee, Layers, Plus, Scissors, Sparkles, Star, Tag, Trash2, UploadCloud } from "lucide-react";
+import { Check, CaretLeft as ChevronLeft, CaretRight as ChevronRight, Clock, ImageSquare as ImagePlus, CurrencyInr as IndianRupee, Stack as Layers, Plus, Scissors, Sparkle as Sparkles, Star, Tag, Trash as Trash2 } from "@phosphor-icons/react";
+import { GripVertical, UploadCloud } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
 import { toast } from "@/lib/notify";

@@ -16,7 +16,7 @@ function Tile({ index, className = "", children }) {
       whileInView={{ opacity: 1, y: 0, scale: 1 }}
       viewport={{ once: true, amount: 0.4 }}
       transition={{ ...spring.soft, delay: index * stagger.loose }}
-      className={`relative overflow-hidden rounded-card border border-border/70 bg-card p-6 shadow-soft sm:p-7 ${className}`}
+      className={`relative overflow-hidden p-6 sm:p-7 ${className}`}
     >
       {children}
     </motion.li>
@@ -36,8 +36,9 @@ export default function StatsSection() {
 
   return (
     <section aria-label="Ratings" className="py-8 sm:py-12">
-      <ul className={`mx-auto grid w-full max-w-[var(--content-max)] gap-4 px-[var(--gutter)] sm:grid-cols-2 ${hours ? "lg:grid-cols-3" : ""}`}>
-        <Tile index={0} className={`aurora ${hours ? "sm:col-span-2 lg:col-span-1" : ""}`}>
+      <div className="mx-auto w-full max-w-[var(--content-max)] px-[var(--gutter)]">
+      <ul className={`stat-strip grid-cols-1 sm:grid-cols-2 ${hours ? "lg:grid-cols-3" : ""}`}>
+        <Tile index={0} className={hours ? "sm:col-span-2 lg:col-span-1" : ""}>
           <p className="flex items-center gap-2 text-caption font-semibold text-ink-neutral">
             <Star className="size-4 fill-gold text-gold" aria-hidden /> Google rating
           </p>
@@ -70,6 +71,7 @@ export default function StatsSection() {
           </Tile>
         ) : null}
       </ul>
+      </div>
     </section>
   );
 }

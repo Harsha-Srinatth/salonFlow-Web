@@ -6,10 +6,10 @@ import { connectStaffBookingsSocket, disconnectStaffBookingsSocket } from "@/lib
 import { staffApiFetch } from "@/lib/staff-auth-client";
 import { buildAppointmentCardModels } from "@/employee/lib/queue-utils";
 import { formatMoney } from "@/lib/format";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { toast } from "@/lib/notify";
 
-export function useEmployeeQueue({ user, enabled = true }) {
+function useEmployeeQueueState({ user, enabled = true }) {
   const [queue, setQueue] = useState([]);
   const [queueLoading, setQueueLoading] = useState(false);
   const [queueError, setQueueError] = useState(null);
@@ -33,10 +33,11 @@ export function useEmployeeQueue({ user, enabled = true }) {
   // labels are minute-level, so don't re-render the whole stylist dashboard every second.
   const hasRunning = queue.some((b) => b.status === "STARTED");
   useEffect(() => {
+    if (!enabled) return undefined;
     setNowMs(Date.now());
     const timer = window.setInterval(() => setNowMs(Date.now()), hasRunning ? 1000 : 30_000);
     return () => window.clearInterval(timer);
-  }, [hasRunning]);
+  }, [enabled, hasRunning]);
 
   useEffect(() => {
     if (!enabled || !user) return;
@@ -139,4 +140,23 @@ export function useEmployeeQueue({ user, enabled = true }) {
     startBooking,
     completeBooking,
   };
+}
+
+/*
+ * One queue and one live socket for the whole stylist portal. Each page used to run its own copy, so
+ * moving between My day and Bookings refetched everything and dropped/reconnected the socket, and the
+ * Profile page had no live connection at all. The provider lives in the persistent shell.
+ */
+const EmployeeQueueContext = createContext(null);
+
+export function EmployeeQueueProvider({ user, children }) {
+  const value = useEmployeeQueueState({ user, enabled: Boolean(user) });
+  return createElement(EmployeeQueueContext.Provider, { value }, children);
+}
+
+/** The shared queue when inside the shell; a page-local one otherwise (route fallback). */
+export function useEmployeeQueue({ user, enabled = true } = {}) {
+  const shared = useContext(EmployeeQueueContext);
+  const local = useEmployeeQueueState({ user, enabled: !shared && enabled });
+  return shared ?? local;
 }

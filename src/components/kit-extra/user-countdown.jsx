@@ -37,7 +37,7 @@ function Unit({ value, label, reduce }) {
           </motion.span>
         </AnimatePresence>
       </span>
-      <span className="mt-1 text-micro font-semibold uppercase opacity-75">{label}</span>
+      <span className="mt-1 text-micro font-semibold opacity-75">{label}</span>
     </span>
   );
 }

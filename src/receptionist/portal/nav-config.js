@@ -1,4 +1,4 @@
-import { CalendarDays, LayoutDashboard, UserCircle, UserPlus } from "lucide-react";
+import { CalendarDots as CalendarDays, SquaresFour as LayoutDashboard, UserCircle, UserPlus } from "@phosphor-icons/react";
 
 export const RECEPTION_HOME = "/reception-dashboard";
 export const RECEPTION_WALK_IN = "/reception-dashboard/walk-in";

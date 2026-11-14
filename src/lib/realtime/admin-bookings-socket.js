@@ -27,6 +27,9 @@ const EVENT_CALLBACKS = [
   ["offers.updated.v1", "onOfferUpdated"],
   ["notification.created.v1", "onNotificationCreated"],
   ["queue.snapshot.v1", "onQueueSnapshot"],
+  ["support.message.v1", "onSupportMessage"],
+  ["support.read.v1", "onSupportRead"],
+  ["support.status.v1", "onSupportStatus"],
 ];
 const LIFECYCLE_CALLBACKS = ["onConnect", "onDisconnect"];
 
@@ -162,6 +165,11 @@ export async function connectStaffBookingsSocket(options) {
  */
 export function removeQueueSnapshotListener(portalKey, callback) {
   listenerRegistries.get(portalKey)?.get("onQueueSnapshot")?.delete(callback);
+}
+
+/** Detach any one callback (by its option name, e.g. "onSupportMessage") without closing the socket. */
+export function removeSocketListener(portalKey, callbackName, callback) {
+  listenerRegistries.get(portalKey)?.get(callbackName)?.delete(callback);
 }
 
 function disconnectByKey(key) {

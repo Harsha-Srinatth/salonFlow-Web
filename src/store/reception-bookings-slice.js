@@ -63,6 +63,24 @@ export const fetchReceptionBookings = createAsyncThunk("receptionBookings/fetchB
   }
 });
 
+/**
+ * Bookings in a time window (the Schedule's selected day, or its two-week list). The plain
+ * fetch above is today-only, which left every other day in the date strip empty.
+ */
+export const fetchReceptionBookingsRange = createAsyncThunk("receptionBookings/fetchRange", async ({ from, to, key }, { rejectWithValue }) => {
+  try {
+    const query = new URLSearchParams({ sort: "starts_asc", limit: "100", from, to });
+    const res = await apiFetch(toApiUrl(`/api/reception/bookings?${query.toString()}`), {
+      headers: isPayloadEncryptionEnabled() ? { "x-payload-encrypted": "1" } : undefined,
+    });
+    const data = await parseApiResponse(res);
+    if (!res.ok) return rejectWithValue(data.error ?? "Could not load bookings");
+    return { key, items: data.bookings ?? [], full: Number(data.pagination?.total ?? 0) > (data.bookings ?? []).length };
+  } catch {
+    return rejectWithValue("Could not load bookings");
+  }
+});
+
 export const fetchReceptionStylists = createAsyncThunk("receptionBookings/fetchStylists", async (_, { rejectWithValue }) => {
   try {
     const res = await apiFetch(toApiUrl("/api/reception/stylists"), {
@@ -104,6 +122,7 @@ export const lookupReceptionCustomerAsync = createAsyncThunk(
       return {
         status: data.status ?? "NEW_CUSTOMER",
         customer: data.customer ?? null,
+        history: data.history ?? null,
       };
     } catch {
       return rejectWithValue("Could not lookup customer");
@@ -299,6 +318,7 @@ const receptionBookingsSlice = createSlice({
   name: "receptionBookings",
   initialState: {
     bookings: [],
+    range: { key: "", items: [], loading: false, truncated: false },
     queue: [],
     queueLoading: false,
     stylists: [],
@@ -381,6 +401,11 @@ const receptionBookingsSlice = createSlice({
         customer: null,
       };
     },
+    /** Phone/email no longer complete: forget the last lookup so an old match isn't shown. */
+    clearReceptionCustomerLookup(state) {
+      state.customerLookup = { status: "IDLE", customer: null };
+      state.customerLookupLoading = false;
+    },
     applyReceptionComboOffer(state, action) {
       const combo = action.payload;
       if (!combo?.id || !Array.isArray(combo.serviceIds)) return;
@@ -414,6 +439,8 @@ const receptionBookingsSlice = createSlice({
       } else {
         state.bookings.push(booking);
       }
+      const rangeIndex = state.range.items.findIndex(item => item.id === booking.id);
+      if (rangeIndex >= 0) state.range.items[rangeIndex] = booking;
       const queueIndex = state.queue.findIndex(item => item.id === booking.id);
       const inQueue = ["PENDING", "CONFIRMED", "STARTED"].includes(booking.status);
       if (inQueue) {
@@ -429,6 +456,20 @@ const receptionBookingsSlice = createSlice({
       .addCase(fetchReceptionBookings.pending, (state) => {
         state.loading = true;
         state.error = null;
+      })
+      .addCase(fetchReceptionBookingsRange.pending, (state, action) => {
+        state.range.loading = true;
+        if (state.range.key !== action.meta.arg.key) state.range.items = [];
+        state.range.key = action.meta.arg.key;
+      })
+      .addCase(fetchReceptionBookingsRange.fulfilled, (state, action) => {
+        if (action.payload.key !== state.range.key) return;
+        state.range.loading = false;
+        state.range.items = action.payload.items;
+        state.range.truncated = action.payload.full;
+      })
+      .addCase(fetchReceptionBookingsRange.rejected, (state) => {
+        state.range.loading = false;
       })
       .addCase(fetchReceptionBookings.fulfilled, (state, action) => {
         state.loading = false;
@@ -562,6 +603,7 @@ const receptionBookingsSlice = createSlice({
 export const {
   setReceptionBookingFormField,
   resetReceptionBookingForm,
+  clearReceptionCustomerLookup,
   applyReceptionComboOffer,
   clearReceptionComboOffer,
   setReceptionMembershipSegment,

@@ -1,12 +1,19 @@
 "use client";
 
 import { isCriticalDelay } from "@/receptionist/lib/booking-utils";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "@/lib/notify";
+
+/*
+ * Bookings already announced as over time, shared by every reception page for the life of the tab.
+ * It used to live in each page's hook, so moving between Today and Schedule replayed the toast and
+ * the beep for the same booking every time.
+ */
+const alerted = new Set();
+const alertedRef = { current: alerted };
 
 export function useDelayAlerts(bookings = []) {
   const [nowMs, setNowMs] = useState(Date.now());
-  const alertedRef = useRef(new Set());
 
   useEffect(() => {
     // Labels and the 10-minute overtime check are minute-level; a 1s tick re-rendered the whole
@@ -19,14 +26,17 @@ export function useDelayAlerts(bookings = []) {
     const criticalStarted = bookings.filter((booking) => isCriticalDelay(booking, nowMs));
     const criticalIds = new Set(criticalStarted.map((booking) => booking.id));
 
+    // Forget bookings that are no longer over time (finished), but only ones this page can see,
+    // so a page that loads a smaller list can't make another page re-announce.
+    const visibleIds = new Set(bookings.map((booking) => booking.id));
     for (const id of alertedRef.current) {
-      if (!criticalIds.has(id)) alertedRef.current.delete(id);
+      if (visibleIds.has(id) && !criticalIds.has(id)) alertedRef.current.delete(id);
     }
 
     for (const booking of criticalStarted) {
       if (alertedRef.current.has(booking.id)) continue;
       alertedRef.current.add(booking.id);
-      toast.error(`Over time: ${booking.customer}`, { description: `${booking.service} · 10+ min past planned` });
+      toast.error(`Over time: ${booking.customer}`, { description: `${booking.service}, 10+ min past the planned time` });
       try {
         const context = new (window.AudioContext || window.webkitAudioContext)();
         const oscillator = context.createOscillator();

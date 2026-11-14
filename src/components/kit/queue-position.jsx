@@ -17,7 +17,7 @@ export function QueuePosition({ position, peopleAhead = Math.max(0, (position ??
   const reduce = useReducedMotion();
   const inService = status === "STARTED";
   return (
-    <div className={cn("aurora grain relative overflow-hidden rounded-card bg-card p-5 ring-1 ring-inset ring-border/60", className)}>
+    <div className={cn("aurora surface-card relative overflow-hidden rounded-card p-5", className)}>
       <div className="relative z-[2] flex items-start justify-between gap-4">
         <div>
           <p className="text-caption font-semibold text-ink-neutral">{inService ? "You're in the chair" : "Your place"}</p>
@@ -29,7 +29,7 @@ export function QueuePosition({ position, peopleAhead = Math.max(0, (position ??
                 animate={{ y: 0, opacity: 1 }}
                 exit={reduce ? { opacity: 0 } : { y: "-100%", opacity: 0 }}
                 transition={spring.bouncy}
-                className="font-display text-display-xl leading-none font-bold text-gradient-portal"
+                className="font-display text-display-xl leading-none text-portal"
               >
                 {inService ? "Now" : ordinal(position)}
               </motion.p>
@@ -77,7 +77,7 @@ export function QueueList({ entries = [], className }) {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, x: 40 }}
               transition={spring.soft}
-              className={cn("flex items-center gap-3 rounded-2xl bg-card p-3 ring-1 ring-inset ring-border/60", e.highlight && "ring-2 ring-portal shadow-glow")}
+              className={cn("surface-card flex items-center gap-3 rounded-2xl p-3", e.highlight && "ring-2 ring-portal shadow-glow")}
             >
               <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-muted font-display text-sm font-bold tabular-nums">{i + 1}</span>
               <Avatar name={e.name} size="sm" />

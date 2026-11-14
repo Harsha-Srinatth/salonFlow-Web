@@ -1,5 +1,5 @@
 "use client";
-import { LogOut, Moon, Share2, Sun } from "lucide-react";
+import { IconContext, ShareNetwork as Share2, SignOut as LogOut, Moon, Sun } from "@phosphor-icons/react";
 import { Suspense, useCallback, useMemo, useState } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -12,8 +12,10 @@ import { useLoyalty, resetLoyalty } from "../lib/use-loyalty";
 import { NotificationCenter, useCustomerNotifications } from "./customer-notifications";
 import { UserFrameContext } from "./user-frame-context";
 import { USER_NAV, USER_TABS } from "./user-nav";
+import { useSupportUnread } from "@/lib/support-chat";
 
 const brand = { name: "Sahasra", tagline: "Your salon" };
+const ICON_STYLE = { weight: "duotone", mirrored: false };
 
 export function SignOutButton({ onSignOut }) {
   return (
@@ -70,6 +72,8 @@ export function UserFrame() {
     [slot, openInvite]
   );
 
+  const supportUnread = useSupportUnread("customer", appUser?.role === "USER");
+  const navWithBadges = useMemo(() => USER_NAV.map((item) => (item.href === "/user-dashboard/messages" && supportUnread ? { ...item, badge: supportUnread } : item)), [supportUnread]);
   const commands = useMemo(
     () => [
       { heading: "Go to", items: USER_NAV.map((item) => ({ id: item.href, label: item.label, icon: item.icon, onSelect: () => navigate(item.href) })) },
@@ -86,21 +90,25 @@ export function UserFrame() {
 
   return (
     <UserFrameContext.Provider value={value}>
+     {/* Customer icons are Phosphor duotone; active nav items switch to fill. */}
+     <IconContext.Provider value={ICON_STYLE}>
       <PortalShell
         brand={brand}
-        nav={USER_NAV}
+        nav={navWithBadges}
         tabs={USER_TABS}
         title={meta.title}
         subtitle={meta.subtitle}
         user={appUser ? { name: appUser.name ?? "Guest", role: appUser.email } : undefined}
         userMenu={<SignOutButton onSignOut={signOut} />}
         commands={commands}
+        pageHeader="content"
         actions={<TopActions setSlot={setSlot} notifications={notifications} isCustomer={isCustomer} />}
       >
         <Suspense fallback={<BrandLoader className="py-24" label="Loading" />}>
           <Outlet />
         </Suspense>
       </PortalShell>
+     </IconContext.Provider>
       {referralLink ? <InviteSheet open={inviteOpen} onOpenChange={setInviteOpen} link={referralLink} code={referralCode} /> : null}
       {/* Asks for gender, then date of birth, each only while that field is still empty. */}
       <ProfileCompletionPrompts />

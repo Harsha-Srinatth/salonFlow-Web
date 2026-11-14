@@ -1,5 +1,5 @@
 "use client";
-import { Search } from "lucide-react";
+import { MagnifyingGlass as Search } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { ButtonLoadingMorph } from "@/components/kit";
 import { ToggleChip } from "./toggle-chip";
@@ -45,7 +45,7 @@ export function AllowedServicesPicker({ services, selected, onChange }) {
         return (
           <div key={category} className="rounded-2xl bg-muted/40 p-3 ring-1 ring-inset ring-border/60">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="text-micro font-semibold uppercase text-ink-neutral">
+              <p className="text-micro font-semibold text-ink-neutral">
                 {category} · {ids.filter((id) => selected.includes(id)).length}/{ids.length}
               </p>
               <button type="button" className="tap -my-3 -mr-2 inline-flex min-h-11 items-center px-2 text-caption font-semibold text-portal hover:underline" onClick={() => onChange(all ? selected.filter((id) => !ids.includes(id)) : Array.from(new Set([...selected, ...ids])))}>

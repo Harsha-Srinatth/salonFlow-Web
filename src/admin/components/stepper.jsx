@@ -1,6 +1,6 @@
 "use client";
 import { motion, useReducedMotion } from "motion/react";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "@phosphor-icons/react";
 import { haptic, interaction, spring } from "@/components/motion";
 
 /** Number input with springy −/+ buttons (44px). Values are strings so a half-typed number is never clobbered. */
@@ -20,7 +20,7 @@ export function Stepper({ id, label, hint, value, onChange, min = 0, max, step =
       </label>
       <div className="flex items-center rounded-control bg-card p-1 ring-1 ring-inset ring-border focus-within:ring-2 focus-within:ring-portal">
         <motion.button type="button" whileTap={reduce ? undefined : interaction.press} transition={spring.snappy} aria-label={`Decrease ${label}`} onClick={() => bump(-step)} className={btn}>
-          <Minus className="size-4" aria-hidden />
+          <Minus className="size-4" weight="bold" aria-hidden />
         </motion.button>
         <div className="flex min-w-0 flex-1 items-center justify-center gap-1">
           {prefix ? <span className="text-sm text-ink-neutral">{prefix}</span> : null}
@@ -28,7 +28,7 @@ export function Stepper({ id, label, hint, value, onChange, min = 0, max, step =
           {suffix ? <span className="text-sm text-ink-neutral">{suffix}</span> : null}
         </div>
         <motion.button type="button" whileTap={reduce ? undefined : interaction.press} transition={spring.snappy} aria-label={`Increase ${label}`} onClick={() => bump(step)} className={btn}>
-          <Plus className="size-4" aria-hidden />
+          <Plus className="size-4" weight="bold" aria-hidden />
         </motion.button>
       </div>
       {hint ? <p className="text-caption text-ink-neutral">{hint}</p> : null}

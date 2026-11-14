@@ -56,6 +56,8 @@ const TYPE_META = {
   FEEDBACK_NEW: { icon: Star, tone: "accent" },
   FEEDBACK_COMPLAINT: { icon: Flag, tone: "destructive" },
   FEEDBACK_RESPONDED: { icon: MessageCircle, tone: "success" },
+  SUPPORT_MESSAGE: { icon: MessageCircle, tone: "info" },
+  SUPPORT_REPLY: { icon: MessageCircle, tone: "success" },
   REFERRAL_REWARDED: { icon: Gift, tone: "success" },
   REFERRAL_PENDING: { icon: Hourglass, tone: "warning" },
   REFERRAL_REJECTED: { icon: Ban, tone: "warning" },
@@ -77,6 +79,8 @@ function resolveNotificationLink(notification, portal) {
   if (portal === "customer" && type === "QUEUE_APPROACHING") return "/user-dashboard/queue";
   if (portal === "customer" && type === "REFERRAL_REWARDED") return "/user-dashboard/loyalty";
   if (portal === "admin" && type.startsWith("FEEDBACK")) return "/admin-dashboard/feedback";
+  if (portal === "admin" && type === "SUPPORT_MESSAGE") return `/admin-dashboard/messages${notification?.data?.conversationId ? `?c=${notification.data.conversationId}` : ""}`;
+  if (portal === "customer" && type === "SUPPORT_REPLY") return "/user-dashboard/messages";
   if (portal === "admin" && type.startsWith("BOOKING")) return "/admin-dashboard/appointments";
   if (portal === "staff" && type === "BOOKING_ASSIGNED") return "/employee-dashboard/appointments";
   return null;

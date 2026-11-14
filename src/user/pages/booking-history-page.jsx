@@ -1,9 +1,9 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CalendarCheck2, CalendarPlus, Clock, History, Info, RefreshCw, Trash2, Wifi, WifiOff } from "lucide-react";
+import { CalendarCheck as CalendarCheck2, CalendarPlus, Clock, ClockCounterClockwise as History, Info, ArrowsClockwise as RefreshCw, Trash as Trash2, WifiHigh as Wifi, WifiSlash as WifiOff } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/components/auth/auth-provider";
 import { AnimatedTabBar, ConfirmSheet, EmptyState, ErrorState, IconButton, PullToRefresh } from "@/components/kit";
 import { SkeletonCard } from "@/components/motion/skeleton-shimmer";
@@ -27,7 +27,7 @@ import { fetchCustomerFeedback, sendBookingFeedback } from "../lib/user-api";
 import { UPCOMING_STATUSES, rebookServiceIds } from "../lib/bookings";
 import { BookingCard } from "../components/bookings/booking-card";
 import { CancelBookingSheet } from "../components/bookings/cancel-booking-sheet";
-import { ReviewSheet } from "../components/bookings/review-sheet";
+import { ReviewDetailSheet, ReviewSheet } from "../components/bookings/review-sheet";
 import { InvoiceSheet } from "../components/bookings/invoice-sheet";
 
 const POLICY = [
@@ -46,7 +46,9 @@ export default function UserBookingHistoryPage() {
   );
   const isUser = appUser?.role === "USER";
 
-  const [tab, setTab] = useState("upcoming");
+  // ?tab=past opens history directly (Home's Saved / Visits numbers link here).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [tab, setTab] = useState(() => (searchParams.get("tab") === "past" ? "past" : "upcoming"));
   const [showPolicy, setShowPolicy] = useState(false);
   const [cancelTarget, setCancelTarget] = useState(null); // { booking, mode: "cancel" | "reschedule" }
   const [removeTarget, setRemoveTarget] = useState(null);
@@ -58,6 +60,8 @@ export default function UserBookingHistoryPage() {
   const [reviewRating, setReviewRating] = useState(0);
   const [reviewComment, setReviewComment] = useState("");
   const [reviewIsComplaint, setReviewIsComplaint] = useState(false);
+  const [reviewTags, setReviewTags] = useState([]);
+  const [viewReview, setViewReview] = useState(null); // booking whose posted review is open
   const [justReviewed, setJustReviewed] = useState(null);
   const reviewedRefs = useRef({});
 
@@ -96,12 +100,34 @@ export default function UserBookingHistoryPage() {
     setReviewRating(0);
     setReviewComment("");
     setReviewIsComplaint(false);
+    setReviewTags([]);
   }
+
+  // From the Home prompt: open the review for that visit with the tapped rating.
+  useEffect(() => {
+    const id = searchParams.get("rate");
+    if (!id || !loadedOnce) return;
+    const booking = bookings.find((b) => b.id === id);
+    if (booking && !feedbackByBooking[id]) {
+      openReview(booking);
+      const stars = Number(searchParams.get("stars"));
+      if (stars >= 1 && stars <= 5) setReviewRating(stars);
+    }
+    setSearchParams(
+      (p) => {
+        p.delete("rate");
+        p.delete("stars");
+        return p;
+      },
+      { replace: true }
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, loadedOnce, bookings]);
 
   async function submitReview() {
     if (!reviewTarget) return;
     try {
-      const data = await sendBookingFeedback(reviewTarget.id, { rating: reviewRating, comment: reviewComment, type: reviewIsComplaint ? "COMPLAINT" : "FEEDBACK" });
+      const data = await sendBookingFeedback(reviewTarget.id, { rating: reviewRating, comment: reviewComment, tags: reviewTags, type: reviewIsComplaint ? "COMPLAINT" : "FEEDBACK" });
       const id = reviewTarget.id;
       setFeedbackByBooking((prev) => ({ ...prev, [id]: data.feedback ?? { rating: reviewRating } }));
       setJustReviewed(id);
@@ -176,7 +202,8 @@ export default function UserBookingHistoryPage() {
 
   return (
     <UserLayout
-      pageTitle="Bookings"
+      pageTitle="Your bookings"
+      subtitle={upcoming.length ? `${upcoming.length} coming up` : "Upcoming visits and history"}
       width="lg"
       actions={
         <>
@@ -223,7 +250,7 @@ export default function UserBookingHistoryPage() {
                 className="grid gap-2 sm:grid-cols-3"
               >
                 {POLICY.map((rule) => (
-                  <div key={rule.condition} className="flex items-center justify-between gap-3 rounded-2xl bg-card p-3 ring-1 ring-inset ring-border/60">
+                  <div key={rule.condition} className="surface-card flex items-center justify-between gap-3 rounded-2xl p-3">
                     <span className="flex items-center gap-2 text-sm font-medium">
                       <Clock className="size-4 text-ink-neutral" aria-hidden /> {rule.condition}
                     </span>
@@ -246,9 +273,10 @@ export default function UserBookingHistoryPage() {
             <EmptyState
               illustration="calendar"
               title={tab === "upcoming" ? "Nothing coming up" : "No past visits"}
+              description={tab === "upcoming" ? "Book a visit and it shows up here with live status." : "Finished visits, invoices and ratings live here."}
               action={
                 tab === "upcoming" ? (
-                  <Link to="/user-dashboard/appointments" className="inline-flex h-11 items-center gap-2 rounded-control bg-portal px-5 text-sm font-semibold text-portal-foreground shadow-soft">
+                  <Link to="/user-dashboard/appointments" className="inline-flex h-11 items-center gap-2 rounded-full bg-portal px-5 text-sm font-semibold text-portal-foreground shadow-soft">
                     <CalendarPlus className="size-4" aria-hidden /> Book now
                   </Link>
                 ) : null
@@ -267,6 +295,7 @@ export default function UserBookingHistoryPage() {
                     reviewedRef={(el) => (reviewedRefs.current[booking.id] = el)}
                     onInvoice={setInvoiceTarget}
                     onReview={openReview}
+                    onViewReview={setViewReview}
                     onCancel={(b) => void openCancel(b, "cancel")}
                     onReschedule={(b) => void openCancel(b, "reschedule")}
                     onRemove={setRemoveTarget}
@@ -309,7 +338,15 @@ export default function UserBookingHistoryPage() {
         onComment={setReviewComment}
         complaint={reviewIsComplaint}
         onComplaint={setReviewIsComplaint}
+        tags={reviewTags}
+        onTags={setReviewTags}
         onSubmit={submitReview}
+      />
+      <ReviewDetailSheet
+        open={Boolean(viewReview)}
+        onOpenChange={(open) => !open && setViewReview(null)}
+        booking={viewReview}
+        feedback={viewReview ? feedbackByBooking[viewReview.id] : null}
       />
       <InvoiceSheet open={Boolean(invoiceTarget)} onOpenChange={(open) => !open && setInvoiceTarget(null)} booking={invoiceTarget} />
     </UserLayout>

@@ -1,4 +1,4 @@
-import { CalendarCheck2, CalendarPlus, Crown, Gift, Home, Hourglass, Tag, UserRound } from "lucide-react";
+import { ChatsCircle, CalendarCheck as CalendarCheck2, CalendarPlus, Crown, Gift, HouseSimple as Home, HourglassMedium as Hourglass, SealPercent as Tag, UserCircle as UserRound } from "@phosphor-icons/react";
 
 export const USER_HOME = "/user-dashboard";
 
@@ -11,6 +11,7 @@ export const USER_NAV = [
   { label: "Offers", href: "/user-dashboard/offers", icon: Tag },
   { label: "Rewards", href: "/user-dashboard/loyalty", icon: Gift },
   { label: "Membership", href: "/user-dashboard/membership", icon: Crown },
+  { label: "Messages", href: "/user-dashboard/messages", icon: ChatsCircle },
   { label: "Profile", href: "/user-dashboard/profile", icon: UserRound },
 ];
 

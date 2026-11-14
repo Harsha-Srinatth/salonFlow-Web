@@ -152,7 +152,7 @@ function SlotChip({ slot, index, selected, onPick, reduce, groupId }) {
       )}
     >
       {selected ? <motion.span layoutId={`${groupId}-pill`} aria-hidden className="absolute inset-0 rounded-control bg-portal shadow-glow" transition={reduce ? { duration: 0 } : spring.snappy} /> : null}
-      <span className={cn("relative inline-flex items-center gap-1", off && "line-through decoration-1 opacity-70")}>
+      <span className={cn("relative inline-flex items-center gap-1 tabular-nums", off && "line-through decoration-1 opacity-70")}>
         {selected ? (
           <motion.span initial={reduce ? false : { scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }} transition={spring.bouncy} className="inline-grid">
             <Check className="size-3.5" strokeWidth={3} aria-hidden />

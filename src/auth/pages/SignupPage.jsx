@@ -3,26 +3,23 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom"
 import { AnimatePresence, motion } from "motion/react"
 import {
+  ArrowCounterClockwise as RotateCcw,
   ArrowRight,
-  CheckCircle2,
+  ChatCircleText,
+  CheckCircle,
+  EnvelopeOpen,
+  EnvelopeSimple as Mail,
   Gift,
-  Lock,
-  Mail,
-  MailCheck,
-  MessageSquareText,
-  Pencil,
+  LockSimple as Lock,
+  PencilSimple as Pencil,
   Phone,
-  RotateCcw,
-  Sparkles,
   Star,
   User,
-  UserRound,
-  Users,
   Wallet,
-} from "lucide-react"
+} from "@phosphor-icons/react"
 import { toast } from "@/lib/notify";
 import { useAuth } from "@/components/auth/auth-provider"
-import { AuthDivider, AuthPageShell, GoogleLogo } from "@/auth/components/auth-page-shell"
+import { AuthDivider, AuthPageShell, GoogleButton, GoogleLogo } from "@/auth/components/auth-page-shell"
 import { getFirebaseAuthErrorMessage } from "@/auth/lib/auth-errors"
 import { isValidE164Phone, toE164Phone } from "@/auth/lib/phone"
 import { isValidFullName, mapGenderToApi } from "@/auth/lib/validation"
@@ -59,17 +56,32 @@ import {
   verifySignupPhoneOtp,
 } from "@/lib/auth/auth-client"
 import { spring, variants } from "@/components/motion/presets"
-import { AnimatedStepper } from "@/components/kit/animated-stepper"
 import { BrandDots } from "@/components/kit/brand-loader"
 import { ButtonLoadingMorph } from "@/components/kit/button-loading-morph"
 import { FloatingLabelInput } from "@/components/kit/floating-label-input"
 import { OtpInput } from "@/components/kit/otp-input"
+import { cn } from "@/lib/utils"
 
-const genderOptions = [
-  { value: "Male", icon: User },
-  { value: "Female", icon: UserRound },
-  { value: "Other", icon: Users },
-]
+const genderOptions = ["Male", "Female", "Other"]
+
+/** Two short bars and "Step n of 2" above the card title; the next step is named so nothing surprises. */
+function SignupProgress({ current, note }) {
+  return (
+    <div className="mb-5" aria-label={`Step ${current + 1} of 2`}>
+      <div className="grid grid-cols-2 gap-1.5" aria-hidden>
+        {[0, 1].map(i => (
+          <span key={i} className="h-1.5 overflow-hidden rounded-full bg-muted">
+            <motion.span className="block h-full origin-left rounded-full bg-portal" initial={false} animate={{ scaleX: i <= current ? 1 : 0 }} transition={spring.soft} />
+          </span>
+        ))}
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-3 text-caption">
+        <span className="font-semibold tabular-nums">Step {current + 1} of 2</span>
+        <span className="truncate text-ink-neutral">{note}</span>
+      </div>
+    </div>
+  )
+}
 
 /**
  * How often the page re-asks Firebase whether the emailed link has been opened.
@@ -105,20 +117,20 @@ function VerificationRow({ icon: Icon, label, target, verified, children }) {
     <motion.div
       layout
       transition={spring.soft}
-      className={`rounded-2xl p-4 ring-1 ring-inset transition-colors duration-300 ${verified ? "bg-success/10 ring-success/40" : "bg-card ring-border"}`}
+      className={cn("rounded-2xl p-4 transition-colors duration-300", verified ? "bg-success/10 ring-1 ring-inset ring-success/35" : "surface-card")}
     >
       <div className="flex items-start gap-3">
-        <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${verified ? "bg-success/15 text-ink-success" : "bg-muted text-ink-neutral"}`}>
+        <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", verified ? "bg-success/15 text-ink-success" : "bg-portal/10 text-ink-primary")}>
           <AnimatePresence initial={false} mode="popLayout">
             <motion.span key={verified ? "ok" : "wait"} initial={{ scale: 0, rotate: -45 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0 }} transition={spring.bouncy} className="grid">
-              {verified ? <CheckCircle2 className="size-5" aria-hidden /> : <Icon className="size-5" aria-hidden />}
+              {verified ? <CheckCircle className="size-5" weight="fill" aria-hidden /> : <Icon className="size-5" weight="duotone" aria-hidden />}
             </motion.span>
           </AnimatePresence>
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold">{label}</p>
-            {verified ? <span className="shrink-0 text-micro font-bold tracking-wider text-ink-success uppercase">Verified</span> : null}
+            {verified ? <span className="inline-flex h-6 shrink-0 items-center rounded-full bg-success/15 px-2.5 text-caption font-semibold text-ink-success">Verified</span> : null}
           </div>
           <p className="mt-0.5 truncate text-caption text-ink-neutral">{target}</p>
           {verified ? null : <div className="mt-3">{children}</div>}
@@ -132,11 +144,11 @@ function VerificationRow({ icon: Icon, label, target, verified, children }) {
 function GenderChoice({ value, onChange, disabled }) {
   return (
     <div>
-      <p id="gender-label" className="mb-2 px-1 text-caption font-semibold text-ink-neutral">
+      <p id="gender-label" className="mb-2 px-1 text-sm font-semibold">
         Gender
       </p>
-      <div role="radiogroup" aria-labelledby="gender-label" className="grid grid-cols-3 gap-2">
-        {genderOptions.map(({ value: option, icon: Icon }) => {
+      <div role="radiogroup" aria-labelledby="gender-label" className="grid grid-cols-3 gap-1 rounded-full bg-muted p-1">
+        {genderOptions.map(option => {
           const selected = value === option
           return (
             <button
@@ -146,16 +158,24 @@ function GenderChoice({ value, onChange, disabled }) {
               aria-checked={selected}
               disabled={disabled}
               onClick={() => onChange(option)}
-              className={`relative flex h-14 flex-col items-center justify-center gap-0.5 rounded-control text-sm font-semibold ring-1 ring-inset transition-colors disabled:opacity-55 ${selected ? "text-portal-foreground ring-transparent" : "bg-card ring-border hover:bg-muted"}`}
+              className={cn(
+                "relative h-11 rounded-full text-sm font-semibold transition-colors disabled:opacity-55",
+                selected ? "text-foreground" : "text-ink-neutral hover:text-foreground"
+              )}
             >
-              {selected ? <motion.span layoutId="signup-gender-pill" className="absolute inset-0 rounded-control bg-portal shadow-glow" transition={spring.snappy} /> : null}
-              <Icon className="relative size-4.5" aria-hidden />
+              {selected ? (
+                <motion.span
+                  layoutId="signup-gender-pill"
+                  className="absolute inset-0 rounded-full bg-card shadow-[0_0_0_1px_hsl(var(--hairline)),0_2px_6px_-2px_hsl(var(--shadow-color)/0.25)]"
+                  transition={spring.snappy}
+                />
+              ) : null}
               <span className="relative">{option}</span>
             </button>
           )
         })}
       </div>
-      <p className="mt-1.5 px-1 text-caption text-ink-neutral">Shows you the right services and stylists.</p>
+      <p className="mt-1.5 px-1 text-caption text-ink-neutral">Helps us suggest the right services and stylists.</p>
     </div>
   )
 }
@@ -169,15 +189,18 @@ const EMAIL_RESEND_WAIT_SECONDS = 60
 /** Optional, unticked unless the customer ticks it, and never a condition of signing up. */
 function MarketingConsent({ checked, onChange, disabled }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-card p-3 ring-1 ring-inset ring-border">
+    <label className="flex cursor-pointer items-center gap-3 rounded-2xl surface-well px-4 py-3">
       <input
         type="checkbox"
         checked={checked}
         disabled={disabled}
         onChange={e => onChange(e.target.checked)}
-        className="mt-0.5 size-5 shrink-0 accent-[hsl(var(--primary))]"
+        className="size-5 shrink-0 accent-[hsl(var(--primary))]"
       />
-      <span className="text-caption text-ink-neutral">Email me offers from Sahasra. Optional, and you can unsubscribe at any time.</span>
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold">Send me offers by email</span>
+        <span className="block text-caption text-ink-neutral">Optional. Unsubscribe any time.</span>
+      </span>
     </label>
   )
 }
@@ -197,6 +220,8 @@ export default function SignupPage() {
   // and the account's gender decides which services and stylists it is offered.
   const [gender, setGender] = useState("")
   const [submitting, setSubmitting] = useState(false)
+  // Which control shows the work: the Google pill or the form's submit button.
+  const [googleBusy, setGoogleBusy] = useState(false)
   const [attemptedAccount, setAttemptedAccount] = useState(false)
   const [attemptedPhone, setAttemptedPhone] = useState(false)
 
@@ -441,6 +466,7 @@ export default function SignupPage() {
   /** Step 1, Google route: nothing to type first, the phone is asked for on the next step. */
   async function handleGoogleSignup() {
     setSubmitting(true)
+    setGoogleBusy(true)
     try {
       setPendingSignupRole("USER")
       if (referralCode) setPendingSignupReferralCode(referralCode)
@@ -484,6 +510,7 @@ export default function SignupPage() {
       toast.error(getFirebaseAuthErrorMessage(error))
     } finally {
       setSubmitting(false)
+      setGoogleBusy(false)
     }
   }
 
@@ -609,44 +636,45 @@ export default function SignupPage() {
     )
   }
 
-  const stepTitle = { verify: phoneRequired ? "Verify it's you" : "One last step", inbox: "Check your inbox" }[step]
+  const stepTitle = { verify: phoneRequired ? "Verify your phone" : "One last step", inbox: "Check your inbox" }[step]
+  const stepSubtitle = {
+    details: "Book online, track your visit and earn rewards.",
+    verify: "Last step, then you're in.",
+    inbox: "Your account is almost ready.",
+  }[step]
+  const progressNote = step === "details" ? (emailFlow ? "Next, confirm your email" : "Next, verify your phone") : "Almost done"
 
   return (
     <AuthPageShell
-      title={stepTitle ?? "Create account"}
-      subtitle={step === "details" ? "Already a member?" : step === "inbox" ? "Your account is almost ready." : "Last step, then you're in."}
-      subtitleLink={step === "verify" ? undefined : "/auth/login"}
-      subtitleLinkLabel={step === "verify" ? undefined : "Sign in"}
+      title={stepTitle ?? "Create your account"}
+      subtitle={stepSubtitle}
+      bottomPrompt={step === "verify" ? undefined : "Already a member?"}
+      bottomLink={step === "verify" ? undefined : "/auth/login"}
+      bottomLabel="Sign in"
+      top={<SignupProgress current={stepIndex} note={progressNote} />}
       sideTitle="Join Sahasra"
       sideDescription="Book visits online, skip the guesswork and earn rewards."
       sideCards={[
         { icon: Star, text: GOOGLE_RATING.label },
-        { icon: Gift, text: "Refer & earn" },
+        { icon: Gift, text: "Refer and earn" },
         { icon: Wallet, text: "Wallet credit" },
       ]}
     >
-      <AnimatedStepper
-        steps={[
-          { id: "account", label: "Account", icon: User },
-          { id: "verify", label: "Verify", icon: emailFlow ? Mail : Phone },
-        ]}
-        current={stepIndex}
-        className="mb-6"
-      />
 
       <AnimatePresence mode="wait" initial={false}>
         {step === "inbox" ? (
-          <motion.div key="inbox-step" variants={variants.fadeUp} initial="hidden" animate="show" exit="exit" className="space-y-4">
-            <div className="flex items-start gap-3 rounded-2xl bg-card p-4 ring-1 ring-inset ring-border">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-portal/12 text-ink-primary">
-                <MailCheck className="size-5" aria-hidden />
+          <motion.div key="inbox-step" variants={variants.fadeUp} initial="hidden" animate="show" exit="exit" className="space-y-5">
+            <div className="flex flex-col items-center text-center" aria-live="polite">
+              <span className="relative grid size-16 place-items-center rounded-full bg-portal/12 text-ink-primary">
+                <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-portal/10 [animation-duration:2.4s] motion-reduce:hidden" />
+                <EnvelopeOpen className="relative size-8" weight="duotone" aria-hidden />
               </span>
-              <div className="min-w-0 flex-1" aria-live="polite">
-                <p className="text-sm font-semibold">Open the link we sent to</p>
-                <p className="mt-0.5 break-all text-sm text-ink-neutral">{describeEmail(email)}</p>
-                <p className="mt-2 text-caption text-ink-neutral">Your account starts working once you confirm. If it isn't there in a minute, check your spam or promotions folder.</p>
-              </div>
+              <p className="mt-4 text-sm text-ink-neutral">We sent a confirmation link to</p>
+              <p className="mt-1 font-semibold break-all">{describeEmail(email)}</p>
             </div>
+            <p className="rounded-2xl surface-well px-4 py-3 text-center text-caption text-ink-neutral">
+              Your account starts working once you open it. Not there in a minute? Check your spam or promotions folder.
+            </p>
             <ButtonLoadingMorph variant="outline" size="lg" fullWidth onClick={handleResendInboxEmail} disabled={emailResendWait > 0 || resendingEmail}>
               <RotateCcw className="size-4" aria-hidden />
               {emailResendWait > 0 ? `Send again in ${emailResendWait}s` : resendingEmail ? "Sending…" : "Send again"}
@@ -659,21 +687,21 @@ export default function SignupPage() {
               }}
               className="mx-auto flex h-11 items-center gap-1.5 text-sm font-semibold text-ink-neutral hover:text-foreground"
             >
-              <Pencil className="size-4" aria-hidden /> Wrong address? Go back
+              <Pencil className="size-4" aria-hidden /> Wrong address? Change it
             </button>
           </motion.div>
         ) : step === "verify" ? (
           <motion.div key="verify-step" variants={variants.fadeUp} initial="hidden" animate="show" exit="exit" className="space-y-4">
             {isGoogleSignup ? (
-              <div className="flex items-center gap-3 rounded-2xl bg-success/10 p-4 ring-1 ring-inset ring-success/40">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-card">
+              <div className="flex items-center gap-3 rounded-2xl bg-success/10 p-4 ring-1 ring-inset ring-success/35">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white shadow-[0_0_0_1px_hsl(var(--hairline))]">
                   <GoogleLogo className="size-5" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">Signed in with Google</p>
                   <p className="truncate text-caption text-ink-neutral">{describeEmail(email)}</p>
                 </div>
-                <CheckCircle2 className="size-5 shrink-0 text-ink-success" aria-hidden />
+                <CheckCircle className="size-5 shrink-0 text-ink-success" weight="fill" aria-hidden />
               </div>
             ) : (
               <VerificationRow icon={Mail} label="Email" target={describeEmail(email)} verified={emailVerified}>
@@ -685,9 +713,9 @@ export default function SignupPage() {
                     type="button"
                     onClick={handleResendEmail}
                     disabled={resendingEmail}
-                    className="inline-flex h-11 items-center gap-1.5 text-sm font-semibold text-ink-primary disabled:text-ink-neutral"
+                    className="tap inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink-primary hover:bg-muted disabled:text-ink-neutral"
                   >
-                    <MailCheck className="size-4" aria-hidden />
+                    <RotateCcw className="size-4" aria-hidden />
                     {resendingEmail ? "Sending…" : "Resend"}
                   </button>
                 </div>
@@ -721,7 +749,7 @@ export default function SignupPage() {
                   maxLength={10}
                   autoComplete="tel-national"
                   disabled={otpSent}
-                  hint="+91 · 10 digits"
+                  hint="10-digit Indian mobile number"
                   success={isValidE164Phone(signupPhone)}
                 />
 
@@ -734,12 +762,14 @@ export default function SignupPage() {
                     Create account <ArrowRight className="size-4" aria-hidden />
                   </ButtonLoadingMorph>
                 ) : !otpSent ? (
-                  <ButtonLoadingMorph type="submit" state={sendingOtp ? "loading" : "idle"} icon={MessageSquareText} size="lg" fullWidth loadingLabel="Sending code…">
+                  <ButtonLoadingMorph type="submit" state={sendingOtp ? "loading" : "idle"} icon={ChatCircleText} size="lg" fullWidth loadingLabel="Sending code…">
                     Send code
                   </ButtonLoadingMorph>
                 ) : (
-                  <motion.div variants={variants.scaleIn} initial="hidden" animate="show" className="space-y-3 rounded-2xl bg-card p-4 ring-1 ring-inset ring-border">
-                    <p className="text-center text-sm font-semibold">Enter the 6-digit code sent to {signupPhone}</p>
+                  <motion.div variants={variants.scaleIn} initial="hidden" animate="show" className="space-y-3 rounded-2xl surface-well p-4">
+                    <p className="text-center text-sm text-ink-neutral">
+                      Enter the 6-digit code sent to <span className="font-semibold text-foreground tabular-nums">{signupPhone}</span>
+                    </p>
                     <OtpInput
                       value={otp}
                       onChange={next => {
@@ -763,7 +793,7 @@ export default function SignupPage() {
                           setOtp("")
                           setOtpError("")
                         }}
-                        className="inline-flex h-11 items-center gap-1.5 text-sm font-semibold text-ink-neutral hover:text-foreground"
+                        className="tap inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink-neutral hover:bg-muted hover:text-foreground"
                       >
                         <Pencil className="size-4" aria-hidden /> Change number
                       </button>
@@ -771,7 +801,7 @@ export default function SignupPage() {
                         type="button"
                         onClick={handleResendSms}
                         disabled={resendWaitSeconds > 0 || sendingOtp}
-                        className="inline-flex h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-ink-primary tabular-nums disabled:cursor-not-allowed disabled:text-ink-neutral"
+                        className="tap inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink-primary tabular-nums hover:bg-muted disabled:cursor-not-allowed disabled:text-ink-neutral disabled:hover:bg-transparent"
                       >
                         <RotateCcw className="size-4" aria-hidden />
                         {resendWaitSeconds > 0 ? `Resend in ${resendWaitSeconds}s` : sendingOtp ? "Sending…" : "Resend"}
@@ -797,7 +827,7 @@ export default function SignupPage() {
             )}
 
             {creatingAccount ? (
-              <div className="flex items-center justify-center gap-2 rounded-2xl bg-portal/10 px-4 py-3 text-sm font-semibold" aria-live="polite">
+              <div className="flex items-center justify-center gap-2 rounded-full bg-portal/10 px-4 py-3 text-sm font-semibold" aria-live="polite">
                 <BrandDots className="text-portal" /> Creating your account…
               </div>
             ) : phoneRequired && phoneVerified && !emailVerified ? (
@@ -816,21 +846,22 @@ export default function SignupPage() {
         ) : (
           <motion.form key="details-step" variants={variants.fadeUp} initial="hidden" animate="show" exit="exit" onSubmit={handleSignup} className="space-y-4">
             {referralCode ? (
-              <motion.div variants={variants.scaleIn} initial="hidden" animate="show" className="flex items-center gap-3 rounded-2xl bg-gold/12 px-4 py-3 ring-1 ring-inset ring-gold/40">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gold/20 text-gold">
-                  <Gift className="size-5" aria-hidden />
+              <motion.div variants={variants.scaleIn} initial="hidden" animate="show" className="flex items-center gap-3 rounded-2xl bg-gold/10 px-4 py-3 ring-1 ring-inset ring-gold/35">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-gold/20 text-gold">
+                  <Gift className="size-5" weight="duotone" aria-hidden />
                 </span>
                 <p className="text-sm">
-                  Invited with <span className="font-mono font-bold tracking-wider">{referralCode}</span>. Sign up to unlock your welcome bonus.
+                  Invited with <span className="font-num font-semibold tracking-[0.08em]">{referralCode}</span>. Sign up to unlock your welcome bonus.
                 </p>
               </motion.div>
             ) : null}
 
-            <ButtonLoadingMorph variant="outline" size="lg" fullWidth onClick={handleGoogleSignup} disabled={submitting}>
-              <GoogleLogo /> Continue with Google
-            </ButtonLoadingMorph>
+            <div>
+              <GoogleButton onClick={handleGoogleSignup} disabled={submitting && !googleBusy} busy={googleBusy} label="Sign up with Google" />
+              <p className="mt-2.5 text-center text-caption text-ink-neutral">Your name and email fill in for you</p>
+            </div>
 
-            <AuthDivider label="or with email" />
+            <AuthDivider label="or sign up with email" />
 
             <FloatingLabelInput label="Full name" icon={User} maxLength={120} value={fullName} onChange={e => setFullName(e.target.value)} autoComplete="name" success={isValidFullName(fullName)} />
             <FloatingLabelInput
@@ -870,7 +901,7 @@ export default function SignupPage() {
                   onChange={e => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
                   maxLength={10}
                   autoComplete="tel-national"
-                  hint="+91 · 10 digits"
+                  hint="10-digit Indian mobile number"
                   success={isValidE164Phone(signupPhone)}
                 />
                 <GenderChoice value={gender} onChange={setGender} />
@@ -878,7 +909,7 @@ export default function SignupPage() {
               </>
             ) : null}
 
-            <ButtonLoadingMorph type="submit" state={submitting ? "loading" : "idle"} size="lg" fullWidth loadingLabel="Please wait…">
+            <ButtonLoadingMorph type="submit" state={submitting && !googleBusy ? "loading" : "idle"} size="lg" fullWidth loadingLabel="Please wait…">
               {emailFlow ? "Create account" : "Continue"} <ArrowRight className="size-4" aria-hidden />
             </ButtonLoadingMorph>
 
@@ -890,13 +921,12 @@ export default function SignupPage() {
               </ul>
             ) : null}
 
-            <p className="flex items-start gap-2 text-center text-caption text-ink-neutral">
-              <Sparkles className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            <p className="text-center text-caption text-ink-neutral">
               <span>
                 By signing up you agree to our{" "}
                 {/* New tab: navigating away would lose the signup in progress. */}
                 <Link to="/terms" target="_blank" rel="noopener" className="font-semibold text-ink-primary underline underline-offset-2">
-                  Terms &amp; Conditions
+                  Terms
                 </Link>{" "}
                 and{" "}
                 <Link to="/privacy" target="_blank" rel="noopener" className="font-semibold text-ink-primary underline underline-offset-2">

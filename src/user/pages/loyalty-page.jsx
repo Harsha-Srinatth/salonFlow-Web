@@ -1,10 +1,11 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowDownLeft, ArrowUpRight, Gift, Hourglass, PartyPopper, RefreshCw, Sparkles, Ticket, Trophy, UserRound, Users, Wallet } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { ArrowDownLeft, ArrowUpRight, Gift, HourglassMedium as Hourglass, Confetti as PartyPopper, ArrowsClockwise as RefreshCw, Sparkle as Sparkles, Ticket, Trophy, UserCircle as UserRound, UsersThree as Users, Wallet } from "@phosphor-icons/react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { ButtonLoadingMorph, EmptyState, ErrorState, IconButton, PullToRefresh, ReferralShareCard, RewardReveal, StatusChip, useAsyncAction } from "@/components/kit";
-import { AnimatedCounter } from "@/components/motion/animated-counter";
+import { ButtonLoadingMorph, EmptyState, ErrorState, IconButton, PullToRefresh, ReferralShareCard, StatusChip, useAsyncAction } from "@/components/kit";
+import { UserNumber } from "@/components/kit-extra/user-number";
+import { UserRewardReel } from "@/components/kit-extra/user-reward-reel";
 import { SkeletonCard, SkeletonList, SkeletonShimmer } from "@/components/motion/skeleton-shimmer";
 import { haptic, spring } from "@/components/motion/presets";
 import { saveCustomerGender } from "@/lib/customer-profile";
@@ -20,7 +21,6 @@ import { SectionHeading } from "../components/section-heading";
 
 const money = (n) => formatMoney(n);
 const shortDate = (iso) => (iso ? formatIsoDate(salonDateOf(iso), { day: "numeric", month: "short" }) : "");
-const FAN = [-14, -7, 0, 7, 14];
 
 function coolingLabel(coolingUntil) {
   if (!coolingUntil) return null;
@@ -29,37 +29,6 @@ function coolingLabel(coolingUntil) {
   const h = Math.floor(ms / 3600e3);
   const m = Math.round((ms % 3600e3) / 60e3);
   return h >= 1 ? `in ${h}h ${m}m` : `in ${Math.max(1, m)} min`;
-}
-
-/** Fanned deck of the possible prizes; shuffles while a draw is in flight. */
-function CardFan({ cards, drawing }) {
-  const reduce = useReducedMotion();
-  return (
-    <div className="relative mx-auto flex h-44 max-w-md items-end justify-center overflow-hidden px-6" aria-label={`${cards.length} possible rewards`}>
-      {cards.slice(0, 5).map((card, i) => {
-        const rot = FAN[i] ?? 0;
-        return (
-          <motion.div
-            key={card.id}
-            initial={reduce ? false : { opacity: 0, y: 30, rotate: 0 }}
-            animate={
-              drawing && !reduce
-                ? { rotate: [rot, rot * 1.8, -rot, rot], y: [0, -14, -4, 0], opacity: 1, transition: { duration: 0.9, repeat: Infinity, ease: "easeInOut" } }
-                : { opacity: 1, y: 0, rotate: rot, transition: { ...spring.soft, delay: i * 0.06 } }
-            }
-            style={{ transformOrigin: "50% 120%", zIndex: i }}
-            className="-mx-4 flex h-36 w-[5.5rem] shrink-0 sm:-mx-5 sm:h-40 sm:w-32 flex-col items-center justify-center gap-1.5 rounded-2xl bg-card p-3 text-center shadow-lift ring-1 ring-inset ring-border/60 sm:w-32"
-          >
-            <span className="grid size-10 place-items-center rounded-xl bg-gold/16 text-ink-warning">
-              <Ticket className="size-5" aria-hidden />
-            </span>
-            <p className="line-clamp-3 text-micro leading-tight font-semibold">{card.serviceName}</p>
-            <p className="text-micro text-ink-neutral">{money(card.serviceBasePrice)}</p>
-          </motion.div>
-        );
-      })}
-    </div>
-  );
 }
 
 function VoucherCard({ win, index }) {
@@ -71,8 +40,8 @@ function VoucherCard({ win, index }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ ...spring.soft, delay: reduce ? 0 : Math.min(index, 8) * 0.06 }}
       className={cn(
-        "relative isolate flex items-stretch overflow-hidden rounded-card ring-1 ring-inset",
-        used ? "bg-muted/60 ring-border/60" : "shine shine-auto bg-[linear-gradient(120deg,hsl(var(--gold)/0.22),hsl(var(--card))_60%)] ring-gold/40"
+        "relative isolate flex items-stretch overflow-hidden rounded-card",
+        used ? "surface-well" : "shine shine-auto bg-[radial-gradient(120%_140%_at_0%_50%,hsl(var(--gold)/0.18),hsl(var(--card))_60%)] shadow-[0_0_0_1px_hsl(var(--gold)/0.4),var(--shadow-soft)]"
       )}
     >
       <div className={cn("grid w-16 shrink-0 place-items-center border-r-2 border-dashed", used ? "border-border text-ink-neutral" : "border-gold/40 text-ink-warning")}>
@@ -83,7 +52,7 @@ function VoucherCard({ win, index }) {
         <p className="text-caption text-ink-neutral">Won {shortDate(win.wonAt)}</p>
       </div>
       <div className="flex items-center pr-4">
-        <span className={cn("rounded-full px-2.5 py-1 text-micro font-bold", used ? "bg-muted text-ink-neutral" : "bg-gold/20 text-ink-warning")}>{used ? "Used" : "Free · Ready"}</span>
+        <span className={cn("rounded-full px-2.5 py-1 text-micro font-bold", used ? "bg-muted text-ink-neutral" : "bg-gold/20 text-ink-warning")}>{used ? "Used" : "Ready to use"}</span>
       </div>
     </motion.li>
   );
@@ -131,15 +100,24 @@ export default function UserLoyaltyPage() {
     }
   }
 
+  // Resolved by the reel once it has landed on the prize.
+  const landedRef = useRef(null);
+  const [won, setWon] = useState(false);
+
   async function handleDraw() {
     const nextDraw = vault.pendingDraws[0];
     if (!nextDraw || drawing) return;
     setDrawing(true);
     setPrize(null);
+    setWon(false);
     haptic("tap");
     try {
-      const [result] = await Promise.all([drawRewardCard(nextDraw.referralId), new Promise((r) => setTimeout(r, reduce ? 0 : 1200))]);
+      const landed = new Promise((resolve) => (landedRef.current = resolve));
+      const [result] = await Promise.all([drawRewardCard(nextDraw.referralId), new Promise((r) => setTimeout(r, reduce ? 0 : 700))]);
       setPrize(result.card);
+      await landed;
+      setWon(true);
+      notify.reward(`You won ${result.card.serviceName}`, { description: "Saved to your vouchers" });
       await loadVault();
     } catch (err) {
       notify.error("Couldn't draw a reward", { description: err.message });
@@ -154,7 +132,7 @@ export default function UserLoyaltyPage() {
   const drawsReady = vault.pendingDraws.length;
 
   return (
-    <UserLayout pageTitle="Rewards" width="lg" actions={<IconButton icon={RefreshCw} label="Refresh" className="hidden sm:inline-grid" onClick={() => void reloadAll()} />}>
+    <UserLayout pageTitle="Rewards" subtitle="Wallet credit, referrals and free-service draws" width="lg" actions={<IconButton icon={RefreshCw} label="Refresh" className="hidden sm:inline-grid" onClick={() => void reloadAll()} />}>
       <PullToRefresh onRefresh={reloadAll}>
         <div className="space-y-6">
           {loading ? (
@@ -167,29 +145,32 @@ export default function UserLoyaltyPage() {
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {/* Wallet */}
-              <section className="aurora grain relative isolate flex flex-col justify-between gap-5 overflow-hidden rounded-card bg-card p-6 ring-1 ring-inset ring-border/60" aria-label="Wallet">
+              <section className="aurora surface-card flex flex-col justify-between gap-6 overflow-hidden rounded-card p-6" aria-label="Wallet">
                 <div className="relative z-[2]">
                   <p className="flex items-center gap-2 text-caption font-semibold text-ink-neutral">
                     <Wallet className="size-4" aria-hidden /> Wallet balance
                   </p>
-                  <AnimatedCounter value={Number(overview?.walletBalance ?? 0)} format={money} className="mt-1 block font-display text-display-xl leading-none font-bold text-gradient-portal" />
+                  <UserNumber value={Number(overview?.walletBalance ?? 0)} money className="mt-2 block font-display text-display-xl leading-none text-portal" />
                   {Number(overview?.pendingCredit ?? 0) > 0 ? (
-                    <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-card/80 px-3 py-1 text-caption font-semibold">
-                      <Hourglass className="size-3.5 text-ink-info" aria-hidden /> {money(overview.pendingCredit)} verifying
+                    <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-info/10 px-3 py-1 text-caption font-semibold text-ink-info">
+                      <Hourglass className="size-3.5" aria-hidden /> {money(overview.pendingCredit)} verifying
                     </p>
-                  ) : null}
+                  ) : (
+                    <p className="mt-2 text-caption text-ink-neutral">Spend it on any booking</p>
+                  )}
                 </div>
-                <div className="relative z-[2] grid grid-cols-3 gap-2">
+                <div className="surface-well relative z-[2] grid grid-cols-3 divide-x divide-border/70 rounded-2xl">
                   {[
                     { icon: Users, value: invited, label: "Invited" },
                     { icon: Hourglass, value: Number(overview?.totalPending ?? 0), label: "Pending" },
                     { icon: Trophy, value: rewarded, label: "Rewarded" },
                   ].map(({ icon: Icon, value, label }) => (
-                    <div key={label} className="rounded-2xl bg-card/80 p-3 text-center ring-1 ring-inset ring-border/50">
-                      <Icon className="mx-auto size-4 text-portal" aria-hidden />
-                      <AnimatedCounter value={value} className="mt-1 block font-display text-xl font-bold" />
-                      <p className="text-micro text-ink-neutral">{label}</p>
-                    </div>
+                    <a key={label} href="#referrals" className="px-3 py-3 text-center transition-colors first:rounded-l-2xl last:rounded-r-2xl hover:bg-portal/[0.06]">
+                      <UserNumber value={value} className="block font-display text-[1.375rem] leading-tight" />
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-micro font-semibold text-ink-neutral">
+                        <Icon className="size-3" aria-hidden /> {label}
+                      </p>
+                    </a>
                   ))}
                 </div>
               </section>
@@ -207,10 +188,10 @@ export default function UserLoyaltyPage() {
           )}
 
           {/* Reward vault */}
-          <section className="space-y-4 rounded-card bg-card p-5 ring-1 ring-inset ring-border/60 sm:p-6" aria-label="Reward vault">
+          <section className="surface-card space-y-4 rounded-card p-5 sm:p-6" aria-label="Reward vault">
             <SectionHeading
-              icon={Gift}
               title="Reward vault"
+              note="Each friend's first visit earns one free-service draw"
               className="mb-0"
               trailing={
                 drawsReady ? (
@@ -220,7 +201,6 @@ export default function UserLoyaltyPage() {
                 ) : null
               }
             />
-            <p className="text-caption text-ink-neutral">1 friend's first visit = 1 free-service draw</p>
 
             {vault.needsGender ? (
               <div className="space-y-3 rounded-2xl bg-portal/8 p-4">
@@ -233,7 +213,7 @@ export default function UserLoyaltyPage() {
                     ["FEMALE", "Female"],
                     ["OTHER", "Other"],
                   ].map(([value, label]) => (
-                    <button key={value} type="button" disabled={savingGender} onClick={() => void handleSetGender(value)} className="h-11 rounded-full bg-card px-5 text-sm font-semibold ring-1 ring-inset ring-border hover:ring-portal/50 disabled:opacity-50">
+                    <button key={value} type="button" disabled={savingGender} onClick={() => void handleSetGender(value)} className="surface-card surface-card-hover h-11 rounded-full px-5 text-sm font-semibold disabled:opacity-50">
                       {label}
                     </button>
                   ))}
@@ -242,21 +222,50 @@ export default function UserLoyaltyPage() {
             ) : null}
 
             {!vault.loaded ? (
-              <SkeletonShimmer className="h-44 rounded-card" />
-            ) : prize ? (
-              <div className="flex flex-col items-center gap-3 py-2">
-                <RewardReveal reward={{ title: prize.serviceName, subtitle: `Free · worth ${money(prize.serviceBasePrice)}`, icon: Sparkles }} onReveal={() => notify.success(`You won ${prize.serviceName}`, { description: "Saved to your vouchers" })} />
-                <button type="button" onClick={() => setPrize(null)} className="h-11 rounded-full px-4 text-sm font-semibold text-portal hover:bg-portal/10">
-                  Done
-                </button>
+              <div className="flex justify-center gap-3 overflow-hidden py-5">
+                {[0, 1, 2].map((i) => (
+                  <SkeletonShimmer key={i} className={cn("aspect-[3/4] w-[196px] shrink-0 rounded-[22px] sm:w-[236px]", i !== 1 && "scale-90 opacity-60")} />
+                ))}
               </div>
             ) : vault.cards.length ? (
-              <CardFan cards={vault.cards} drawing={drawing} />
+              <div className="-mx-5 sm:-mx-6">
+                <UserRewardReel cards={vault.cards} spinning={drawing} winner={prize} onLanded={() => landedRef.current?.()} />
+              </div>
             ) : (
-              <EmptyState illustration="gift" title="Cards coming soon" compact className="bg-transparent" />
+              <EmptyState illustration="gift" title="Cards coming soon" description="The salon is choosing this season's prizes." compact className="bg-transparent" />
             )}
 
-            {!prize ? (
+            {won && prize ? (
+              <motion.div
+                initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={spring.soft}
+                role="status"
+                className="flex flex-wrap items-center gap-3 rounded-2xl bg-gold/12 p-4 shadow-[inset_0_0_0_1px_hsl(var(--gold)/0.35)]"
+              >
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-gold text-gold-foreground">
+                  <Trophy className="size-5" weight="fill" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-display text-[1.25rem] leading-tight">{prize.serviceName}, free</span>
+                  <span className="block text-caption text-ink-neutral">
+                    Worth <span className="tabular-nums">{money(prize.serviceBasePrice)}</span>. Saved to your vouchers.
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPrize(null);
+                    setWon(false);
+                  }}
+                  className="h-11 rounded-full bg-card px-5 text-sm font-semibold shadow-soft"
+                >
+                  Done
+                </button>
+              </motion.div>
+            ) : null}
+
+            {!won ? (
               <div className="flex justify-center">
                 <ButtonLoadingMorph
                   state={draw.state}
@@ -264,11 +273,11 @@ export default function UserLoyaltyPage() {
                   variant={drawsReady && !vault.needsGender ? "gold" : "secondary"}
                   size="lg"
                   disabled={!drawsReady || !vault.cards.length || vault.needsGender || drawing}
-                  loadingLabel="Shuffling…"
-                  successLabel="Scratch it!"
+                  loadingLabel="Spinning…"
+                  successLabel="You won!"
                   onClick={() => draw.run(handleDraw)}
                 >
-                  {vault.needsGender ? "Add gender to draw" : drawsReady ? "Draw reward" : "No draws yet"}
+                  {vault.needsGender ? "Add gender to draw" : drawsReady ? `Draw a reward${drawsReady > 1 ? ` (${drawsReady})` : ""}` : "Invite a friend to earn a draw"}
                 </ButtonLoadingMorph>
               </div>
             ) : null}
@@ -277,7 +286,7 @@ export default function UserLoyaltyPage() {
           {/* Vouchers */}
           {vault.wins.length ? (
             <section aria-label="My vouchers">
-              <SectionHeading icon={Ticket} title="My vouchers" />
+              <SectionHeading title="My vouchers" note="Applied at checkout when you book that service" />
               <ul className="grid gap-3 sm:grid-cols-2">
                 {vault.wins.map((win, i) => (
                   <VoucherCard key={win.id} win={win} index={i} />
@@ -288,19 +297,20 @@ export default function UserLoyaltyPage() {
 
           {/* Referrals + activity */}
           <div className="grid gap-6 lg:grid-cols-2">
-            <section aria-label="Referrals">
-              <SectionHeading icon={Users} title="Referrals" />
+            <section id="referrals" aria-label="Referrals" className="scroll-mt-24">
+              <SectionHeading title="Referrals" />
               {loading ? (
                 <SkeletonList rows={3} />
               ) : !overview?.referrals?.length ? (
                 <EmptyState
-                  illustration="gift"
+                  variant="row"
+                  illustration="queue"
                   title="No referrals yet"
-                  compact
+                  description="Friends you invite show up here."
                   action={
                     referralLink ? (
-                      <button type="button" onClick={openInvite} className="inline-flex h-11 items-center gap-2 rounded-control bg-portal px-5 text-sm font-semibold text-portal-foreground shadow-soft">
-                        <Gift className="size-4" aria-hidden /> Invite a friend
+                      <button type="button" onClick={openInvite} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-portal px-4 text-sm font-semibold text-portal-foreground">
+                        <Gift className="size-4" aria-hidden /> Invite
                       </button>
                     ) : null
                   }
@@ -316,14 +326,14 @@ export default function UserLoyaltyPage() {
                           initial={reduce ? false : { opacity: 0, x: -10 }}
                           animate={{ opacity: 1, x: 0 }}
                           transition={{ ...spring.soft, delay: reduce ? 0 : Math.min(i, 8) * 0.05 }}
-                          className="flex items-center gap-3 rounded-2xl bg-card p-3 ring-1 ring-inset ring-border/60"
+                          className="surface-card flex items-center gap-3 rounded-2xl p-3"
                         >
                           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-portal/12 font-semibold text-portal">{`${referral.referredName ?? "?"}`.charAt(0).toUpperCase()}</span>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold">{referral.referredName}</p>
                             <p className="text-caption text-ink-neutral">
                               {shortDate(referral.createdAt)}
-                              {countdown ? ` · ${countdown}` : ""}
+                              {countdown ? `, reward ${countdown}` : ""}
                             </p>
                           </div>
                           <StatusChip status={referral.status} audience="customer" size="sm" />
@@ -336,11 +346,11 @@ export default function UserLoyaltyPage() {
             </section>
 
             <section aria-label="Wallet activity">
-              <SectionHeading icon={Wallet} title="Wallet activity" />
+              <SectionHeading title="Wallet activity" />
               {loading ? (
                 <SkeletonList rows={3} />
               ) : !overview?.transactions?.length ? (
-                <EmptyState illustration="bag" title="Nothing yet" compact />
+                <EmptyState variant="row" icon={Wallet} title="No activity yet" description="Credits and spends appear here." />
               ) : (
                 <ul className="space-y-2">
                   {overview.transactions.map((tx, i) => {
@@ -351,16 +361,16 @@ export default function UserLoyaltyPage() {
                         initial={reduce ? false : { opacity: 0, x: 10 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ ...spring.soft, delay: reduce ? 0 : Math.min(i, 8) * 0.05 }}
-                        className="flex items-center gap-3 rounded-2xl bg-card p-3 ring-1 ring-inset ring-border/60"
+                        className="surface-card flex items-center gap-3 rounded-2xl p-3"
                       >
-                        <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", credit ? "bg-success/12 text-ink-success" : "bg-muted text-ink-neutral")}>
+                        <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", credit ? "bg-success/12 text-ink-success" : "bg-muted text-ink-neutral")}>
                           {credit ? <ArrowDownLeft className="size-5" aria-hidden /> : <ArrowUpRight className="size-5" aria-hidden />}
                         </span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-medium">{tx.description || tx.source}</p>
                           <p className="text-caption text-ink-neutral">{shortDate(tx.createdAt)}</p>
                         </div>
-                        <p className={cn("shrink-0 text-sm font-bold tabular-nums", credit && "text-ink-success")}>
+                        <p className={cn("shrink-0 font-display text-[1.0625rem] tabular-nums", credit && "text-ink-success")}>
                           {credit ? "+" : "−"}
                           {money(tx.amount)}
                         </p>

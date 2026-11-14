@@ -10,6 +10,7 @@ import { ConfirmStep, CustomerStep, ServicesStep, TimeStep } from "@/receptionis
 import { RECEPTION_HOME } from "@/receptionist/portal/nav-config";
 import {
   applyReceptionComboOffer,
+  clearReceptionCustomerLookup,
   clearReceptionComboOffer,
   createReceptionBookingAsync,
   fetchReceptionOffers,
@@ -19,18 +20,28 @@ import {
   resetReceptionBookingForm,
   setReceptionBookingFormField,
 } from "@/store/reception-bookings-slice";
-import { ArrowLeft, ArrowRight, CalendarClock, ClipboardCheck, ListChecks, Plus, Sparkles, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDots as CalendarClock, ClipboardText as ClipboardCheck, ListChecks, Plus, Scissors, Sparkle as Sparkles, UserCircle as UserRound } from "@phosphor-icons/react";
+import { iconForService } from "@/lib/service-icons";
+import { salonTimeLabel } from "@/lib/salon-date";
+import { UserNumber } from "@/components/kit-extra/user-number";
+import { cn } from "@/lib/utils";
+import { isValidE164Phone, toE164Phone } from "@/auth/lib/phone";
+
+/** Same email rule the server applies to a walk-in. */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 
 const STEPS = [
-  { id: "customer", label: "Customer", icon: UserRound },
-  { id: "services", label: "Services", icon: Sparkles },
-  { id: "time", label: "Time", icon: CalendarClock },
-  { id: "confirm", label: "Confirm", icon: ClipboardCheck },
+  { id: "customer", label: "Customer", icon: UserRound, title: "Who's visiting?", note: "Start with their phone number" },
+  { id: "services", label: "Services", icon: Sparkles, title: "What are they having?", note: "Tap a service to add it" },
+  { id: "time", label: "Time", icon: CalendarClock, title: "When?", note: "Today or tomorrow, then a stylist" },
+  { id: "confirm", label: "Confirm", icon: ClipboardCheck, title: "Check and book", note: "Collect payment, then slide to book" },
 ];
+/** Why Next is disabled, said plainly in the action bar. */
+const BLOCKERS = [null, "Add at least one service", "Pick a time and a stylist", null];
 
 /**
  * Walk-in booking as a 4-step flow: customer (instant lookup by phone/email) → services and offers →
@@ -105,15 +116,25 @@ export function WalkInWizard() {
   }, [bookingForm.stylistId, dispatch, selectedSlot]);
 
   // Instant customer lookup (debounced) as phone/email are typed.
+  // Accounts store phones as +91XXXXXXXXXX, and the lookup is an exact match, so a 10-digit number
+  // typed at the desk is normalised first (it used to find nobody and create a duplicate account).
+  // Only complete values are looked up.
+  const phoneE164 = toE164Phone(bookingForm.customerPhone);
+  const phoneOk = isValidE164Phone(phoneE164);
+  const emailValue = bookingForm.customerEmail?.trim() ?? "";
+  const emailOk = EMAIL_RE.test(emailValue);
   useEffect(() => {
-    const email = bookingForm.customerEmail?.trim() ?? "";
-    const phone = bookingForm.customerPhone?.trim() ?? "";
-    if (!email && !phone) return undefined;
+    const email = emailOk ? emailValue : "";
+    const phone = phoneOk ? phoneE164 : "";
+    if (!email && !phone) {
+      dispatch(clearReceptionCustomerLookup());
+      return undefined;
+    }
     const timer = window.setTimeout(() => {
       void dispatch(lookupReceptionCustomerAsync({ email, phone }));
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [bookingForm.customerEmail, bookingForm.customerPhone, dispatch]);
+  }, [emailOk, emailValue, phoneOk, phoneE164, dispatch]);
 
   useEffect(() => {
     if (customerLookup.status !== "EXISTING_CUSTOMER" || !customerLookup.customer) setLockMatchedCustomer(false);
@@ -139,8 +160,23 @@ export function WalkInWizard() {
   }
 
   const conflict = customerLookup.status === "CONFLICT_NON_CUSTOMER_ACCOUNT";
+  const nameOk = (bookingForm.customerName?.trim().length ?? 0) >= 2;
+  // The server needs all of these for a walk-in (it creates or reuses the customer's account).
+  const customerBlocker = conflict
+    ? "Use the customer's own phone or email"
+    : !phoneOk
+      ? "Enter their 10-digit phone number"
+      : !nameOk
+        ? "Add their name"
+        : !emailOk
+          ? "Add a valid email"
+          : !bookingForm.customerGender
+            ? "Pick their gender"
+            : customerLookupLoading
+              ? "Checking the customer…"
+              : null;
   const stepValid = [
-    Boolean(bookingForm.customerGender) && !conflict && !customerLookupLoading,
+    !customerBlocker,
     services.length > 0 && Boolean(bookingForm.serviceIds?.length),
     Boolean(selectedSlot) && Boolean(bookingForm.stylistId),
     true,
@@ -166,7 +202,7 @@ export function WalkInWizard() {
     const payload = {
       customerName: bookingForm.customerName,
       customerEmail: bookingForm.customerEmail,
-      customerPhone: bookingForm.customerPhone,
+      customerPhone: phoneE164,
       customerGender: bookingForm.customerGender,
       serviceIds: bookingForm.serviceIds,
       variantSelections: bookingForm.variantSelections,
@@ -182,7 +218,7 @@ export function WalkInWizard() {
       throw new Error("create failed");
     }
     const summary = { name: bookingForm.customerName || "Walk-in", amount: priceSummary.payableAmount ?? 0, stylistName };
-    notify.success("Walk-in booked", { description: `${summary.name} · ${formatCurrency(summary.amount)}` });
+    notify.success("Walk-in booked", { description: `${summary.name}, ${formatCurrency(summary.amount)}` });
     dispatch(resetReceptionBookingForm());
     dispatch(setReceptionBookingFormField({ field: "bookingDate", value: todayIso }));
     void dispatch(fetchReceptionOffers("FREE"));
@@ -199,23 +235,21 @@ export function WalkInWizard() {
 
   if (created) {
     return (
-      <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={spring.soft} className="aurora grain relative mx-auto flex max-w-md flex-col items-center gap-4 overflow-hidden rounded-card border border-border/60 bg-card px-6 py-10 text-center shadow-soft">
-        <div className="relative z-[2] flex flex-col items-center gap-3">
-          <SuccessBurst size={96} label="Booking created" />
-          <h2 className="font-display text-title font-bold">Booked!</h2>
-          <p className="text-ink-neutral">
-            {created.name}
-            {created.stylistName ? ` · ${created.stylistName}` : ""}
-          </p>
-          <p className="font-display text-display-lg font-bold tabular-nums">{formatCurrency(created.amount)}</p>
-          <div className="mt-2 grid w-full grid-cols-2 gap-2">
-            <ButtonLoadingMorph variant="outline" icon={ListChecks} onClick={() => navigate(RECEPTION_HOME)}>
-              Queue
-            </ButtonLoadingMorph>
-            <ButtonLoadingMorph icon={Plus} onClick={startOver}>
-              Next walk-in
-            </ButtonLoadingMorph>
-          </div>
+      <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={spring.soft} className="surface-lacquer mx-auto flex max-w-md flex-col items-center gap-3 rounded-card px-6 py-10 text-center">
+        <SuccessBurst size={96} tone="hsl(0 0% 100%)" label="Booking created" />
+        <h2 className="font-display text-title">Walk-in booked</h2>
+        <p className="text-white/80">
+          {created.name}
+          {created.stylistName ? `, with ${created.stylistName}` : ""}
+        </p>
+        <p className="text-display-lg font-semibold tabular-nums">{formatCurrency(created.amount)}</p>
+        <div className="mt-3 grid w-full grid-cols-2 gap-2">
+          <button type="button" onClick={() => navigate(RECEPTION_HOME)} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white/12 text-sm font-semibold ring-1 ring-inset ring-white/25 hover:bg-white/20">
+            <ListChecks className="size-5" aria-hidden /> See queue
+          </button>
+          <button type="button" onClick={startOver} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-[hsl(var(--lacquer-base))]">
+            <Plus className="size-5" weight="bold" aria-hidden /> Next walk-in
+          </button>
         </div>
       </motion.div>
     );
@@ -231,6 +265,7 @@ export function WalkInWizard() {
       locked={lockMatchedCustomer}
       onToggleLock={() => setLockMatchedCustomer((v) => !v)}
       planName={membershipPlanName}
+      emailError={emailValue && !emailOk ? "Check the email" : undefined}
     />,
     <ServicesStep
       key="services"
@@ -266,50 +301,106 @@ export function WalkInWizard() {
   const offset = reduce ? 0 : 28;
   const isLast = step === STEPS.length - 1;
   const allValid = stepValid.slice(0, 3).every(Boolean);
+  const blocker = stepValid[step] ? null : step === 0 ? customerBlocker : BLOCKERS[step];
+  const chosenServices = services.filter((svc) => (bookingForm.serviceIds ?? []).includes(svc.id));
+  const payable = priceSummary.payableAmount ?? 0;
+  const caption = [
+    chosenServices.length ? `${chosenServices.length} service${chosenServices.length === 1 ? "" : "s"}` : null,
+    bookingForm.startsAt ? salonTimeLabel(bookingForm.startsAt) : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const backButton =
+    step > 0 ? (
+      <button type="button" onClick={() => goTo(step - 1)} aria-label="Back" className="surface-card grid size-12 shrink-0 place-items-center rounded-full">
+        <ArrowLeft className="size-5" aria-hidden />
+      </button>
+    ) : null;
+  const primary = isLast ? (
+    <SlideToConfirm tone="gold" label={`Slide to book, ${formatCurrency(payable)}`} confirmedLabel="Booked" disabled={!allValid} onConfirm={createBooking} resetAfter={null} />
+  ) : (
+    <ButtonLoadingMorph fullWidth size="lg" disabled={!stepValid[step]} onClick={() => goTo(step + 1)}>
+      {`Next: ${STEPS[step + 1].label}`} <ArrowRight className="size-5" aria-hidden />
+    </ButtonLoadingMorph>
+  );
 
   return (
-    <div ref={topRef} className="mx-auto max-w-5xl scroll-mt-[calc(var(--topbar-h)+1rem)] space-y-5">
-      <div className="rounded-card border border-border/60 bg-card px-4 py-4 shadow-soft sm:px-6">
-        <AnimatedStepper steps={STEPS} current={step} onStepClick={goTo} />
+    <div ref={topRef} className="scroll-mt-[calc(var(--topbar-h)+1rem)]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-5">
+          <AnimatedStepper steps={STEPS} current={step} onStepClick={(i) => (i < step || stepValid.slice(0, i).every(Boolean)) && goTo(i)} />
+
+          <div className="surface-card relative min-h-[18rem] overflow-hidden rounded-card p-4 sm:p-6">
+            <AnimatePresence mode="wait" initial={false} custom={direction}>
+              <motion.div key={STEPS[step].id} custom={direction} initial={{ opacity: 0, x: direction * offset }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -direction * offset }} transition={spring.soft}>
+                <header className="mb-5">
+                  <h2 className="section-title text-[1.5rem]!">{STEPS[step].title}</h2>
+                  <p className="mt-0.5 text-caption text-ink-neutral">{STEPS[step].note}</p>
+                </header>
+                {stepProps[step]}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+        </div>
+
+        {/* Desktop: the visit so far, with the step action, always in view */}
+        <aside className="hidden lg:block" aria-label="Walk-in summary">
+          <div className="surface-card sticky top-[calc(var(--topbar-h)+1.5rem)] space-y-4 rounded-card p-5">
+            <h2 className="section-title">This visit</h2>
+            <div className="space-y-3 text-sm">
+              <p className="flex items-center gap-2.5">
+                <UserRound className="size-4 shrink-0 text-portal" aria-hidden />
+                <span className={cn("min-w-0 truncate", !bookingForm.customerName && "text-ink-neutral")}>{bookingForm.customerName || "Customer not added yet"}</span>
+              </p>
+              {chosenServices.length ? (
+                <ul className="space-y-1.5">
+                  {chosenServices.map((svc) => {
+                    const Icon = iconForService(svc);
+                    return (
+                      <li key={svc.id} className="flex items-center gap-2.5">
+                        <Icon className="size-4 shrink-0 text-portal" aria-hidden />
+                        <span className="min-w-0 truncate font-medium">{svc.name}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="flex items-center gap-2.5 text-ink-neutral">
+                  <Scissors className="size-4 shrink-0 text-portal" aria-hidden /> No services yet
+                </p>
+              )}
+              <p className="flex items-center gap-2.5">
+                <CalendarClock className="size-4 shrink-0 text-portal" aria-hidden />
+                <span className={cn("tabular-nums", !bookingForm.startsAt && "text-ink-neutral")}>
+                  {bookingForm.startsAt ? `${salonTimeLabel(bookingForm.startsAt)}${stylistName ? `, ${stylistName}` : ""}` : "No time yet"}
+                </span>
+              </p>
+            </div>
+            <div className="flex items-end justify-between border-t border-dashed border-border pt-3">
+              <span className="text-sm font-semibold">To collect</span>
+              <UserNumber value={payable} money className="text-title font-semibold text-portal" />
+            </div>
+            {blocker ? <p className="rounded-full bg-warning/12 px-3.5 py-2 text-caption font-semibold text-ink-warning">{blocker}</p> : null}
+            <div className="flex items-center gap-2">
+              {backButton}
+              <div className="min-w-0 flex-1">{primary}</div>
+            </div>
+          </div>
+        </aside>
       </div>
 
-      <div className="relative min-h-[18rem] overflow-hidden rounded-card border border-border/60 bg-card p-4 shadow-soft sm:p-6">
-        <AnimatePresence mode="wait" initial={false} custom={direction}>
-          <motion.div
-            key={STEPS[step].id}
-            custom={direction}
-            initial={{ opacity: 0, x: direction * offset }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -direction * offset }}
-            transition={spring.soft}
-          >
-            <h2 className="mb-4 font-display text-title font-bold">{STEPS[step].label}</h2>
-            {stepProps[step]}
-          </motion.div>
-        </AnimatePresence>
-      </div>
-
-      <div className="glass-strong sticky bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.5rem)] z-sticky flex items-center gap-2 rounded-card p-2 lg:bottom-4">
-        {step > 0 ? (
-          <ButtonLoadingMorph variant="ghost" icon={ArrowLeft} onClick={() => goTo(step - 1)} aria-label="Back" className="shrink-0">
-            <span className="hidden sm:inline">Back</span>
-          </ButtonLoadingMorph>
-        ) : null}
-        <div className="min-w-0 flex-1">
-          {isLast ? (
-            <SlideToConfirm
-              tone="gold"
-              label={`Slide to book · ${formatCurrency(priceSummary.payableAmount ?? 0)}`}
-              confirmedLabel="Booked"
-              disabled={!allValid}
-              onConfirm={createBooking}
-              resetAfter={null}
-            />
-          ) : (
-            <ButtonLoadingMorph fullWidth size="lg" disabled={!stepValid[step]} onClick={() => goTo(step + 1)}>
-              Next <ArrowRight className="size-5" aria-hidden />
-            </ButtonLoadingMorph>
-          )}
+      {/* Phones and tablets: total and the step action pinned above the tab bar */}
+      <div className="sticky bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.5rem)] z-sticky mt-5 lg:hidden">
+        <div className="space-y-2 rounded-sheet bg-card/95 p-3 shadow-[0_0_0_1px_hsl(var(--hairline)),var(--shadow-float)] backdrop-blur-xl pointer-coarse:bg-card pointer-coarse:backdrop-blur-none">
+          <div className="flex items-center justify-between gap-3 px-1">
+            <p className={cn("min-w-0 truncate text-caption", blocker ? "font-semibold text-ink-warning" : "text-ink-neutral")}>{blocker ?? (caption || "Walk-in")}</p>
+            <UserNumber value={payable} money className="shrink-0 text-lg font-semibold" />
+          </div>
+          <div className="flex items-center gap-2">
+            {backButton}
+            <div className="min-w-0 flex-1">{primary}</div>
+          </div>
         </div>
       </div>
     </div>

@@ -1,10 +1,11 @@
 "use client";
 import { selectAppointmentsList } from "@/admin/lib/selectors";
 import { motion, useReducedMotion } from "motion/react";
-import { Activity, ArrowRight, BarChart3, CalendarCheck, CalendarClock, CheckCircle2, Circle, Clock, Crown, Gift, IndianRupee, ListChecks, MessageSquareHeart, Plus, Radio, Scissors, UserPlus, Users } from "lucide-react";
+import { Pulse as Activity, ArrowRight, ChartBar as BarChart3, CalendarCheck, CalendarDots as CalendarClock, Clock, Crown, Gift, CurrencyInr as IndianRupee, ListChecks, ChatCircleText as MessageSquareHeart, Plus, Broadcast as Radio, Scissors, UserPlus, UsersThree as Users } from "@phosphor-icons/react";
+import { CheckCircle2, Circle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/components/auth/auth-provider";
 import { AvatarGroup, ProgressRing, StatCard, StatusChip } from "@/components/kit";
 import { SkeletonList, interaction, spring, stagger } from "@/components/motion";
@@ -15,6 +16,7 @@ import { EmptyState } from "@/admin/components/empty-state";
 import { ErrorBanner } from "@/admin/components/error-banner";
 import { LiveRevenueCard } from "@/admin/components/live-revenue-card";
 import { Panel } from "@/admin/components/panel";
+import { ReviewsSnapshot } from "@/admin/components/reviews-snapshot";
 import { useLiveRevenue } from "@/admin/lib/use-live-revenue";
 import { timeOf } from "@/admin/lib/safe-format";
 import { apiJson } from "@/lib/api-json";
@@ -51,6 +53,7 @@ const cumulative = (values) => values.reduce((acc, v) => [...acc, (acc[acc.lengt
 
 export default function AdminDashboardPage() {
   const reduce = useReducedMotion();
+  const navigate = useNavigate();
   const { appUser } = useAuth();
   const dispatch = useDispatch();
   const { staff, salons, servicesCatalog, loading, error } = useSelector((state) => state.adminDashboard);
@@ -138,7 +141,7 @@ export default function AdminDashboardPage() {
   const loadingToday = appointmentsLoading && !appointments.length;
 
   return (
-    <AdminLayout pageTitle="Dashboard" description={formatIsoDate(todayIso, { weekday: "long", day: "numeric", month: "long" })}>
+    <AdminLayout pageTitle={`${greeting(salonHour(now.toISOString()))}${firstName ? `, ${firstName}` : ""}`} description={formatIsoDate(todayIso, { weekday: "long", day: "numeric", month: "long" })}>
       <div className="space-y-5 md:space-y-6">
         <ErrorBanner message={error} onRetry={() => dispatch(fetchAdminDashboardData()).unwrap()} />
 
@@ -147,17 +150,17 @@ export default function AdminDashboardPage() {
           initial={reduce ? false : { opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={spring.gentle}
-          className="admin-hero-surface grain relative overflow-hidden rounded-sheet p-5 text-white shadow-lift sm:p-7"
+          className="surface-lacquer rounded-card p-5 sm:p-7"
         >
           <div className="relative flex items-center justify-between gap-4">
             <div className="min-w-0">
-              <h2 className="font-display text-title leading-tight font-semibold sm:text-display-lg">
-                {greeting(salonHour(now.toISOString()))}
-                {firstName ? `, ${firstName}` : ""}
+              <p className="text-caption font-semibold text-white/70">Today at the salon</p>
+              <h2 className="mt-1 font-display text-[1.75rem] leading-tight sm:text-[2.125rem]">
+                {today.length ? `${today.length} booking${today.length === 1 ? "" : "s"} today` : "No bookings yet today"}
               </h2>
               <ul className="mt-3 flex flex-wrap gap-2 text-caption font-semibold">
                 <li className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3">
-                  <CalendarCheck className="size-3.5" aria-hidden /> {today.length} today
+                  <CalendarCheck className="size-3.5" aria-hidden /> {completed} done
                 </li>
                 {inService ? (
                   <li className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3">
@@ -171,10 +174,10 @@ export default function AdminDashboardPage() {
                 ) : null}
               </ul>
               <div className="mt-5 flex flex-wrap gap-2">
-                <Link to="/admin-dashboard/appointments" className="inline-flex h-11 items-center gap-2 rounded-control bg-card px-4 text-sm font-semibold text-foreground shadow-soft transition-transform active:scale-[0.97]">
+                <Link to="/admin-dashboard/appointments" className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-[hsl(var(--lacquer-base))] transition-transform active:scale-[0.97]">
                   <CalendarClock className="size-4" aria-hidden /> Bookings
                 </Link>
-                <Link to="/admin-dashboard/staff/live-monitor" className="inline-flex h-11 items-center gap-2 rounded-control bg-white/12 px-4 text-sm font-semibold ring-1 ring-inset ring-white/25 transition-transform active:scale-[0.97]">
+                <Link to="/admin-dashboard/staff/live-monitor" className="inline-flex h-11 items-center gap-2 rounded-full bg-white/12 px-5 text-sm font-semibold ring-1 ring-inset ring-white/25 transition-transform active:scale-[0.97] hover:bg-white/20">
                   <Radio className="size-4" aria-hidden /> Live floor
                 </Link>
               </div>
@@ -182,7 +185,7 @@ export default function AdminDashboardPage() {
             <div className="hidden shrink-0 rounded-full bg-card p-1.5 text-foreground shadow-lift min-[400px]:block">
               <ProgressRing value={completed} max={Math.max(1, today.length)} size={104} tone="portal" label="Completed today" showValue={false}>
                 <span className="text-center leading-tight">
-                  <span className="block font-display text-2xl font-bold tabular-nums">
+                  <span className="block text-2xl font-semibold tabular-nums">
                     {completed}/{today.length}
                   </span>
                   <span className="block text-[11px] font-semibold text-ink-neutral">done</span>
@@ -193,11 +196,20 @@ export default function AdminDashboardPage() {
         </motion.section>
 
         {/* KPIs */}
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <StatCard icon={CalendarCheck} label="Bookings today" value={today.length} trend={bookingTrend} tone="primary" loading={loadingToday} />
-          <StatCard icon={Activity} label="In service" value={inService} tone="info" loading={loadingToday} />
-          <StatCard icon={CheckCircle2} label="Completed" value={completed} tone="success" loading={loadingToday} />
-          <StatCard icon={IndianRupee} label="Net revenue today" value={Number(live.feed?.todayTotal ?? 0)} format={(n) => formatMoney(n)} trend={revenueTrend} tone="primary" loading={!live.feed && !live.error} />
+        <div className="stat-strip grid-cols-2 xl:grid-cols-4">
+          <StatCard icon={CalendarCheck} label="Bookings today" value={today.length} trend={bookingTrend} tone="primary" loading={loadingToday} onClick={() => navigate("/admin-dashboard/appointments")} />
+          <StatCard icon={Activity} label="In service" value={inService} tone="info" loading={loadingToday} onClick={() => navigate("/admin-dashboard/staff/live-monitor")} />
+          <StatCard icon={CheckCircle2} label="Completed" value={completed} tone="success" loading={loadingToday} onClick={() => navigate("/admin-dashboard/appointments")} />
+          <StatCard
+            icon={IndianRupee}
+            label="Net revenue today"
+            value={Number(live.feed?.todayTotal ?? 0)}
+            format={(n) => formatMoney(n)}
+            trend={revenueTrend}
+            tone="primary"
+            loading={!live.feed && !live.error}
+            onClick={() => navigate("/admin-dashboard/reports")}
+          />
         </div>
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
@@ -264,6 +276,8 @@ export default function AdminDashboardPage() {
                 </ul>
               )}
             </Panel>
+
+            <ReviewsSnapshot />
 
             <Panel title="Live activity" icon={Radio} bodyClassName="px-3 py-2 sm:px-4">
               <ActivityFeed bookings={appointments} today={today} />

@@ -36,10 +36,12 @@ function useActiveHref(items, pathname) {
  *   accent?: "sage"|"teal"|"indigo"|"rose"|"amber",
  *   commands?: object[],             // CommandPalette groups; adds a search button + ⌘K
  *   fab?: React.ReactNode,           // e.g. <FloatingActionButton/>
- *   transitionKey?: string, children: React.ReactNode
+ *   transitionKey?: string, children: React.ReactNode,
+ *   pageHeader?: "topbar"|"content"  // "content": big Besley title + lede at the top of the page; the top bar keeps brand, search and actions
  * }} props
  */
-export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, userMenu, accent, commands, fab, transitionKey, children }) {
+export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, userMenu, accent, commands, fab, transitionKey, pageHeader = "topbar", children }) {
+  const inContent = pageHeader === "content";
   const { pathname } = useLocation();
   const reduce = useReducedMotion();
   const { isDark, toggleTheme } = useAppThemeToggle();
@@ -77,11 +79,11 @@ export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, 
                   key={item.href}
                   to={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={cn("group relative flex h-11 items-center gap-3 rounded-2xl px-3 text-sm font-medium transition-colors", active ? "text-portal" : "text-sidebar-muted hover:text-sidebar-foreground")}
+                  className={cn("group relative flex h-11 items-center gap-3 rounded-full px-3 text-sm transition-colors", active ? "font-semibold text-portal" : "font-medium text-sidebar-muted hover:bg-muted/60 hover:text-sidebar-foreground")}
                 >
-                  {active ? <motion.span layoutId="shell-side-pill" className="absolute inset-0 rounded-2xl bg-portal/12 ring-1 ring-inset ring-portal/20" transition={pillTransition} /> : null}
+                  {active ? <motion.span layoutId="shell-side-pill" className="absolute inset-0 rounded-full bg-portal/10" transition={pillTransition} /> : null}
                   <span className="relative grid size-8 place-items-center rounded-xl transition-transform duration-300 group-hover:scale-110">
-                    <Icon className="size-[18px]" aria-hidden />
+                    <Icon className="size-[19px]" weight={active ? "fill" : undefined} aria-hidden />
                   </span>
                   <span className="relative flex-1 truncate">{item.label}</span>
                   {item.badge ? <span className="relative grid min-w-5 place-items-center rounded-full bg-portal px-1.5 text-[10px] font-bold leading-5 text-portal-foreground">{item.badge}</span> : null}
@@ -90,9 +92,9 @@ export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, 
             })}
           </nav>
         </LayoutGroup>
-        <div className="space-y-2 border-t border-sidebar-border p-3">
+        <div className="space-y-1 p-3">
           {user ? (
-            <div className="flex items-center gap-3 rounded-2xl p-2">
+            <div className="flex items-center gap-3 rounded-2xl bg-muted/50 p-2 pl-2.5">
               <Avatar name={user.name} src={user.src} size="sm" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{user.name}</span>
@@ -109,32 +111,50 @@ export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, 
 
       <div className="lg:pl-[var(--sidebar-w)]">
         {/* Top bar */}
-        <header className="glass-surface sticky top-0 z-sticky border-x-0 border-t-0 pt-safe">
+        <header className={cn("sticky top-0 z-sticky pt-safe", inContent ? "bg-background/80 shadow-[0_1px_0_hsl(var(--hairline))] backdrop-blur-xl pointer-coarse:bg-background pointer-coarse:backdrop-blur-none" : "glass-surface border-x-0 border-t-0")}>
           <div className="mx-auto flex h-[var(--topbar-h)] max-w-[var(--content-max)] items-center gap-3 px-[var(--gutter)]">
-            <Link to={brand.href ?? nav[0]?.href ?? "/"} className="grid shrink-0 place-items-center lg:hidden" aria-label={`${brand.name} home`}>
+            <Link to={brand.href ?? nav[0]?.href ?? "/"} className={cn("grid shrink-0 place-items-center lg:hidden", inContent && "mr-auto")} aria-label={`${brand.name} home`}>
               <BrandLogo variant="horizontal" wideClassName="h-8" />
             </Link>
-            <div className="min-w-0 flex-1">
-              <motion.h1 key={title} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring.soft} className="truncate font-display text-headline font-semibold sm:text-title">
-                {title}
-              </motion.h1>
-              {subtitle ? <p className="hidden truncate text-caption text-ink-neutral sm:block">{subtitle}</p> : null}
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              {commands?.length ? (
+            {inContent ? (
+              commands?.length ? (
+                <button type="button" onClick={() => setPaletteOpen(true)} className="mr-auto hidden h-11 w-full max-w-sm items-center gap-2.5 rounded-full bg-card px-4 text-sm text-ink-neutral shadow-[0_0_0_1px_hsl(var(--hairline))] transition-colors hover:text-foreground lg:inline-flex" aria-label="Search (Ctrl+K)">
+                  <Search className="size-4" aria-hidden /> <span className="flex-1 text-left">Search pages and actions</span>
+                  <kbd className="rounded-md bg-muted px-1.5 py-0.5 font-sans text-micro font-semibold">Ctrl K</kbd>
+                </button>
+              ) : null
+            ) : (
+              <div className="min-w-0 flex-1">
+                <motion.h1 key={title} initial={reduce ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={spring.soft} className="truncate font-display text-headline font-semibold sm:text-title">
+                  {title}
+                </motion.h1>
+                {subtitle ? <p className="hidden truncate text-caption text-ink-neutral sm:block">{subtitle}</p> : null}
+              </div>
+            )}
+            <div className="ml-auto flex shrink-0 items-center gap-0.5">
+              {commands?.length && !inContent ? (
                 <button type="button" onClick={() => setPaletteOpen(true)} className="hidden h-10 items-center gap-2 rounded-full bg-muted px-3.5 text-caption font-medium text-ink-neutral hover:text-foreground md:inline-flex" aria-label="Search (Ctrl+K)">
                   <Search className="size-4" aria-hidden /> Search <kbd className="rounded bg-card px-1.5 text-micro">⌘K</kbd>
                 </button>
               ) : null}
-              {commands?.length ? <IconButton icon={Search} label="Search" className="md:hidden" onClick={() => setPaletteOpen(true)} /> : null}
+              {commands?.length && !inContent ? <IconButton icon={Search} label="Search" className="md:hidden" onClick={() => setPaletteOpen(true)} /> : null}
               {actions}
-              <span className="lg:hidden">{themeButton}</span>
+              {/* Phones: with a content header the theme switch lives in the More sheet. */}
+              <span className={cn("lg:hidden", inContent && moreItems.length && "hidden")}>{themeButton}</span>
             </div>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[var(--content-max)] px-[var(--gutter)] pt-4 pb-[calc(var(--tabbar-h)+var(--safe-bottom)+1.5rem)] sm:pt-6 lg:pb-10">
-          <PageTransition transitionKey={transitionKey}>{children}</PageTransition>
+        <main className={cn("mx-auto w-full max-w-[var(--content-max)] px-[var(--gutter)] pb-[calc(var(--tabbar-h)+var(--safe-bottom)+1.5rem)] lg:pb-12", inContent ? "pt-5 sm:pt-8" : "pt-4 sm:pt-6")}>
+          <PageTransition transitionKey={transitionKey}>
+            {inContent && title ? (
+              <header className="mb-6 sm:mb-8">
+                <h1 className="page-title">{title}</h1>
+                {subtitle ? <p className="page-lede">{subtitle}</p> : null}
+              </header>
+            ) : null}
+            {children}
+          </PageTransition>
         </main>
       </div>
 
@@ -142,7 +162,7 @@ export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, 
 
       {/* Mobile bottom tab bar */}
       <LayoutGroup id="shell-tabs">
-        <nav aria-label="Main" className="glass-strong fixed inset-x-0 bottom-0 z-nav rounded-t-[1.5rem] border-b-0 pb-safe lg:hidden">
+        <nav aria-label="Main" className={cn("fixed inset-x-0 bottom-0 z-nav pb-safe lg:hidden", inContent ? "bg-card/90 shadow-[0_-1px_0_hsl(var(--hairline)),0_-12px_32px_-20px_hsl(var(--shadow-color)/0.25)] backdrop-blur-xl pointer-coarse:bg-card pointer-coarse:backdrop-blur-none" : "glass-strong rounded-t-[1.5rem] border-b-0")}>
           <ul className="mx-auto flex h-[var(--tabbar-h)] max-w-lg items-stretch px-2">
             {[...tabItems, ...(moreItems.length ? [{ href: "#more", label: "More", icon: MenuIcon }] : [])].map((item) => {
               const isMore = item.href === "#more";
@@ -151,9 +171,9 @@ export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, 
               const inner = (
                 <>
                   <span className="relative grid h-8 w-14 place-items-center">
-                    {active ? <motion.span layoutId="shell-tab-pill" className="absolute inset-0 rounded-full bg-portal/14" transition={pillTransition} /> : null}
+                    {active ? <motion.span layoutId="shell-tab-pill" className="absolute inset-0 rounded-full bg-portal/12" transition={pillTransition} /> : null}
                     <motion.span animate={{ y: active && !reduce ? -1 : 0, scale: active && !reduce ? 1.08 : 1 }} transition={spring.bouncy} className="relative grid">
-                      <Icon className="size-[22px]" aria-hidden strokeWidth={active ? 2.4 : 2} />
+                      <Icon className="size-[22px]" aria-hidden strokeWidth={active ? 2.4 : 2} weight={active ? "fill" : undefined} />
                     </motion.span>
                     {item.badge ? <span className="absolute top-0 right-2 size-2 rounded-full bg-destructive ring-2 ring-card" aria-hidden /> : null}
                   </span>
@@ -204,9 +224,14 @@ export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, 
           {user ? (
             <div className="mt-2 flex items-center gap-3 rounded-2xl bg-muted/60 p-3">
               <Avatar name={user.name} src={user.src} size="sm" />
-              <span className="min-w-0 flex-1 truncate text-sm font-semibold">{user.name}</span>
-              <IconButton icon={X} label="Close" size="sm" onClick={() => setMoreOpen(false)} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{user.name}</span>
+                {user.role ? <span className="block truncate text-caption text-ink-neutral">{user.role}</span> : null}
+              </span>
+              {inContent ? themeButton : <IconButton icon={X} label="Close" size="sm" onClick={() => setMoreOpen(false)} />}
             </div>
+          ) : inContent ? (
+            <div className="mt-2 flex justify-end">{themeButton}</div>
           ) : null}
         </SpringBottomSheet>
       ) : null}

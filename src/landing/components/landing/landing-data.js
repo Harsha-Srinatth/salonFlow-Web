@@ -36,12 +36,12 @@ export function photo(id, alt) {
  * contains more than one audience, and hides them otherwise (as now).
  */
 export const SERVICE_CATEGORIES = [
-  { id: "hair", title: "Haircut & styling", label: "Cuts · styling · blow-dry", image: photo("1319460", "Stylist cutting hair") },
-  { id: "colour", title: "Colour & highlights", label: "Global · highlights · care", image: photo("2068975", "Hair being styled") },
-  { id: "skin", title: "Facial & skin care", label: "Cleanups · facials", image: photo("3993449", "Facial treatment") },
-  { id: "spa", title: "Spa & relaxation", label: "Massage · hair spa", image: photo("3738673", "Spa relaxation") },
-  { id: "beard", title: "Beard & grooming", label: "Shave · beard · trim" },
-  { id: "bridal", title: "Bridal & occasions", label: "Makeup · packages", image: photo("1570807", "Beauty treatment") },
+  { id: "hair", title: "Haircut & styling", label: "Cuts, styling, blow-dry", image: photo("1319460", "Salon scissors on a rack") },
+  { id: "colour", title: "Colour & highlights", label: "Global colour, highlights, care", image: photo("3993320", "Stylist applying hair colour") },
+  { id: "skin", title: "Facial & skin care", label: "Cleanups and facials", image: photo("3738348", "Face mask being applied with a brush") },
+  { id: "spa", title: "Spa & relaxation", label: "Massage and hair spa", image: photo("3997989", "Relaxing face massage") },
+  { id: "beard", title: "Beard & grooming", label: "Shave, beard, trim", image: photo("1570807", "Barber trimming a man's hair") },
+  { id: "bridal", title: "Bridal & occasions", label: "Makeup and packages", image: photo("3065209", "Styled curls for an occasion") },
 ].map((item) => ({ ...item, icon: iconForCategory(item.title) }));
 
 export const HERO_PHOTO = photo("3065171", "Salon chair in a calm, bright salon");

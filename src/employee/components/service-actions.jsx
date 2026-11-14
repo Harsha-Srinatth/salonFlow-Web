@@ -3,7 +3,7 @@
 import { ButtonLoadingMorph, SlideToConfirm, useAsyncAction } from "@/components/kit";
 import { SuccessBurst } from "@/components/motion";
 import { cn } from "@/lib/utils";
-import { CircleCheckBig, Clock, Play } from "lucide-react";
+import { CheckCircle as CircleCheckBig, Clock, Play } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { spring } from "@/components/motion/presets";
 
@@ -11,13 +11,13 @@ import { spring } from "@/components/motion/presets";
  * Start a service. Follows the status machine: only a CONFIRMED booking can start. A PENDING one
  * shows why it can't yet. Morphs label → dots → check, with haptics from the kit.
  */
-export function StartServiceButton({ card, onStart, size = "lg", fullWidth = true, className }) {
+export function StartServiceButton({ card, onStart, size = "lg", fullWidth = true, onDark = false, className }) {
   const { state, run } = useAsyncAction({ successMs: 900 });
   if (!card.canStart) {
     if (card.isStarted) return null;
     return (
-      <p className={cn("flex h-11 items-center justify-center gap-2 rounded-control bg-warning/12 px-3 text-sm font-semibold text-ink-warning", className)}>
-        <Clock className="size-4" aria-hidden /> Awaiting confirmation
+      <p className={cn("flex h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold", onDark ? "bg-white/12 text-white ring-1 ring-inset ring-white/20" : "bg-warning/12 text-ink-warning", className)}>
+        <Clock className="size-4" aria-hidden /> Waiting for reception to confirm
       </p>
     );
   }
@@ -32,9 +32,9 @@ export function StartServiceButton({ card, onStart, size = "lg", fullWidth = tru
       errorLabel="Retry"
       onClick={() => run(() => onStart(card.booking.id))}
       aria-label={`Start service for ${card.booking.customer ?? "customer"}`}
-      className={className}
+      className={cn(onDark && "bg-white text-[hsl(var(--lacquer-base))] shadow-[0_8px_24px_-12px_black] hover:shadow-[0_8px_24px_-12px_black]", className)}
     >
-      Start
+      Start service
     </ButtonLoadingMorph>
   );
 }
@@ -43,15 +43,15 @@ export function StartServiceButton({ card, onStart, size = "lg", fullWidth = tru
  * Complete a service with accidental-tap protection: press and hold (pointer, Space or Enter).
  * Only a STARTED booking can complete.
  */
-export function CompleteServiceControl({ card, onComplete, onCompleted, className }) {
+export function CompleteServiceControl({ card, onComplete, onCompleted, tone = "primary", className }) {
   if (!card.canComplete) return null;
   return (
     <SlideToConfirm
       mode="hold"
       holdMs={900}
-      tone="primary"
+      tone={tone}
       icon={CircleCheckBig}
-      label="Hold to complete"
+      label="Hold to finish service"
       confirmedLabel="Completed"
       onConfirm={async () => {
         await onComplete(card.booking.id);
@@ -75,10 +75,10 @@ export function CompletionCelebration({ burstKey, label }) {
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.9 }}
             transition={spring.bouncy}
-            className="glass-strong flex flex-col items-center gap-2 rounded-card px-8 py-6"
+            className="sheet-surface flex flex-col items-center gap-2 rounded-card px-8 py-6"
           >
             <SuccessBurst size={84} label="Service completed" />
-            <p className="font-display text-headline font-semibold">{label ?? "Done!"}</p>
+            <p className="font-display text-[1.375rem]">{label ?? "Service finished"}</p>
           </motion.div>
         ) : null}
       </AnimatePresence>

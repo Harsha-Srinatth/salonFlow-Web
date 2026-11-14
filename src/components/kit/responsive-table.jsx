@@ -22,13 +22,13 @@ export function ResponsiveTable({ columns, rows = [], rowKey = (r) => r.id, onRo
 
   if (desktop) {
     return (
-      <div className={cn("overflow-hidden rounded-card border border-border/60 bg-card shadow-soft", className)}>
+      <div className={cn("surface-card overflow-hidden rounded-card", className)}>
         <table className="w-full border-collapse text-sm">
           {caption ? <caption className="sr-only">{caption}</caption> : null}
-          <thead className="sticky top-0 z-[1] bg-muted/60 backdrop-blur">
+          <thead className="sticky top-0 z-[1] bg-muted/50">
             <tr>
               {columns.map((col) => (
-                <th key={col.key} scope="col" style={{ width: col.width }} className={cn("px-4 py-3 text-left text-micro font-semibold uppercase text-ink-neutral", col.align === "right" && "text-right", col.align === "center" && "text-center")}>
+                <th key={col.key} scope="col" style={{ width: col.width }} className={cn("px-4 py-3 text-left text-caption font-semibold text-ink-neutral", col.align === "right" && "text-right", col.align === "center" && "text-center")}>
                   {col.header}
                 </th>
               ))}
@@ -82,7 +82,7 @@ export function ResponsiveTable({ columns, rows = [], rowKey = (r) => r.id, onRo
               animate={{ opacity: 1, y: 0 }}
               whileTap={onRowClick && !reduce ? { scale: 0.98 } : undefined}
               transition={{ ...spring.soft, delay: Math.min(i, 10) * 0.03 }}
-              className="block w-full rounded-2xl border border-border/60 bg-card p-4 text-left shadow-soft"
+              className={cn("surface-card block w-full rounded-[20px] p-4 text-left", onRowClick && "surface-card-hover")}
             >
               {mobileCard ? (
                 mobileCard(row)
@@ -99,7 +99,7 @@ export function ResponsiveTable({ columns, rows = [], rowKey = (r) => r.id, onRo
                     <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-border/50 pt-3">
                       {rest.map((col) => (
                         <div key={col.key} className="min-w-0">
-                          <dt className="text-micro font-semibold uppercase text-ink-neutral">{col.header}</dt>
+                          <dt className="text-micro font-semibold text-ink-neutral">{col.header}</dt>
                           <dd className="mt-0.5 truncate text-sm">{val(col, row)}</dd>
                         </div>
                       ))}

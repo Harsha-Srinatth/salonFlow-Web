@@ -1,7 +1,7 @@
 "use client";
-import { Activity, Flame, Pause, Play } from "lucide-react";
+import { Pulse as Activity, Fire as Flame, Pause, Play } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
-import { AnimatedTabBar, ErrorState, IconButton } from "@/components/kit";
+import { AnimatedTabBar, EmptyState, ErrorState, IconButton } from "@/components/kit";
 import { AnimatedCounter, SkeletonShimmer } from "@/components/motion";
 import { AdminBarChart } from "@/components/kit-extra/admin-bar-chart";
 import { LiveLine } from "@/components/charts/live-line";
@@ -125,7 +125,7 @@ export function LiveRevenueCard({ feed, error, skew, onRetry }) {
           hourly.length ? (
             <AdminBarChart data={hourly} format={money} aggregate="sum" height={compact ? 130 : 150} ariaLabel="Average revenue by hour of day" />
           ) : (
-            <p className="py-6 text-center text-caption text-ink-neutral">No payments in this period yet</p>
+            <EmptyState variant="row" bare illustration="bag" title="No payments yet" description="Revenue by hour appears once payments come in." />
           )
         ) : !error ? (
           <SkeletonShimmer className="h-[130px] w-full rounded-2xl sm:h-[150px]" />

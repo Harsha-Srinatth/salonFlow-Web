@@ -1,28 +1,6 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  BadgePercent,
-  Ban,
-  CalendarClock,
-  CalendarX,
-  CreditCard,
-  Gift,
-  Percent,
-  Pencil,
-  ReceiptText,
-  RefreshCw,
-  Scissors,
-  ShieldCheck,
-  Sparkles,
-  Ticket,
-  TriangleAlert,
-  UserRound,
-  Users,
-  Wallet,
-  X,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, SealPercent as BadgePercent, Prohibit as Ban, CalendarDots as CalendarClock, CalendarX, CreditCard, Gift, Percent, PencilSimple as Pencil, Receipt as ReceiptText, ArrowsClockwise as RefreshCw, Scissors, ShieldCheck, Sparkle as Sparkles, Ticket, Warning as TriangleAlert, UserCircle as UserRound, UsersThree as Users, Wallet, X } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -32,6 +10,7 @@ import { ServiceDetailsSheet } from "@/components/services/service-details-sheet
 import { AnimatedStepper, Avatar, BrandDots, BrandLoader, DateStrip, EmptyState, SlideToConfirm, SlotDayHint, TimeSlotPicker, staleSlotReason } from "@/components/kit";
 import { haptic, interaction, spring } from "@/components/motion/presets";
 import { UserPriceBreakdown } from "@/components/kit-extra/user-price-breakdown";
+import { UserNumber } from "@/components/kit-extra/user-number";
 import { salonDateIso, salonRelativeDayLabel, salonTimeLabel } from "@/lib/salon-date";
 import { formatMoney } from "@/lib/format";
 import { authedRequest } from "@/lib/payments-api";
@@ -111,7 +90,7 @@ function StepPanel({ stepKey, direction, children }) {
 function EditRow({ icon: Icon, children, onClick, label }) {
   return (
     <button type="button" onClick={onClick} aria-label={label} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left text-sm transition-colors hover:bg-muted">
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-portal/12 text-portal">
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-portal/10 text-portal">
         <Icon className="size-4" aria-hidden />
       </span>
       <span className="min-w-0 flex-1 truncate font-medium">{children}</span>
@@ -473,7 +452,7 @@ export default function UserAppointmentsPage() {
   const busy = mutating || payPhase !== "idle" || watching;
   const slotGone = Boolean(bookingForm.startsAt) && !selectedSlot && !slotsLoading;
   const timeReady = Boolean(selectedSlot) && Boolean(selectedStylist);
-  const whenLabel = bookingForm.startsAt ? `${dayLabel(effectiveBookingDate)} · ${salonTimeLabel(bookingForm.startsAt)}` : "";
+  const whenLabel = bookingForm.startsAt ? `${dayLabel(effectiveBookingDate)}, ${salonTimeLabel(bookingForm.startsAt)}` : "";
 
   // One place decides whether "continue" is enabled and, if not, says why.
   let blocker = null;
@@ -499,7 +478,7 @@ export default function UserAppointmentsPage() {
 
   const backButton =
     step > 0 && !busy ? (
-      <motion.button type="button" whileTap={reduce ? undefined : interaction.press} aria-label="Back" onClick={() => goTo(step - 1)} className="grid size-12 shrink-0 place-items-center rounded-control bg-secondary">
+      <motion.button type="button" whileTap={reduce ? undefined : interaction.press} aria-label="Back" onClick={() => goTo(step - 1)} className="surface-card grid size-12 shrink-0 place-items-center rounded-full">
         <ArrowLeft className="size-5" aria-hidden />
       </motion.button>
     ) : null;
@@ -513,7 +492,7 @@ export default function UserAppointmentsPage() {
           whileTap={reduce || blocker ? undefined : interaction.press}
           disabled={Boolean(blocker)}
           onClick={() => goTo(step + 1)}
-          className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-control bg-portal px-5 font-semibold text-portal-foreground shadow-soft transition-opacity hover:shadow-glow disabled:opacity-45"
+          className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-portal px-5 text-[0.9375rem] font-semibold text-portal-foreground shadow-soft transition-[opacity,box-shadow] hover:shadow-glow disabled:opacity-45"
         >
           {NEXT_LABEL[step]} <ArrowRight className="size-5" aria-hidden />
         </motion.button>
@@ -564,14 +543,14 @@ export default function UserAppointmentsPage() {
     ) : null;
 
   return (
-    <UserLayout pageTitle="Book" subtitle={STEPS[step].label}>
+    <UserLayout pageTitle="Book a visit" subtitle={`Step ${step + 1} of ${STEPS.length}: ${STEPS[step].label}`}>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className={cn("min-w-0 space-y-6 lg:pb-0", selectedServices.length || step > 0 ? "pb-56" : "pb-4")}>
           <AnimatedStepper steps={STEPS} current={step} onStepClick={(i) => i <= maxStep && goTo(i)} />
 
           <AnimatePresence>
             {bookingForm.comboId ? (
-              <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.soft} className="flex items-center gap-3 rounded-card bg-success/12 p-3 text-sm font-semibold text-ink-success">
+              <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.soft} className="flex items-center gap-3 rounded-full bg-success/12 px-4 py-3 text-sm font-semibold text-ink-success">
                 <Gift className="size-5 shrink-0" aria-hidden />
                 {priceSummary.offerLabel ?? "Combo offer applied"}
               </motion.div>
@@ -598,7 +577,7 @@ export default function UserAppointmentsPage() {
 
             {step === 1 ? (
               <StepPanel stepKey="stylist" direction={direction}>
-                <SectionHeading icon={Users} title="Who would you like?" />
+                <SectionHeading title="Who would you like?" note="Pick a favourite, or let us choose" />
                 <StylistPicker
                   stylists={stylists}
                   value={preferredStylistId}
@@ -632,8 +611,7 @@ export default function UserAppointmentsPage() {
                   />
                   <div>
                     <SectionHeading
-                      icon={CalendarClock}
-                      title="Time"
+                      title="Pick a time"
                       trailing={
                         preferredStylist ? (
                           <span className="inline-flex max-w-[45%] items-center gap-1.5 truncate rounded-full bg-muted px-2.5 py-1 text-caption font-semibold">
@@ -656,7 +634,7 @@ export default function UserAppointmentsPage() {
                           compact
                           action={
                             effectiveBookingDate === todayIso && !["TOO_LONG", "NO_STYLIST"].includes(slotsInfo?.emptyReason) ? (
-                              <button type="button" onClick={() => dispatch(setCustomerBookingField({ field: "bookingDate", value: tomorrowIso }))} className="inline-flex h-11 items-center gap-2 rounded-control bg-portal px-5 text-sm font-semibold text-portal-foreground">
+                              <button type="button" onClick={() => dispatch(setCustomerBookingField({ field: "bookingDate", value: tomorrowIso }))} className="inline-flex h-11 items-center gap-2 rounded-full bg-portal px-5 text-sm font-semibold text-portal-foreground">
                                 <CalendarX className="size-4" aria-hidden /> Try tomorrow
                               </button>
                             ) : null
@@ -669,7 +647,7 @@ export default function UserAppointmentsPage() {
                   <AnimatePresence>
                     {selectedSlot && stylistOptions.length > 1 ? (
                       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.soft}>
-                        <SectionHeading icon={UserRound} title="Free at this time" />
+                        <SectionHeading title="Free at this time" />
                         <div role="radiogroup" aria-label="Stylist at this time" className="no-scrollbar -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] py-1">
                           {stylistOptions.map((stylist) => {
                             const active = stylist.id === bookingForm.stylistId;
@@ -683,7 +661,7 @@ export default function UserAppointmentsPage() {
                                   haptic("tap");
                                   dispatch(setCustomerBookingField({ field: "stylistId", value: stylist.id }));
                                 }}
-                                className={cn("flex h-12 shrink-0 items-center gap-2 rounded-full pr-4 pl-1.5 text-sm font-semibold ring-1 ring-inset transition-colors", active ? "bg-portal/12 text-portal ring-2 ring-portal" : "bg-card ring-border/70")}
+                                className={cn("flex h-12 shrink-0 items-center gap-2 rounded-full pr-4 pl-1.5 text-sm font-semibold ring-1 ring-inset transition-colors", active ? "bg-portal/10 text-portal ring-2 ring-portal" : "surface-card ring-0")}
                               >
                                 <Avatar name={stylist.name} size="sm" />
                                 {stylist.name}
@@ -701,21 +679,21 @@ export default function UserAppointmentsPage() {
             {step === 3 ? (
               <StepPanel stepKey="review" direction={direction}>
                 <div className="space-y-4">
-                  <div className="space-y-1 rounded-card bg-card p-4 ring-1 ring-inset ring-border/60">
+                  <div className="surface-card space-y-1 rounded-card p-3 sm:p-4">
                     {selectedServices.map((service) => {
                       const original = Number(service.basePrice ?? 0);
                       const final = unitPrice(service);
                       const Icon = iconForCategory(service.category ?? "");
                       return (
                         <div key={service.id} className="flex items-center gap-3 p-2">
-                          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-portal/12 text-portal">
+                          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-portal/10 text-portal">
                             <Icon className="size-4" aria-hidden />
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-semibold">{service.name}</span>
                             <span className="block text-caption text-ink-neutral">{service.duration} min</span>
                           </span>
-                          <span className="flex shrink-0 items-baseline gap-1.5 text-sm font-semibold tabular-nums">
+                          <span className="flex shrink-0 items-baseline gap-1.5 font-display text-[1.0625rem] tabular-nums">
                             {final < original ? <span className="text-caption font-normal text-ink-neutral line-through">{money(original)}</span> : null}
                             {money(final)}
                           </span>
@@ -732,7 +710,7 @@ export default function UserAppointmentsPage() {
                   </div>
 
                   {isFirstTimeCustomer && firstBookingDiscountPercent > 0 ? (
-                    <div className="flex items-center gap-3 rounded-card bg-success/12 p-4 text-sm font-semibold text-ink-success">
+                    <div className="flex items-center gap-3 rounded-full bg-success/12 px-4 py-3 text-sm font-semibold text-ink-success">
                       <Sparkles className="size-5 shrink-0" aria-hidden />
                       {firstBookingDiscountPercent}% off your first booking
                     </div>
@@ -744,7 +722,7 @@ export default function UserAppointmentsPage() {
                     <ToggleRow icon={Wallet} title="Wallet credit" hint={`${money(walletBalance)} available`} checked={useWalletCredit} onChange={setUseWalletCredit} amount={walletRedeemAmount} />
                   ) : null}
 
-                  <UserPriceBreakdown lines={breakdownLines} total={finalPayableAmount} totalLabel={totalSavings > 0 ? `Total · you save ${money(totalSavings)}` : "Total"} />
+                  <UserPriceBreakdown lines={breakdownLines} total={finalPayableAmount} totalLabel={totalSavings > 0 ? `Total, you save ${money(totalSavings)}` : "Total"} />
                 </div>
               </StepPanel>
             ) : null}
@@ -752,19 +730,19 @@ export default function UserAppointmentsPage() {
             {step === 4 ? (
               <StepPanel stepKey="pay" direction={direction}>
                 <div className="space-y-4">
-                  <div className="aurora grain relative isolate overflow-hidden rounded-card bg-card p-6 text-center ring-1 ring-inset ring-border/60">
-                    <p className="relative z-[2] text-caption font-semibold text-ink-neutral">{finalPayableAmount > 0 ? "To pay now" : "Nothing to pay"}</p>
-                    <p className="relative z-[2] mt-1 font-display text-display-xl leading-none font-bold text-gradient-portal tabular-nums">{money(finalPayableAmount)}</p>
-                    <p className="relative z-[2] mt-3 text-sm font-medium">{whenLabel}{selectedStylist ? ` · ${selectedStylist.name}` : ""}</p>
+                  <div className="surface-lacquer rounded-card px-6 py-8 text-center sm:py-10">
+                    <p className="text-caption font-semibold text-white/70">{finalPayableAmount > 0 ? "To pay now" : "Nothing to pay"}</p>
+                    <UserNumber value={finalPayableAmount} money className="mt-2 block font-display text-display-xl leading-none" />
+                    <p className="mt-4 text-sm font-medium text-white/90">{whenLabel}{selectedStylist ? `, with ${selectedStylist.name}` : ""}</p>
                     {finalPayableAmount > 0 ? (
-                      <p className="relative z-[2] mt-3 inline-flex items-center gap-1.5 rounded-full bg-card/80 px-3 py-1 text-caption font-semibold text-ink-neutral">
-                        <ShieldCheck className="size-3.5 text-ink-success" aria-hidden /> UPI, cards and netbanking via Razorpay
+                      <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3.5 py-1.5 text-caption font-semibold text-white/85 ring-1 ring-inset ring-white/15">
+                        <ShieldCheck className="size-3.5" aria-hidden /> UPI, cards and netbanking via Razorpay
                       </p>
                     ) : null}
                   </div>
 
-                  <div className="space-y-2 rounded-card bg-card p-4 ring-1 ring-inset ring-border/60">
-                    <h3 className="flex items-center gap-2 px-1 text-sm font-semibold">
+                  <div className="surface-card space-y-2 rounded-card p-4">
+                    <h3 className="flex items-center gap-2 px-1 font-sans text-sm font-semibold">
                       <ShieldCheck className="size-4 text-portal" aria-hidden /> If plans change
                     </h3>
                     <ul className="space-y-1.5">
@@ -778,7 +756,7 @@ export default function UserAppointmentsPage() {
                             <span className="min-w-0 flex-1">
                               <span className="flex items-center gap-2 text-sm font-semibold">
                                 {tier.title}
-                                {isCurrent ? <span className="rounded-full bg-card px-2 py-0.5 text-micro font-bold uppercase">Now</span> : null}
+                                {isCurrent ? <span className="rounded-full bg-card px-2 py-0.5 text-micro font-bold">Now</span> : null}
                               </span>
                               <span className="block text-caption opacity-90">{tier.when}</span>
                             </span>
@@ -816,7 +794,7 @@ export default function UserAppointmentsPage() {
                           {payStatus.message ? <p className="mt-0.5 text-ink-neutral">{payStatus.message}</p> : null}
                           {(payStatus.state === "PENDING" || payStatus.state === "PROCESSING") && !watching ? (
                             <div className="mt-3 flex flex-wrap gap-2">
-                              <button type="button" onClick={() => payStatus.orderId && void watchPayment(payStatus.orderId)} className="inline-flex h-10 items-center gap-1.5 rounded-control bg-card px-3.5 text-sm font-semibold">
+                              <button type="button" onClick={() => payStatus.orderId && void watchPayment(payStatus.orderId)} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-card px-4 text-sm font-semibold">
                                 <RefreshCw className="size-4" aria-hidden /> Check again
                               </button>
                               <button
@@ -825,7 +803,7 @@ export default function UserAppointmentsPage() {
                                   clearPendingPayment();
                                   setPayStatus(null);
                                 }}
-                                className="inline-flex h-10 items-center rounded-control px-3.5 text-sm font-semibold hover:bg-card"
+                                className="inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold hover:bg-card"
                               >
                                 Dismiss
                               </button>
@@ -861,7 +839,7 @@ export default function UserAppointmentsPage() {
         visible={selectedServices.length > 0 || step > 0}
         count={selectedServices.length}
         total={finalPayableAmount}
-        caption={`${selectedServices.length} service${selectedServices.length === 1 ? "" : "s"}${step > 1 && bookingForm.startsAt ? ` · ${salonTimeLabel(bookingForm.startsAt)}` : ""}`}
+        caption={`${selectedServices.length} service${selectedServices.length === 1 ? "" : "s"}${step > 1 && bookingForm.startsAt ? `, ${salonTimeLabel(bookingForm.startsAt)}` : ""}`}
         blocker={blocker}
         chips={cartChips}
         actions={actions}

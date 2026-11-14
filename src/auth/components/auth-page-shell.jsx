@@ -1,16 +1,21 @@
 import { Link } from "react-router-dom"
-import { Home } from "lucide-react"
+import { motion, useReducedMotion } from "motion/react"
+import { House as Home } from "@phosphor-icons/react"
 import { AuthLayout } from "@/components/kit/auth-layout"
 import { OfflineBanner } from "@/components/kit/offline-banner"
+import { BrandDots } from "@/components/kit/brand-loader"
 import { LandingThemeToggle } from "@/components/kit-extra/landing-theme-toggle"
+import { interaction } from "@/components/motion/presets"
+import { cn } from "@/lib/utils"
 
 /**
- * Auth screens on the shared kit AuthLayout (aurora brand panel + glass form card). Keeps the
- * props every auth page already passes: the side panel title/description/cards become the
- * AuthLayout heading and icon highlights; the form card gets its own title and sign-in/up link.
- * `sideFooter` is still accepted but no longer rendered (the highlights carry the same message).
+ * Auth screens on the shared kit AuthLayout (lacquer brand panel + form card). Keeps the props
+ * every auth page already passes: the side panel title/description/cards become the AuthLayout
+ * heading and icon highlights; the form card gets its own title and one line under it.
+ * `subtitleLink` still renders inline after `subtitle` (older pages); `bottomPrompt` + `bottomLink`
+ * + `bottomLabel` put the "switch to sign up / sign in" line at the foot of the card instead.
  */
-export function AuthPageShell({ title, subtitle, subtitleLink, subtitleLinkLabel, sideTitle, sideDescription, sideCards = [], children, footer }) {
+export function AuthPageShell({ title, subtitle, subtitleLink, subtitleLinkLabel, sideTitle, sideDescription, sideCards = [], bottomPrompt, bottomLink, bottomLabel, top, children, footer }) {
   return (
     <div className="relative">
       <OfflineBanner />
@@ -26,33 +31,71 @@ export function AuthPageShell({ title, subtitle, subtitleLink, subtitleLinkLabel
         highlights={sideCards.map(({ icon, text }) => ({ icon, label: text }))}
         footer={footer}
       >
-        <div className="mb-6">
-          <h2 className="font-display text-title font-bold">{title}</h2>
+        {top}
+        <div className="mb-7">
+          <h2 className="font-display text-[1.875rem] leading-tight">{title}</h2>
           {subtitle ? (
-            <p className="mt-1.5 text-sm text-ink-neutral">
-              {subtitle}{" "}
+            <p className="mt-1.5 text-[0.9375rem] text-ink-neutral">
+              {subtitle}
               {subtitleLink && subtitleLinkLabel ? (
-                <Link to={subtitleLink} className="tap font-semibold text-ink-primary underline-offset-4 hover:underline">
-                  {subtitleLinkLabel}
-                </Link>
+                <>
+                  {" "}
+                  <Link to={subtitleLink} className="tap font-semibold text-ink-primary underline-offset-4 hover:underline">
+                    {subtitleLinkLabel}
+                  </Link>
+                </>
               ) : null}
             </p>
           ) : null}
         </div>
         {children}
+        {bottomPrompt && bottomLink ? (
+          <p className="mt-7 text-center text-[0.9375rem] text-ink-neutral">
+            {bottomPrompt}{" "}
+            <Link to={bottomLink} className="tap font-semibold text-ink-primary underline-offset-4 hover:underline">
+              {bottomLabel}
+            </Link>
+          </p>
+        ) : null}
       </AuthLayout>
     </div>
   )
 }
 
-/** "or" divider between sign-in methods. */
+/** The divider between Google and the email form. */
 export function AuthDivider({ label = "or" }) {
   return (
-    <div className="my-5 flex items-center gap-3 text-caption text-ink-neutral" role="separator">
+    <div className="my-6 flex items-center gap-3 text-caption font-semibold text-ink-neutral" role="separator">
       <span className="h-px flex-1 bg-border" />
       {label}
       <span className="h-px flex-1 bg-border" />
     </div>
+  )
+}
+
+/**
+ * The first, largest choice on sign-in and sign-up: one tap with Google. A white pill with the
+ * official four-colour mark, a hairline edge and a lift on hover; shows dots while it works.
+ */
+export function GoogleButton({ onClick, disabled, busy = false, label = "Continue with Google", className }) {
+  const reduce = useReducedMotion()
+  return (
+    <motion.button
+      type="button"
+      onClick={onClick}
+      disabled={disabled || busy}
+      whileTap={reduce || disabled ? undefined : interaction.press}
+      className={cn(
+        "group relative flex h-14 w-full items-center justify-center gap-3 rounded-full bg-white px-6 text-[0.9375rem] font-semibold text-[#1f1f1f]",
+        "shadow-[0_0_0_1px_hsl(var(--border)),0_1px_2px_hsl(var(--shadow-color)/0.06),0_8px_22px_-14px_hsl(var(--shadow-color)/0.35)] transition-[box-shadow,transform] duration-300",
+        "hover:-translate-y-px hover:shadow-[0_0_0_1px_hsl(var(--portal-accent)/0.35),0_2px_4px_hsl(var(--shadow-color)/0.06),0_14px_30px_-16px_hsl(var(--shadow-color)/0.45)]",
+        "disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[hsl(0_0%_98%)]",
+        className
+      )}
+    >
+      {busy ? <BrandDots className="text-[#1f1f1f]" /> : <GoogleLogo className="size-5 shrink-0" />}
+      <span>{busy ? "Opening Google…" : label}</span>
+    </motion.button>
   )
 }
 

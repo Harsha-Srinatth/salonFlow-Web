@@ -1,6 +1,7 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Check, ConciergeBell, Mail, Phone, Scissors, ShieldCheck, User, UserPlus } from "lucide-react";
+import { Check, EnvelopeSimple as Mail, Phone, Scissors, ShieldCheck, User, UserPlus } from "@phosphor-icons/react";
+import { ConciergeBell } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatedTabBar, ButtonLoadingMorph, FloatingLabelInput, ProgressRing, useAsyncAction } from "@/components/kit";
@@ -196,7 +197,7 @@ export default function CreateStaffPage() {
               ].map(([label, ok]) => (
                 <li key={label} className="flex items-center gap-2">
                   <motion.span animate={{ scale: ok && !reduce ? [1, 1.25, 1] : 1 }} transition={spring.bouncy} className={cn("grid size-5 place-items-center rounded-full", ok ? "bg-success/15 text-ink-success" : "bg-muted text-ink-neutral")}>
-                    <Check className="size-3" aria-hidden />
+                    <Check className="size-3" weight="bold" aria-hidden />
                   </motion.span>
                   <span className={ok ? "font-semibold" : "text-ink-neutral"}>{label}</span>
                 </li>

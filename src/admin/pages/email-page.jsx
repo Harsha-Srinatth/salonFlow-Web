@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertTriangle, Ban, CheckCircle2, Mail, MailCheck, MailX, Plus, Send, TestTube2, Users, XCircle } from "lucide-react";
+import { Warning as AlertTriangle, Prohibit as Ban, EnvelopeSimple as Mail, EnvelopeOpen as MailCheck, EnvelopeSimple as MailX, Plus, PaperPlaneTilt as Send, UsersThree as Users, XCircle } from "@phosphor-icons/react";
+import { CheckCircle2, TestTube2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { ButtonLoadingMorph, ConfirmSheet, ErrorState, FloatingLabelInput, StatCard } from "@/components/kit";
 import { SkeletonList } from "@/components/motion";
@@ -75,7 +76,7 @@ function HealthPanel({ overview }) {
   if (complaintRate > 0.001) notes.push("Complaints are above 0.1%. AWS reviews accounts near that level.");
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="stat-strip grid-cols-2 lg:grid-cols-4">
         <StatCard icon={Send} label="Sent (30 days)" value={stats.sent} tone="primary" />
         <StatCard icon={MailCheck} label="Delivered" value={stats.delivered} tone="success" />
         <StatCard icon={MailX} label={`Bounced · ${percent(stats.bounced, stats.sent)}`} value={stats.bounced} tone="warning" />

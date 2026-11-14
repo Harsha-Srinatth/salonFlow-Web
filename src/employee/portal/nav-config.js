@@ -1,4 +1,4 @@
-import { CalendarDays, Sun, UserCircle } from "lucide-react";
+import { CalendarDots as CalendarDays, Sun, UserCircle } from "@phosphor-icons/react";
 
 export const employeeNavItems = [
   { label: "My day", href: "/employee-dashboard", icon: Sun },

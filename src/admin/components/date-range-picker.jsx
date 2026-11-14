@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { CalendarDots as CalendarDays, Check, CaretDown as ChevronDown, CaretLeft as ChevronLeft, CaretRight as ChevronRight, X } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { formatIsoDate, salonDateIso } from "@/lib/salon-date";
@@ -181,7 +181,7 @@ export function DateRangePicker({ value, onChange, presets = PAST_PRESETS, allow
                   <ChevronRight className="size-4" aria-hidden />
                 </button>
               </div>
-              <div className="grid grid-cols-7 text-center text-[10px] font-semibold uppercase text-ink-neutral">
+              <div className="grid grid-cols-7 text-center text-[10px] font-semibold text-ink-neutral">
                 {WEEKDAYS.map((w, i) => (
                   <span key={i} className="py-1">
                     {w}
@@ -224,11 +224,11 @@ export function DateRangePicker({ value, onChange, presets = PAST_PRESETS, allow
               <div className="flex gap-1.5">
                 {anyLabel && presets.every((p) => p.key !== "always") ? (
                   <button type="button" onClick={() => { onChange({ from: "", to: "" }); close(); }} aria-label="Clear dates" className="tap grid size-9 place-items-center rounded-xl bg-muted hover:bg-muted/70">
-                    <X className="size-4" aria-hidden />
+                    <X className="size-4" weight="bold" aria-hidden />
                   </button>
                 ) : null}
                 <button type="button" disabled={!canApply} onClick={apply} className="flex h-9 items-center gap-1.5 rounded-xl bg-portal px-3.5 text-caption font-semibold text-portal-foreground disabled:opacity-40">
-                  <Check className="size-3.5" aria-hidden /> Apply
+                  <Check className="size-3.5" weight="bold" aria-hidden /> Apply
                 </button>
               </div>
             </div>

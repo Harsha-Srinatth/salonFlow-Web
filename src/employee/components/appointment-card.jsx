@@ -7,21 +7,22 @@ import { salonTimeLabel } from "@/lib/salon-date";
 import { iconForCategory } from "@/lib/service-icons";
 import { cn } from "@/lib/utils";
 import { CompleteServiceControl, StartServiceButton } from "@/employee/components/service-actions";
-import { AlertTriangle, Clock3, Phone, Timer } from "lucide-react";
+import { ClientHistory } from "@/employee/components/client-history";
+import { Warning as AlertTriangle, Clock as Clock3, Phone, Timer } from "@phosphor-icons/react";
 import { motion, useReducedMotion } from "motion/react";
 
 const RING_STROKE = { portal: "hsl(var(--portal-accent))", warning: "hsl(var(--warning))", destructive: "hsl(var(--destructive))" };
 
 /** Planned-time ring without a glow filter (crisp at small sizes); pathLength springs each tick. */
-function TimerRing({ ratio, size, stroke, tone, children }) {
+function TimerRing({ ratio, size, stroke, tone, onDark = false, children }) {
   const reduce = useReducedMotion();
   const r = (size - stroke) / 2;
   const pct = Math.max(0, Math.min(1, ratio));
   return (
     <span role="progressbar" aria-label="Service time used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct * 100)} className="relative inline-grid shrink-0 place-items-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="hsl(var(--muted))" strokeWidth={stroke} />
-        <motion.circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={RING_STROKE[tone]} strokeWidth={stroke} strokeLinecap="round" initial={false} animate={{ pathLength: pct }} transition={reduce ? { duration: 0 } : spring.gentle} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={onDark ? "hsl(0 0% 100% / 0.18)" : "hsl(var(--muted))"} strokeWidth={stroke} />
+        <motion.circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={onDark && tone === "portal" ? "hsl(0 0% 100%)" : RING_STROKE[tone]} strokeWidth={stroke} strokeLinecap="round" initial={false} animate={{ pathLength: pct }} transition={reduce ? { duration: 0 } : spring.gentle} />
       </svg>
       <span className="absolute inset-0 grid place-items-center">{children}</span>
     </span>
@@ -29,19 +30,20 @@ function TimerRing({ ratio, size, stroke, tone, children }) {
 }
 
 /** Live service timer: ring of planned time used + remaining (or overtime) clock. */
-export function ServiceTimer({ card, size = 56, large = false }) {
+export function ServiceTimer({ card, size = 56, large = false, onDark = false }) {
   const over = card.overtime;
   const tone = card.beyondGrace ? "destructive" : over ? "warning" : "portal";
+  // Past the planned end the server finishes the service on its own after a grace period; say so.
+  const caption = card.beyondGrace ? "10+ min over the planned time" : over ? "Over the planned time" : "Time left";
+  const overInk = onDark ? "text-[hsl(38_95%_72%)]" : card.beyondGrace ? "text-ink-destructive" : "text-ink-warning";
   return (
-    <div className="flex items-center gap-3">
-      <TimerRing ratio={card.elapsedRatio} size={size} stroke={large ? 9 : 6} tone={tone}>
-        <Timer className={cn(large ? "size-6" : "size-4", over ? "text-ink-warning" : "text-portal")} aria-hidden />
+    <div className="flex items-center gap-3.5">
+      <TimerRing ratio={card.elapsedRatio} size={size} stroke={large ? 9 : 6} tone={tone} onDark={onDark}>
+        <Timer className={cn(large ? "size-6" : "size-4", over ? overInk : onDark ? "text-white" : "text-portal")} aria-hidden />
       </TimerRing>
       <div>
-        <p className={cn("font-display font-bold tabular-nums", large ? "text-display-lg leading-none" : "text-xl", card.beyondGrace ? "text-ink-destructive" : over ? "text-ink-warning" : "")}>
-          {card.serviceTimerText.replace("-", "+")}
-        </p>
-        <p className="text-caption font-semibold text-ink-neutral">{over ? "Over planned time" : "Left"}</p>
+        <p className={cn("font-semibold tabular-nums", large ? "text-display-lg leading-none" : "text-xl", over && overInk)}>{card.serviceTimerText.replace("-", "+")}</p>
+        <p className={cn("mt-1 text-caption font-semibold", onDark ? "text-white/75" : "text-ink-neutral")}>{caption}</p>
       </div>
     </div>
   );
@@ -63,15 +65,15 @@ export function AppointmentCard({ card, onStart, onComplete, onCompleted, highli
       exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.94, transition: { duration: 0.18 } }}
       transition={spring.soft}
       className={cn(
-        "relative overflow-hidden rounded-card border bg-card p-4 shadow-soft",
-        flagged ? "border-destructive/45" : highlight ? "border-portal/40 shadow-glow" : "border-border/60"
+        "surface-card relative overflow-hidden rounded-[22px] p-4",
+        flagged ? "shadow-[0_0_0_1px_hsl(var(--destructive)/0.45),var(--shadow-soft)]" : highlight && "shadow-[0_0_0_1.5px_hsl(var(--portal-accent)/0.55),var(--shadow-lift)]"
       )}
     >
       <div className="flex items-start gap-3">
         <Avatar name={booking.customer} size="md" />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <h3 className="truncate text-headline font-semibold leading-tight">{booking.customer ?? "Customer"}</h3>
+            <h3 className="truncate font-sans text-[1.0625rem] font-semibold leading-tight">{booking.customer ?? "Customer"}</h3>
             <StatusChip status={booking.status} booking={booking} size="sm" />
           </div>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-neutral">
@@ -79,7 +81,7 @@ export function AppointmentCard({ card, onStart, onComplete, onCompleted, highli
             <span className="truncate">{booking.service}</span>
           </p>
           <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-neutral">
-            <span className="inline-flex items-center gap-1 font-semibold text-foreground tabular-nums">
+            <span className="inline-flex items-center gap-1 rounded-full bg-portal/10 px-2 py-0.5 font-semibold text-portal tabular-nums">
               <Clock3 className="size-3.5" aria-hidden />
               {salonTimeLabel(booking.startsAt)}
             </span>
@@ -89,18 +91,20 @@ export function AppointmentCard({ card, onStart, onComplete, onCompleted, highli
         </div>
       </div>
 
+      {booking.status !== "COMPLETED" ? <ClientHistory bookingId={booking.id} /> : null}
+
       {card.isStarted ? (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted/50 p-3">
+        <div className="surface-well mt-4 rounded-2xl p-3">
           <ServiceTimer card={card} />
-          {card.pendingAutoComplete ? <p className="text-caption text-ink-neutral">Auto-completes in {card.pendingTimerText}</p> : null}
+          {card.pendingAutoComplete ? <p className="mt-2 text-caption text-ink-neutral">Not finished by midnight, it closes on its own.</p> : null}
         </div>
       ) : null}
 
-      {flagged || Number(booking.penaltyAmount ?? 0) > 0 ? (
+      {/* Over-time is already on the timer; only a penalty needs its own line. */}
+      {Number(booking.penaltyAmount ?? 0) > 0 ? (
         <p className="mt-3 flex items-center gap-1.5 text-caption font-semibold text-ink-destructive">
           <AlertTriangle className="size-3.5" aria-hidden />
-          {flagged ? "10+ min over" : null}
-          {Number(booking.penaltyAmount ?? 0) > 0 ? ` Penalty ${formatMoney(booking.penaltyAmount, { decimals: true })}` : null}
+          Penalty <span className="tabular-nums">{formatMoney(booking.penaltyAmount, { decimals: true })}</span>
         </p>
       ) : null}
 
@@ -108,10 +112,10 @@ export function AppointmentCard({ card, onStart, onComplete, onCompleted, highli
         {booking.customerPhone ? (
           <a
             href={`tel:${booking.customerPhone}`}
-            className="grid size-11 shrink-0 place-items-center rounded-control bg-muted text-foreground hover:bg-muted/70"
+            className="surface-card surface-card-hover grid size-12 shrink-0 place-items-center rounded-full text-portal"
             aria-label={`Call ${booking.customer ?? "customer"} (${maskPhone(booking.customerPhone)})`}
           >
-            <Phone className="size-4.5" aria-hidden />
+            <Phone className="size-5" aria-hidden />
           </a>
         ) : null}
         <div className="min-w-0 flex-1">

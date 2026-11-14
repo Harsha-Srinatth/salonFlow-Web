@@ -146,7 +146,7 @@ export default function LegalPage({ slug }) {
 
       <main id="legal-content" className="mx-auto max-w-6xl px-[var(--gutter)] pt-10 pb-16 sm:pt-14">
         <motion.div initial={reduce ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={spring.soft} className="max-w-3xl">
-          <p className="inline-flex items-center gap-2 text-micro font-bold tracking-[0.18em] text-ink-neutral uppercase">
+          <p className="inline-flex items-center gap-2 text-micro font-bold text-ink-neutral">
             <Icon className="size-4 text-portal" aria-hidden /> Legal
           </p>
           <h1 className="mt-3 font-display text-display-lg font-bold text-balance">{title}</h1>
@@ -180,7 +180,7 @@ export default function LegalPage({ slug }) {
                 <Contents sections={parsed.sections} active={active} className="mt-1 pb-1" />
               </details>
               <nav aria-label="On this page" className="hidden lg:block">
-                <p className="mb-2 px-2 text-micro font-bold tracking-[0.14em] text-ink-neutral uppercase">On this page</p>
+                <p className="mb-2 px-2 text-micro font-bold text-ink-neutral">On this page</p>
                 <Contents sections={parsed.sections} active={active} />
               </nav>
             </aside>
@@ -202,7 +202,7 @@ export default function LegalPage({ slug }) {
                 className="group flex items-center justify-between gap-4 rounded-card border border-border/60 bg-card p-5 shadow-soft transition-shadow hover:shadow-lift"
               >
                 <span>
-                  <span className="block text-micro font-bold tracking-[0.14em] text-ink-neutral uppercase">Related</span>
+                  <span className="block text-micro font-bold text-ink-neutral">Related</span>
                   <span className="mt-1 block font-display text-lg font-semibold">{LEGAL_PAGES[other].title}</span>
                 </span>
                 <ArrowRight className="size-5 text-portal transition-transform group-hover:translate-x-1" aria-hidden />

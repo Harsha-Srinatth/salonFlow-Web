@@ -69,8 +69,9 @@ export function computeOpsMetrics(bookings = [], queue = [], nowMs = Date.now())
   const inService = activeQueue.filter((b) => b.status === "STARTED").length;
   const live = todayBookings.filter((b) => !["CANCELLED", "NO-SHOW"].includes(normalizeStatus(b.status)));
   const completed = live.filter((b) => normalizeStatus(b.status) === "COMPLETED").length;
+  // normalizeStatus folds aliases (CANCELED, NO_SHOW…) so a cancelled booking never counts as revenue.
   const todayRevenue = todayBookings
-    .filter((b) => b.status !== "CANCELLED")
+    .filter((b) => normalizeStatus(b.status) !== "CANCELLED")
     .reduce((sum, b) => sum + Number(b.payableAmount ?? 0), 0);
 
   return {

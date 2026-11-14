@@ -1,4 +1,4 @@
-import { CalendarClock, Download, ReceiptText, UserRound } from "lucide-react";
+import { CalendarDots as CalendarClock, DownloadSimple as Download, Receipt as ReceiptText, UserCircle as UserRound } from "@phosphor-icons/react";
 import { ResponsiveModal, StatusChip } from "@/components/kit";
 import { formatMoney } from "@/lib/format";
 import { formatSalonDateTime } from "@/lib/salon-date";
@@ -25,13 +25,13 @@ export function InvoiceSheet({ open, onOpenChange, booking }) {
           href={toApiUrl(`/api/customer/bookings/${booking.id}/invoice.pdf`)}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-control bg-portal text-sm font-semibold text-portal-foreground shadow-soft hover:shadow-glow"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-portal text-sm font-semibold text-portal-foreground shadow-soft hover:shadow-glow"
         >
           <Download className="size-4" aria-hidden /> Download PDF
         </a>
       }
     >
-      <div className="relative overflow-hidden rounded-2xl bg-card p-4 ring-1 ring-inset ring-border/60">
+      <div className="surface-well relative overflow-hidden rounded-[22px] p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1 text-sm">
             <p className="flex items-center gap-2 font-semibold">
@@ -61,7 +61,7 @@ export function InvoiceSheet({ open, onOpenChange, booking }) {
           ) : null}
           <div className="flex items-end justify-between">
             <dt className="font-semibold">Amount</dt>
-            <dd className="font-display text-title font-bold tabular-nums">{formatMoney(paid)}</dd>
+            <dd className="text-title font-semibold tabular-nums">{formatMoney(paid)}</dd>
           </div>
         </dl>
       </div>

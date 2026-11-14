@@ -1,11 +1,11 @@
 "use client";
 
-import { Avatar } from "@/components/kit";
+import { Avatar, EmptyState } from "@/components/kit";
 import { SkeletonShimmer } from "@/components/motion";
 import { spring, stagger } from "@/components/motion/presets";
 import { cn } from "@/lib/utils";
 import { computeStylistAvailability } from "@/receptionist/lib/booking-utils";
-import { Hourglass, Scissors, Sparkle, Users } from "lucide-react";
+import { HourglassMedium as Hourglass, Scissors, Sparkle } from "@phosphor-icons/react";
 import { motion, useReducedMotion } from "motion/react";
 import { useMemo } from "react";
 
@@ -16,28 +16,31 @@ const STATE = {
 };
 
 /** Who is free right now. Status comes from the live queue (in service → busy, waiting → up next). */
-export function StylistFloor({ stylists = [], queue = [], loading }) {
+export function StylistFloor({ stylists = [], queue = [], loading, stacked = false }) {
   const reduce = useReducedMotion();
   const floor = useMemo(() => computeStylistAvailability(stylists, queue), [stylists, queue]);
   const free = floor.filter((s) => s.status === "available").length;
 
   return (
     <section aria-label="Stylist floor" className="space-y-3">
-      <header className="flex items-center gap-2">
-        <Users className="size-4.5 text-portal" aria-hidden />
-        <h2 className="font-display text-headline font-semibold">Stylists</h2>
-        {floor.length ? <span className="text-caption font-semibold text-ink-neutral">{free} free · {floor.length} on floor</span> : null}
+      <header className="flex items-baseline justify-between gap-2">
+        <h2 className="section-title">Stylists</h2>
+        {floor.length ? (
+          <span className="text-caption font-semibold text-ink-neutral">
+            <span className="text-ink-success tabular-nums">{free} free</span> of <span className="tabular-nums">{floor.length}</span>
+          </span>
+        ) : null}
       </header>
       {loading && !floor.length ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <div className={cn("grid gap-2", stacked ? "grid-cols-2 lg:grid-cols-1" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6")}>
           {[0, 1, 2].map((i) => (
             <SkeletonShimmer key={i} className="h-20 rounded-2xl" />
           ))}
         </div>
       ) : !floor.length ? (
-        <p className="rounded-2xl border border-dashed border-border/80 p-4 text-center text-sm text-ink-neutral">No active stylists</p>
+        <EmptyState variant="row" illustration="queue" title="No stylists on the floor" description="Stylists appear here once they start their day." />
       ) : (
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+        <ul className={cn("grid gap-2", stacked ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-1" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6")}>
           {floor.map((s, i) => {
             const st = STATE[s.status] ?? STATE.available;
             const Icon = st.icon;
@@ -48,7 +51,7 @@ export function StylistFloor({ stylists = [], queue = [], loading }) {
                 initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ ...spring.soft, delay: Math.min(i, 10) * stagger.tight }}
-                className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-border/60 bg-card p-2.5 shadow-soft"
+                className="surface-card flex min-w-0 items-center gap-2.5 rounded-2xl p-2.5"
               >
                 <Avatar name={s.name} size="md" status={st.avatar} />
                 <span className="min-w-0 flex-1">

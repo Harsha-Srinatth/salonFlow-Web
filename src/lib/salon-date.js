@@ -106,6 +106,25 @@ export function salonDateOf(instant) {
   return salonFormatter().format(new Date(instant));
 }
 
+let offsetFormatter;
+/** The salon zone's UTC offset (ms) at an instant. */
+function salonOffsetMs(ms) {
+  try {
+    offsetFormatter ??= new Intl.DateTimeFormat("en-US", { timeZone: ZONE, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const p = Object.fromEntries(offsetFormatter.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000;
+  } catch {
+    return -new Date(ms).getTimezoneOffset() * 60000;
+  }
+}
+
+/** The instant (epoch ms) a salon-local day `YYYY-MM-DD` begins: salon midnight, whatever the device's zone. */
+export function salonDayStartMs(iso) {
+  const [y, m, d] = `${iso}`.split("-").map(Number);
+  const utcMidnight = Date.UTC(y, m - 1, d);
+  return utcMidnight - salonOffsetMs(utcMidnight - salonOffsetMs(utcMidnight));
+}
+
 /** "Mon, 6 Oct · 3:15 pm" in salon time for an ISO timestamp. */
 export function formatSalonDateTime(instant) {
   return `${formatIsoDate(salonDateOf(instant), { weekday: "short", day: "numeric", month: "short" })} · ${salonTimeLabel(instant)}`;

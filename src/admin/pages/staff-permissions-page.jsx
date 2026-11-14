@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Check, ChevronRight, KeyRound, Scissors, Search, TriangleAlert, Users } from "lucide-react";
+import { Check, CaretRight as ChevronRight, Key as KeyRound, Scissors, MagnifyingGlass as Search, Warning as TriangleAlert, UsersThree as Users } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { AnimatedTabBar, ButtonLoadingMorph, ErrorState, ProgressRing, StatCard, StatusChip, useAsyncAction } from "@/components/kit";
@@ -76,7 +76,7 @@ export default function AdminStaffPermissionsPage() {
   return (
     <AdminLayout pageTitle="Permissions" description="Which services each stylist can do">
       <div className="space-y-5">
-        <div className="grid grid-cols-3 gap-3">
+        <div className="stat-strip grid-cols-3">
           <StatCard icon={Users} label="Stylists" value={stylists.length} tone="primary" loading={loading && !staff.length} />
           <StatCard icon={Scissors} label="Services" value={totalServices} tone="info" loading={loading && !staff.length} />
           <StatCard icon={TriangleAlert} label="Unbookable" value={unassigned} tone={unassigned ? "warning" : "neutral"} loading={loading && !staff.length} />

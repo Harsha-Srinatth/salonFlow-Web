@@ -4,9 +4,8 @@ import { useEffect, useState } from "react";
 import { Cake, Check, Gift, Sparkles } from "lucide-react";
 import { notify } from "@/lib/notify";
 import { useAuth } from "@/components/auth/auth-provider";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { BrandDots, ResponsiveModal } from "@/components/kit";
+import { cn } from "@/lib/utils";
 import { updateCustomerProfile } from "@/lib/customer-profile";
 
 /**
@@ -51,9 +50,60 @@ export function needsDateOfBirthPrompt(appUser) {
   return !appUser?.dateOfBirth;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const pad2 = (value) => `${value}`.padStart(2, "0");
+
+/** Day / month / year as three pill selects: no native date picker (it differs on every phone). */
+function BirthdayPicker({ value, onChange, disabled }) {
+  const [y, m, d] = (value || "--").split("-");
+  const thisYear = new Date().getFullYear();
+  const years = Array.from({ length: thisYear - 1900 + 1 }, (_, i) => `${thisYear - i}`);
+  const update = (part, next) => {
+    const parts = { y, m, d, [part]: next };
+    onChange(parts.y && parts.m && parts.d ? `${parts.y}-${parts.m}-${parts.d}` : `${parts.y || ""}-${parts.m || ""}-${parts.d || ""}`);
+  };
+  const cls = "surface-well h-12 w-full min-w-0 rounded-full px-4 text-[0.9375rem] font-medium outline-none focus-visible:ring-2 focus-visible:ring-portal disabled:opacity-60";
+  return (
+    <fieldset className="grid grid-cols-[1fr_1.15fr_1.35fr] gap-2" disabled={disabled}>
+      <legend className="sr-only">Date of birth</legend>
+      <select aria-label="Day" value={d || ""} onChange={(e) => update("d", e.target.value)} className={cls}>
+        <option value="">Day</option>
+        {Array.from({ length: 31 }, (_, i) => pad2(i + 1)).map((v) => (
+          <option key={v} value={v}>
+            {Number(v)}
+          </option>
+        ))}
+      </select>
+      <select aria-label="Month" value={m || ""} onChange={(e) => update("m", e.target.value)} className={cls}>
+        <option value="">Month</option>
+        {MONTHS.map((label, i) => (
+          <option key={label} value={pad2(i + 1)}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <select aria-label="Year" value={y || ""} onChange={(e) => update("y", e.target.value)} className={cls}>
+        <option value="">Year</option>
+        {years.map((v) => (
+          <option key={v} value={v}>
+            {v}
+          </option>
+        ))}
+      </select>
+    </fieldset>
+  );
+}
+
+/** A full, real, past date. */
+function isValidBirthday(iso) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso > todayIso()) return false;
+  const date = new Date(`${iso}T00:00:00`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === iso;
+}
+
 /**
  * Presentational half — no data fetching, so it can be rendered in isolation.
- * Returns null when the account has nothing left to fill in.
+ * Returns null when the account has nothing left to fill in. A bottom sheet on phones, a dialog wider.
  *
  * @param {{ appUser: object, saving?: boolean, onSave: (updates: object) => Promise<void>, onDismiss: () => void }} props
  */
@@ -67,91 +117,85 @@ export function ProfileCompletionPromptsView({ appUser, saving = false, onSave, 
 
   if (showGender) {
     return (
-      <Dialog open onOpenChange={open => (open ? null : onDismiss())}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <div className="mb-2 flex size-12 items-center justify-center rounded-2xl bg-primary/10">
-              <Sparkles className="size-6 text-primary" />
-            </div>
-            <DialogTitle className="text-xl">Let's get your look right</DialogTitle>
-            <DialogDescription className="text-sm">
-              Tell us who we're styling, and we'll show you the services, stylists and reward cards meant for you —
-              instead of a mixed list you have to sort through.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="grid gap-2 py-2 sm:grid-cols-3">
-            {GENDER_CHOICES.map(choice => (
-              <Button
+      <ResponsiveModal
+        open
+        onOpenChange={(open) => (open ? null : onDismiss())}
+        title="Who are we styling?"
+        description="We'll show the services, stylists and reward cards meant for you."
+        icon={Sparkles}
+        size="sm"
+        footer={
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-caption text-ink-neutral">Only used to personalise what you see.</p>
+            <button type="button" disabled={saving} onClick={onDismiss} className="h-11 shrink-0 rounded-full px-4 text-sm font-semibold text-ink-neutral hover:bg-muted disabled:opacity-50">
+              Maybe later
+            </button>
+          </div>
+        }
+      >
+        <div role="radiogroup" aria-label="Gender" className="grid grid-cols-3 gap-2 py-1">
+          {GENDER_CHOICES.map((choice) => {
+            const active = genderChoice === choice.value;
+            return (
+              <button
                 key={choice.value}
                 type="button"
-                variant={genderChoice === choice.value ? "default" : "outline"}
+                role="radio"
+                aria-checked={active}
                 disabled={saving}
-                className="h-12 justify-center"
                 onClick={() => {
                   setGenderChoice(choice.value);
                   void onSave({ gender: choice.value });
                 }}
+                className={cn(
+                  "inline-flex h-12 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors disabled:opacity-60",
+                  active ? "bg-portal text-portal-foreground" : "surface-card surface-card-hover"
+                )}
               >
-                {genderChoice === choice.value ? <Check className="mr-1.5 size-4" /> : null}
+                {active ? <Check className="size-4" aria-hidden /> : null}
                 {choice.label}
-              </Button>
-            ))}
-          </div>
-
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-muted-foreground">Only used to personalise what you see.</p>
-            <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onDismiss}>
-              Maybe later
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+              </button>
+            );
+          })}
+        </div>
+      </ResponsiveModal>
     );
   }
 
+  const valid = isValidBirthday(dobDraft);
   return (
-    <Dialog open onOpenChange={open => (open ? null : onDismiss())}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <div className="mb-2 flex size-12 items-center justify-center rounded-2xl bg-accent/10">
-            <Cake className="size-6 text-accent" />
-          </div>
-          <DialogTitle className="text-xl">Celebrate with beauty</DialogTitle>
-          <DialogDescription className="text-sm">
-            Add your date of birth and we'll send you a special discount for your birthday month — our little way of
-            making your day feel like an occasion.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-3 py-2">
-          <Input
-            type="date"
-            aria-label="Date of birth"
-            min="1900-01-01"
-            max={todayIso()}
-            value={dobDraft}
-            disabled={saving}
-            onChange={e => setDobDraft(e.target.value)}
-          />
-          <div className="flex items-start gap-2 rounded-lg bg-muted/40 p-3">
-            <Gift className="mt-0.5 size-4 shrink-0 text-accent" />
-            <p className="text-xs text-muted-foreground">
-              We only use it for your birthday treat — nothing else, and we never share it.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={onDismiss}>
+    <ResponsiveModal
+      open
+      onOpenChange={(open) => (open ? null : onDismiss())}
+      title="When's your birthday?"
+      description="We'll send you a birthday-month treat."
+      icon={Cake}
+      tone="gold"
+      size="sm"
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <button type="button" disabled={saving} onClick={onDismiss} className="h-12 rounded-full px-5 text-sm font-semibold text-ink-neutral hover:bg-muted disabled:opacity-50">
             Maybe later
-          </Button>
-          <Button type="button" disabled={saving || !dobDraft} onClick={() => void onSave({ dateOfBirth: dobDraft })}>
-            {saving ? "Saving…" : "Claim my birthday treat"}
-          </Button>
+          </button>
+          <button
+            type="button"
+            disabled={saving || !valid}
+            onClick={() => void onSave({ dateOfBirth: dobDraft })}
+            className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-portal px-6 text-sm font-semibold text-portal-foreground shadow-soft transition-opacity disabled:opacity-45 sm:flex-none"
+          >
+            {saving ? <BrandDots /> : <Gift className="size-4" aria-hidden />}
+            {saving ? "Saving" : "Save birthday"}
+          </button>
         </div>
-      </DialogContent>
-    </Dialog>
+      }
+    >
+      <div className="space-y-3 py-1">
+        <BirthdayPicker value={dobDraft} onChange={setDobDraft} disabled={saving} />
+        <p className="flex items-center gap-2 text-caption text-ink-neutral">
+          <Gift className="size-3.5 shrink-0 text-ink-warning" aria-hidden /> Used only for your birthday treat, never shared.
+        </p>
+      </div>
+    </ResponsiveModal>
   );
 }
 
@@ -187,10 +231,10 @@ export function ProfileCompletionPrompts() {
       // place — the dialogs are driven by the saved account, not local state.
       await refresh();
       notify.success(
-        updates.gender ? "Thanks — your services are tailored now" : "Saved — we'll be in touch on your birthday"
+        updates.gender ? "Saved. Your services are tailored now" : "Birthday saved"
       );
     } catch (error) {
-      notify.error(error.message ?? "Could not save that — please try again");
+      notify.error(error.message ?? "Couldn't save that. Try again.");
     } finally {
       setSaving(false);
     }

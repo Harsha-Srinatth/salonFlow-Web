@@ -1,5 +1,5 @@
 "use client";
-import { CalendarX2, ChevronLeft, ChevronRight, CircleX, Clock, Mail, Phone, RotateCcw, Scissors, Search, UserRound, UserX, X } from "lucide-react";
+import { DownloadSimple, CalendarX as CalendarX2, CaretLeft as ChevronLeft, CaretRight as ChevronRight, XCircle as CircleX, Clock, EnvelopeSimple as Mail, Phone, ArrowCounterClockwise as RotateCcw, Scissors, MagnifyingGlass as Search, UserCircle as UserRound, UserMinus as UserX, X } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -43,9 +43,9 @@ function BookingMoney({ booking }) {
           ["Refunded", refund, "text-ink-info"],
           ["Kept", retained, "text-ink-success"],
         ].map(([label, value, tone]) => (
-          <div key={label} className="rounded-2xl bg-muted/60 p-3">
-            <dt className="text-micro font-semibold uppercase text-ink-neutral">{label}</dt>
-            <dd className={cn("font-display text-base font-bold tabular-nums", tone)}>{money(value)}</dd>
+          <div key={label} className="surface-well rounded-2xl p-3">
+            <dt className="text-micro font-semibold text-ink-neutral">{label}</dt>
+            <dd className={cn("text-base font-semibold tabular-nums", tone)}>{money(value)}</dd>
           </div>
         ))}
       </dl>
@@ -58,13 +58,33 @@ function BookingMoney({ booking }) {
         ["Discount", booking.discountAmount, "text-ink-success"],
         ["Payable", booking.payableAmount, "text-foreground"],
       ].map(([label, value, tone]) => (
-        <div key={label} className="rounded-2xl bg-muted/60 p-3">
-          <dt className="text-micro font-semibold uppercase text-ink-neutral">{label}</dt>
-          <dd className={cn("font-display text-base font-bold tabular-nums", tone)}>{money(value)}</dd>
+        <div key={label} className="surface-well rounded-2xl p-3">
+          <dt className="text-micro font-semibold text-ink-neutral">{label}</dt>
+          <dd className={cn("text-base font-semibold tabular-nums", tone)}>{money(value)}</dd>
         </div>
       ))}
     </dl>
   );
+}
+
+/** The bookings currently loaded (same filters as the list) as a CSV, for accounts or a spreadsheet. */
+function exportBookingsCsv(rows) {
+  const cell = (v) => {
+    // A leading = + - @ would run as a formula in Excel; a quote mark keeps it plain text.
+    const raw = `${v ?? ""}`;
+    const text = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const head = ["Date and time", "Customer", "Phone", "Email", "Service", "Stylist", "Status", "Payable"];
+  const lines = rows.map((b) => [dayTimeOf(b.startsAt), b.customer, b.customerPhone, b.customerEmail, b.service, b.stylistName, b.status, b.payableAmount].map(cell).join(","));
+  const blob = new Blob([[head.join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `sahasra-bookings-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  notify.success(rows.length === 1 ? "Exported 1 booking" : `Exported ${rows.length} bookings`);
 }
 
 export default function AdminAppointmentsPage() {
@@ -75,6 +95,8 @@ export default function AdminAppointmentsPage() {
   const [searchText, setSearchText] = useState(() => params.get("q") ?? "");
   const [search, setSearch] = useState(() => params.get("q") ?? "");
   const [range, setRange] = useState({ from: "", to: "" });
+  // The server orders by when the booking was made ("latest") or by appointment time.
+  const [sort, setSort] = useState("latest");
   const [selectedId, setSelectedId] = useState(null);
   const [noShowOpen, setNoShowOpen] = useState(false);
   const [cancelTargetId, setCancelTargetId] = useState(null);
@@ -95,12 +117,13 @@ export default function AdminAppointmentsPage() {
       to: range.to || undefined,
       limit: appointmentsPagination.limit,
       offset,
+      sort: sort === "time" ? "starts" : "latest",
     }),
-    [appointmentsFilter.status, search, range, appointmentsPagination.limit]
+    [appointmentsFilter.status, search, range, appointmentsPagination.limit, sort]
   );
 
   useEffect(() => {
-    dispatch(setAppointmentsQuery({ search, from: range.from, to: range.to }));
+    dispatch(setAppointmentsQuery({ search, from: range.from, to: range.to, sort: sort === "time" ? "starts" : "latest" }));
     void dispatch(fetchAdminBookings(query(0)));
   }, [dispatch, query, search, range]);
 
@@ -175,7 +198,7 @@ export default function AdminAppointmentsPage() {
       },
       { key: "when", header: "When", secondary: true, cell: (b) => <span className="whitespace-nowrap tabular-nums">{dayTimeOf(b.startsAt)}</span> },
       { key: "service", header: "Service", hideOnMobile: true, cell: (b) => <span className="line-clamp-1">{b.service}</span> },
-      { key: "stylist", header: "Stylist", cell: (b) => <span className="truncate">{b.stylistName ?? "Unassigned"}</span> },
+      { key: "stylist", header: "Stylist", cell: (b) => <span className={cn("truncate", !b.stylistName && "font-semibold text-ink-warning")}>{b.stylistName ?? "No stylist yet"}</span> },
       { key: "amount", header: "Payable", align: "right", cell: (b) => <span className="font-semibold tabular-nums">{money(b.payableAmount)}</span> },
       { key: "status", header: "Status", trailing: true, cell: (b) => <StatusChip status={b.status} booking={b} size="sm" /> },
     ],
@@ -183,10 +206,18 @@ export default function AdminAppointmentsPage() {
   );
 
   return (
-    <AdminLayout pageTitle="Bookings" description="Every booking, live">
+    <AdminLayout
+      pageTitle="Bookings"
+      description="Every booking, live"
+      actions={
+        <ButtonLoadingMorph variant="outline" icon={DownloadSimple} disabled={!appointments.length} onClick={() => exportBookingsCsv(appointments)}>
+          Export
+        </ButtonLoadingMorph>
+      }
+    >
       <div className="space-y-4">
         {/* Filters */}
-        <div className="space-y-3 rounded-card border border-border/60 bg-card p-3 shadow-soft sm:p-4">
+        <div className="surface-card space-y-3 rounded-card p-3 sm:p-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <label className="relative block min-w-0 flex-1">
               <span className="sr-only">Search customer or service</span>
@@ -195,12 +226,12 @@ export default function AdminAppointmentsPage() {
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 placeholder="Customer or service"
-                className="h-11 w-full rounded-control bg-muted/60 pr-10 pl-10 text-sm ring-1 ring-inset ring-transparent outline-none transition-shadow placeholder:text-ink-neutral focus-visible:ring-2 focus-visible:ring-portal"
+                className="surface-well h-11 w-full rounded-full pr-10 pl-10 text-sm ring-1 ring-inset ring-transparent outline-none transition-shadow placeholder:text-ink-neutral focus-visible:ring-2 focus-visible:ring-portal"
               />
               <AnimatePresence>
                 {searchText ? (
                   <motion.button initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} type="button" aria-label="Clear search" onClick={() => setSearchText("")} className="tap absolute top-1/2 right-3 grid size-6 -translate-y-1/2 place-items-center rounded-full bg-muted">
-                    <X className="size-3.5" aria-hidden />
+                    <X className="size-3.5" weight="bold" aria-hidden />
                   </motion.button>
                 ) : null}
               </AnimatePresence>
@@ -216,9 +247,20 @@ export default function AdminAppointmentsPage() {
               </AnimatePresence>
             </div>
           </div>
-          <div className="flex items-center justify-between gap-3">
-            <FilterTabs label="Booking status" options={STATUS_TABS} value={appointmentsFilter.status} onChange={(s) => dispatch(setAppointmentsStatusFilter(s))} className="min-w-0" />
-            <span className="hidden shrink-0 text-caption font-semibold text-ink-neutral tabular-nums sm:block">{total} total</span>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <div className="no-scrollbar -mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0"><FilterTabs label="Booking status" options={STATUS_TABS} value={appointmentsFilter.status} onChange={(s) => dispatch(setAppointmentsStatusFilter(s))} className="w-max" /></div>
+            <div className="flex shrink-0 items-center gap-3">
+              <span className="hidden text-caption font-semibold text-ink-neutral tabular-nums lg:block">{total} total</span>
+              <FilterTabs
+                label="Sort bookings"
+                options={[
+                  { value: "latest", label: "Recently booked" },
+                  { value: "time", label: "By time" },
+                ]}
+                value={sort}
+                onChange={setSort}
+              />
+            </div>
           </div>
         </div>
 
@@ -308,7 +350,7 @@ export default function AdminAppointmentsPage() {
                     <Icon className="size-4" aria-hidden />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-micro font-semibold uppercase text-ink-neutral">{label}</span>
+                    <span className="block text-micro font-semibold text-ink-neutral">{label}</span>
                     {href ? (
                       <a href={href} className="block truncate text-sm font-semibold text-portal hover:underline">
                         {value}

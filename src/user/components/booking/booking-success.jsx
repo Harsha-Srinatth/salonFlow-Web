@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
-import { CalendarCheck2, CalendarPlus, Clock, Gift, Scissors, Share2, UserRound } from "lucide-react";
+import { CalendarCheck as CalendarCheck2, CalendarPlus, Clock, Gift, Scissors, ShareNetwork as Share2, UserCircle as UserRound } from "@phosphor-icons/react";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { fireConfetti } from "@/components/motion/confetti-burst";
@@ -30,7 +30,7 @@ export function BookingSuccess({ booked, onBookAnother, onInvite, canInvite }) {
 
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center gap-5 py-4 text-center">
-      <div ref={ref} className="aurora grain relative isolate grid w-full place-items-center overflow-hidden rounded-card bg-card px-6 pt-10 pb-8 ring-1 ring-inset ring-border/60">
+      <div ref={ref} className="aurora surface-card relative isolate grid w-full place-items-center overflow-hidden rounded-card px-6 pt-10 pb-8">
         <SuccessBurst size={96} label="Booking confirmed" className="relative z-[2]" />
         <motion.h2 {...item(0)} className="relative z-[2] mt-4 font-display text-display-lg font-bold">
           You're booked
@@ -38,7 +38,7 @@ export function BookingSuccess({ booked, onBookAnother, onInvite, canInvite }) {
         {booked.startsAt ? (
           <motion.p {...item(1)} className="relative z-[2] mt-2 flex items-center gap-2 font-semibold">
             <Clock className="size-4 text-portal" aria-hidden />
-            {salonRelativeDayLabel(salonDateOf(booked.startsAt))} · {salonTimeLabel(booked.startsAt)}
+            {salonRelativeDayLabel(salonDateOf(booked.startsAt))}, {salonTimeLabel(booked.startsAt)}
           </motion.p>
         ) : null}
         {booked.stylist ? (
@@ -49,7 +49,7 @@ export function BookingSuccess({ booked, onBookAnother, onInvite, canInvite }) {
       </div>
 
       {booked.services?.length ? (
-        <motion.ul {...item(3)} className="w-full space-y-2 rounded-card bg-card p-4 text-left ring-1 ring-inset ring-border/60">
+        <motion.ul {...item(3)} className="w-full space-y-2 surface-card rounded-card p-4 text-left">
           {booked.services.map((name) => (
             <li key={name} className="flex items-center gap-2.5 text-sm font-medium">
               <span className="grid size-8 place-items-center rounded-xl bg-portal/12 text-portal">
@@ -82,10 +82,10 @@ export function BookingSuccess({ booked, onBookAnother, onInvite, canInvite }) {
       ) : null}
 
       <motion.div {...item(5)} className="grid w-full gap-3 sm:grid-cols-2">
-        <Link to="/user-dashboard/booking-history" className="inline-flex h-12 items-center justify-center gap-2 rounded-control bg-portal font-semibold text-portal-foreground shadow-glow">
+        <Link to="/user-dashboard/booking-history" className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-portal font-semibold text-portal-foreground shadow-glow">
           <CalendarCheck2 className="size-5" aria-hidden /> My bookings
         </Link>
-        <button type="button" onClick={onBookAnother} className="inline-flex h-12 items-center justify-center gap-2 rounded-control bg-secondary font-semibold">
+        <button type="button" onClick={onBookAnother} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-secondary font-semibold">
           <CalendarPlus className="size-5" aria-hidden /> Book another
         </button>
       </motion.div>

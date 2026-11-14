@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRight, Crown, Gift, Percent, RefreshCw } from "lucide-react";
+import { ArrowRight, Crown, Gift, Percent, ArrowsClockwise as RefreshCw } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
@@ -41,13 +41,13 @@ export default function UserOffersPage() {
   const combos = offers?.combos ?? [];
   const hasAny = Boolean(globalDiscount) || serviceOffers.length || membershipOffers.length || combos.length;
   const bookCta = (
-    <Link to="/user-dashboard/appointments" className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-control bg-portal px-4 text-sm font-semibold text-portal-foreground shadow-soft">
+    <Link to="/user-dashboard/appointments" className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-portal px-5 text-sm font-semibold text-portal-foreground shadow-soft">
       Book <ArrowRight className="size-4" aria-hidden />
     </Link>
   );
 
   return (
-    <UserLayout pageTitle="Offers" actions={<IconButton icon={RefreshCw} label="Refresh" className="hidden sm:inline-grid" onClick={() => void load()} />}>
+    <UserLayout pageTitle="Offers" subtitle="Deals, combos and member prices" actions={<IconButton icon={RefreshCw} label="Refresh" className="hidden sm:inline-grid" onClick={() => void load()} />}>
       <PullToRefresh onRefresh={load}>
         {offersLoading && !offers ? (
           <div className="grid gap-4 md:grid-cols-2" aria-label="Loading offers">
@@ -58,12 +58,12 @@ export default function UserOffersPage() {
         ) : failed && !offers ? (
           <ErrorState title="Couldn't load offers" onRetry={load} />
         ) : !hasAny ? (
-          <EmptyState illustration="gift" title="No offers right now" description="New deals show up here." action={bookCta} />
+          <EmptyState illustration="gift" title="No offers right now" description="New deals and combos show up here first." action={bookCta} className="surface-card" />
         ) : (
           <Stagger className="space-y-8">
             {globalDiscount ? (
               <StaggerItem>
-                <GlobalDiscountCard discount={globalDiscount} action={bookCta} />
+                <GlobalDiscountCard hero discount={globalDiscount} action={<Link to="/user-dashboard/appointments" className="inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full bg-white px-6 text-sm font-semibold text-[hsl(var(--lacquer-base))]">Book now <ArrowRight className="size-4" aria-hidden /></Link>} />
               </StaggerItem>
             ) : null}
             {combos.length ? (

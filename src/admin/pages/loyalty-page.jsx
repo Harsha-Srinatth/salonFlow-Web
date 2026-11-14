@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Ban, Check, Coins, Gift, Pencil, Plus, Save, Search, Settings2, ShieldAlert, ShieldCheck, Sparkles, Trash2, Trophy, Undo2, Users } from "lucide-react";
+import { Prohibit as Ban, Check, Gift, PencilSimple as Pencil, Plus, FloppyDisk as Save, MagnifyingGlass as Search, ShieldWarning as ShieldAlert, ShieldCheck, Sparkle as Sparkles, Trash as Trash2, Trophy, ArrowUUpLeft as Undo2, UsersThree as Users } from "@phosphor-icons/react";
+import { Coins, Settings2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatedTabBar, ButtonLoadingMorph, ConfirmSheet, ErrorState, FloatingLabelInput, IconButton, StatCard, StatusChip, TONE_CLASSES, useAsyncAction } from "@/components/kit";
 import { SkeletonList, interaction, spring } from "@/components/motion";
@@ -277,7 +278,7 @@ export default function AdminLoyaltyPage() {
       <div className={cn("space-y-5", settingsDirty && "pb-28")}>
         <ErrorBanner message={referrals.length ? loadError : ""} onRetry={loadOverview} />
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="stat-strip grid-cols-2 lg:grid-cols-4">
           <StatCard icon={Users} label="Referrals" value={summary.totalReferrals} tone="primary" loading={firstLoad} />
           <StatCard icon={Trophy} label="Rewarded" value={summary.rewardedReferrals} tone="gold" loading={firstLoad} />
           <StatCard icon={ShieldAlert} label="To review" value={summary.needsReviewCount} tone={summary.needsReviewCount ? "warning" : "neutral"} loading={firstLoad} />
@@ -340,7 +341,7 @@ export default function AdminLoyaltyPage() {
                   ) : (
                     <EmptyState compact illustration="sparkle" title="Nothing to review" description="Risky referrals land here." />
                   )}
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="stat-strip grid-cols-3">
                     <StatCard icon={Sparkles} label="Cooling" value={summary.coolingReferrals} tone="info" />
                     <StatCard icon={Users} label="Pending" value={summary.pendingReferrals} tone="warning" />
                     <StatCard icon={Ban} label="Rejected" value={summary.rejectedReferrals} tone="destructive" />
@@ -507,7 +508,7 @@ export default function AdminLoyaltyPage() {
                 return (
                   <li key={service.id}>
                     <button type="button" role="radio" aria-checked={on} onClick={() => setCardForm({ ...cardForm, serviceId: service.id })} className={cn("flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors", on ? "bg-portal text-portal-foreground" : "hover:bg-muted")}>
-                      {on ? <Check className="size-4 shrink-0" aria-hidden /> : <Icon className="size-4 shrink-0 text-ink-neutral" aria-hidden />}
+                      {on ? <Check className="size-4 shrink-0" weight="bold" aria-hidden /> : <Icon className="size-4 shrink-0 text-ink-neutral" aria-hidden />}
                       <span className="min-w-0 flex-1 truncate font-semibold">{service.name}</span>
                       <span className={cn("shrink-0 text-caption tabular-nums", on ? "opacity-90" : "text-ink-neutral")}>{inr(service.basePrice)}</span>
                     </button>
