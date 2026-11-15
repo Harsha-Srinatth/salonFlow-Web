@@ -19,7 +19,7 @@ export function NextArrivals({ queue, nowMs, limit = 4, stacked = false }) {
         <h2 className="section-title">Next arrivals</h2>
         <span className="text-caption font-semibold text-ink-neutral tabular-nums">{next.length} soon</span>
       </header>
-      <ol className={cn("grid gap-2", !stacked && "sm:grid-cols-2")}>
+      <ol className={cn("grid grid-cols-1 gap-2 [&>*]:min-w-0", !stacked && "sm:grid-cols-2")}>
         <AnimatePresence mode="popLayout" initial={false}>
           {next.map((b, i) => {
             const mins = minutesUntil(b.startsAt, nowMs);

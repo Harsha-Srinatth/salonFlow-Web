@@ -117,14 +117,14 @@ function ComparePlans({ plans }) {
     <section aria-label="Compare plans">
       <SectionHeading title="Compare plans" />
       <div className="surface-card overflow-x-auto rounded-card">
-        <table className="w-full min-w-[34rem] text-sm">
+        <table className="w-full table-fixed text-sm">
           <thead>
             <tr className="border-b border-border/60">
-              <th scope="col" className="p-4 text-left font-semibold text-ink-neutral">
+              <th scope="col" className="p-3 text-left font-semibold text-ink-neutral sm:p-4">
                 Benefit
               </th>
               {plans.map((p) => (
-                <th key={p.segment} scope="col" className="w-28 px-2 py-4 text-center font-display text-base">
+                <th key={p.segment} scope="col" className="w-[3.75rem] px-1 py-4 text-center font-display text-[0.875rem] sm:w-28 sm:px-2 sm:text-base">
                   {shortName(p.name)}
                 </th>
               ))}
@@ -133,11 +133,11 @@ function ComparePlans({ plans }) {
           <tbody>
             {rows.map((row) => (
               <tr key={row.label} className="border-b border-border/40 last:border-0">
-                <th scope="row" className="p-4 text-left font-medium">
+                <th scope="row" className="p-3 text-left text-[0.8125rem] font-medium sm:p-4 sm:text-sm">
                   {row.label}
                 </th>
                 {plans.map((p, tier) => (
-                  <td key={p.segment} className="px-2 py-4 text-center">
+                  <td key={p.segment} className="px-1 py-3 text-center sm:px-2 sm:py-4">
                     {tier >= row.from ? (
                       <Check className="mx-auto size-5 text-ink-success" weight="bold" aria-label="Included" />
                     ) : (

@@ -819,6 +819,12 @@
   overflow: hidden;
   font-family: var(--font-sans);
 }
+/* Phones: a toast spans the screen between the toaster's 12px side offsets (its default 356px
+   overflowed 320-360px screens). */
+@media (max-width: 600px) {
+  [data-sonner-toaster] { left: 12px !important; right: 12px !important; width: auto !important; }
+  [data-sonner-toast].kit-toast { width: 100%; }
+}
 [data-sonner-toast].kit-toast [data-icon] {
   width: 2.25rem;
   height: 2.25rem;

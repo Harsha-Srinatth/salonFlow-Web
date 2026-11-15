@@ -62,9 +62,9 @@ function BirthdayPicker({ value, onChange, disabled }) {
     const parts = { y, m, d, [part]: next };
     onChange(parts.y && parts.m && parts.d ? `${parts.y}-${parts.m}-${parts.d}` : `${parts.y || ""}-${parts.m || ""}-${parts.d || ""}`);
   };
-  const cls = "surface-well h-12 w-full min-w-0 rounded-full px-4 text-[0.9375rem] font-medium outline-none focus-visible:ring-2 focus-visible:ring-portal disabled:opacity-60";
+  const cls = "surface-well h-12 w-full min-w-0 rounded-full pr-1 pl-3 text-sm font-medium sm:px-4 sm:text-[0.9375rem] outline-none focus-visible:ring-2 focus-visible:ring-portal disabled:opacity-60";
   return (
-    <fieldset className="grid grid-cols-[1fr_1.15fr_1.35fr] gap-2" disabled={disabled}>
+    <fieldset className="grid grid-cols-[0.9fr_1.25fr_1.2fr] gap-1.5 sm:gap-2" disabled={disabled}>
       <legend className="sr-only">Date of birth</legend>
       <select aria-label="Day" value={d || ""} onChange={(e) => update("d", e.target.value)} className={cls}>
         <option value="">Day</option>
@@ -174,14 +174,14 @@ export function ProfileCompletionPromptsView({ appUser, saving = false, onSave, 
       size="sm"
       footer={
         <div className="flex items-center justify-end gap-2">
-          <button type="button" disabled={saving} onClick={onDismiss} className="h-12 rounded-full px-5 text-sm font-semibold text-ink-neutral hover:bg-muted disabled:opacity-50">
+          <button type="button" disabled={saving} onClick={onDismiss} className="h-12 shrink-0 rounded-full px-3 text-sm font-semibold whitespace-nowrap text-ink-neutral hover:bg-muted disabled:opacity-50 sm:px-5">
             Maybe later
           </button>
           <button
             type="button"
             disabled={saving || !valid}
             onClick={() => void onSave({ dateOfBirth: dobDraft })}
-            className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-portal px-6 text-sm font-semibold text-portal-foreground shadow-soft transition-opacity disabled:opacity-45 sm:flex-none"
+            className="inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-portal px-4 text-sm font-semibold whitespace-nowrap text-portal-foreground sm:px-6 shadow-soft transition-opacity disabled:opacity-45 sm:flex-none"
           >
             {saving ? <BrandDots /> : <Gift className="size-4" aria-hidden />}
             {saving ? "Saving" : "Save birthday"}
