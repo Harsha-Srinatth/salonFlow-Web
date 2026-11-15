@@ -4,7 +4,7 @@ import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/r
 import { Baby, Clock, Images, Layers, Search, Sparkles, User, UserRound, Users, X } from "lucide-react";
 import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
 import { ServicePhotoViewer } from "@/components/services/service-photo-viewer";
-import { serviceImages } from "@/lib/service-details";
+import { imagesForVariant, photoAudience } from "@/lib/service-details";
 import { serviceImageUrl } from "@/lib/service-image";
 import { defaultVariantName, formatRupees, resolveServicePrice, serviceVariants } from "@/lib/service-pricing";
 import { iconForCategory } from "@/lib/service-icons";
@@ -120,18 +120,19 @@ function Segmented({ items, value, onChange, label, layoutGroup }) {
  * One line of the salon menu: a small photo (opens the viewer) or the category icon, the name with
  * duration and offer, the price, and the add control. Shares a layoutId with the details dialog.
  */
-const ServiceRow = memo(function ServiceRow({ service, selected, priced, variant, membershipSegment, hidden, onToggle, onSelectVariant, onOpenDetails, onOpenPhotos, index }) {
+const ServiceRow = memo(function ServiceRow({ service, selected, priced, variant, membershipSegment, audience, hidden, onToggle, onSelectVariant, onOpenDetails, onOpenPhotos, index }) {
   const reduce = useReducedMotion();
   const Icon = iconForCategory(service.category ?? "");
   const variants = serviceVariants(service);
   const view = servicePriceView(service, priced, variant, membershipSegment);
   const hasOffer = view.final < view.original;
   const showMemberHint = view.memberPrice != null && view.memberPrice < view.listPrice && view.price === view.listPrice;
-  const images = serviceImages(service);
+  // The chosen option's photo leads, so switching option switches the thumbnail.
+  const images = imagesForVariant(service, view.variant?.name, audience);
   const photoCount = images.length;
-  const [broken, setBroken] = useState(false);
+  const [brokenUrl, setBrokenUrl] = useState("");
   const image = images[0];
-  const showPhoto = Boolean(image) && !broken;
+  const showPhoto = Boolean(image) && brokenUrl !== image;
 
   return (
     <li style={{ "--enter-delay": `${Math.min(index, 10) * 30}ms` }} className="enter-rise -m-1 min-w-0 p-1 [contain-intrinsic-size:auto_96px] [content-visibility:auto]">
@@ -155,7 +156,7 @@ const ServiceRow = memo(function ServiceRow({ service, selected, priced, variant
               alt=""
               loading={index < 8 ? "eager" : "lazy"}
               decoding="async"
-              onError={() => setBroken(true)}
+              onError={() => setBrokenUrl(image)}
               className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
             />
             {photoCount > 1 ? (
@@ -174,7 +175,7 @@ const ServiceRow = memo(function ServiceRow({ service, selected, priced, variant
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <button
             type="button"
-            onClick={() => (onOpenDetails ? onOpenDetails(service.id) : onToggle(service.id, !selected))}
+            onClick={() => (onOpenDetails ? onOpenDetails(service.id, audience) : onToggle(service.id, !selected))}
             aria-label={onOpenDetails ? `${service.name}: view details` : `${selected ? "Remove" : "Add"} ${service.name}`} className="min-w-0 text-left outline-none after:absolute after:inset-0 after:rounded-[20px] after:content-[''] focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50">
             <span className="line-clamp-2 text-[0.9375rem] leading-snug font-semibold">{service.name}</span>
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -397,6 +398,7 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
                     priced={pricedById.get(service.id)}
                     variant={variantFor(service)}
                     membershipSegment={membershipSegment}
+                    audience={photoAudience(service, audience, child)}
                     onSelectVariant={handleSelectVariant}
                     onToggle={handleToggle}
                     onOpenDetails={onOpenDetails}
@@ -422,7 +424,7 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
 
       <ServicePhotoViewer
         open={photoViewer.open && Boolean(viewerService)}
-        images={viewerService ? serviceImages(viewerService) : []}
+        images={viewerService ? imagesForVariant(viewerService, variantFor(viewerService) || defaultVariantName(viewerService), photoAudience(viewerService, audience, child)) : []}
         alt={viewerService?.name ?? ""}
         startIndex={0}
         onClose={closePhotos}

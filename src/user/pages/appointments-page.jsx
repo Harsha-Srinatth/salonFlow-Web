@@ -157,8 +157,11 @@ export default function UserAppointmentsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const detailsServiceId = searchParams.get("service");
+  // Whose photos the details show: the audience filter that was active on the card that opened them.
+  const [detailsAudience, setDetailsAudience] = useState(undefined);
   const openServiceDetails = useCallback(
-    (serviceId) => {
+    (serviceId, audience) => {
+      setDetailsAudience(audience);
       setSearchParams(
         (params) => {
           const next = new URLSearchParams(params);
@@ -854,6 +857,7 @@ export default function UserAppointmentsPage() {
         fallbackIcon={detailService ? iconForCategory(detailService.category ?? "") : undefined}
         variant={detailService ? bookingForm.variantSelections?.[detailService.id] : undefined}
         membershipSegment={appUser?.membershipSegment}
+        audience={detailsAudience}
         layoutId={detailService && step === 0 ? `service-card-${detailService.id}` : undefined}
         onToggle={toggleService}
         onSelectVariant={selectVariant}

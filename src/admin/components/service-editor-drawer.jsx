@@ -13,7 +13,7 @@ import { formatMoney } from "@/lib/format";
 import { iconForAudience } from "@/lib/service-icons";
 import { apiJson } from "@/lib/api-json";
 import { cn } from "@/lib/utils";
-import { MAX_GALLERY_IMAGES, SERVICE_DETAIL_LIMITS, SERVICE_DETAIL_SECTIONS } from "@/lib/service-details";
+import { MAX_GALLERY_IMAGES, PHOTO_AUDIENCES, SERVICE_DETAIL_LIMITS, SERVICE_DETAIL_SECTIONS } from "@/lib/service-details";
 import { serviceImageUrl } from "@/lib/service-image";
 import { createAdminServiceAsync, updateAdminServiceAsync, uploadAdminServiceImageAsync } from "@/store/admin-portal-slice";
 
@@ -47,11 +47,26 @@ function readAsDataUri(file) {
 }
 
 function emptyForm() {
-  return { name: "", category: "", gender: "UNISEX", basePrice: "", memberPrice: "", duration: "30", description: "", isActive: true, variants: [], photos: [], details: {} };
+  return { name: "", category: "", gender: "UNISEX", basePrice: "", memberPrice: "", duration: "30", description: "", isActive: true, variants: [], photos: [], photoTags: {}, details: {} };
 }
 
 function formFromService(service) {
   const photos = [service.image, ...(Array.isArray(service.gallery) ? service.gallery : [])].filter((u, i, all) => u && all.indexOf(u) === i);
+  const variants = (Array.isArray(service.variants) ? service.variants : []).map((v) => ({
+    _id: uid(),
+    name: v?.name ?? "",
+    price: `${v?.price ?? ""}`,
+    memberPrice: `${v?.memberPrice ?? ""}`,
+    duration: `${v?.duration ?? ""}`,
+  }));
+  // Tags point at a variant by its row id, so renaming an option keeps its photos.
+  const photoTags = {};
+  for (const url of photos) {
+    const tags = service.photoMeta?.[url];
+    if (!tags) continue;
+    const variantId = variants.find((v) => v.name.trim().toLowerCase() === `${tags.variant ?? ""}`.trim().toLowerCase())?._id ?? "";
+    photoTags[url] = { audience: tags.audience ?? "", variantId };
+  }
   return {
     name: service.name ?? "",
     category: service.category ?? "",
@@ -61,14 +76,9 @@ function formFromService(service) {
     duration: `${service.duration ?? 30}`,
     description: service.description ?? "",
     isActive: service.isActive !== false,
-    variants: (Array.isArray(service.variants) ? service.variants : []).map((v) => ({
-      _id: uid(),
-      name: v?.name ?? "",
-      price: `${v?.price ?? ""}`,
-      memberPrice: `${v?.memberPrice ?? ""}`,
-      duration: `${v?.duration ?? ""}`,
-    })),
+    variants,
     photos,
+    photoTags,
     details: { ...(service.details ?? {}) },
   };
 }
@@ -119,6 +129,9 @@ export function ServiceEditorDrawer({ open, onOpenChange, service, categories = 
     setForm((f) => ({ ...f, [field]: value }));
     setErrors((e) => (e[field] ? { ...e, [field]: undefined } : e));
   };
+
+  const setPhotoTag = (url, field, value) => setForm((f) => ({ ...f, photoTags: { ...f.photoTags, [url]: { audience: "", variantId: "", ...f.photoTags[url], [field]: value } } }));
+  const namedVariants = form.variants.filter((v) => `${v.name}`.trim());
 
   function goto(next) {
     setDir(next > step ? 1 : -1);
@@ -195,6 +208,12 @@ export function ServiceEditorDrawer({ open, onOpenChange, service, categories = 
   async function save() {
     if (!validate()) throw new Error("invalid");
     const [cover = "", ...gallery] = form.photos;
+    const photoMeta = {};
+    for (const url of form.photos) {
+      const tags = form.photoTags[url];
+      const variant = form.variants.find((v) => v._id === tags?.variantId)?.name.trim() ?? "";
+      if (tags?.audience || variant) photoMeta[url] = { ...(tags.audience ? { audience: tags.audience } : {}), ...(variant ? { variant } : {}) };
+    }
     const payload = {
       name: form.name.trim(),
       category: form.category.trim(),
@@ -205,6 +224,7 @@ export function ServiceEditorDrawer({ open, onOpenChange, service, categories = 
       description: form.description,
       image: cover,
       gallery,
+      photoMeta,
       details: form.details,
       variants: form.variants.filter((v) => `${v.name}`.trim()).map(({ _id, ...v }) => v),
       isActive: form.isActive,
@@ -347,6 +367,17 @@ export function ServiceEditorDrawer({ open, onOpenChange, service, categories = 
                             </div>
                             <IconButton icon={Trash2} label="Remove variant" variant="ghost" className="text-ink-destructive" onClick={() => set("variants", form.variants.filter((_, i) => i !== index))} />
                           </div>
+                          {(() => {
+                            const own = form.photos.filter((url) => form.photoTags[url]?.variantId === variant._id);
+                            return (
+                              <div className="mt-2 flex items-center gap-1.5 pl-5 text-caption text-ink-neutral">
+                                {own.map((url) => (
+                                  <img key={url} src={serviceImageUrl(url, 96)} alt="" loading="lazy" className="size-9 rounded-lg object-cover ring-1 ring-inset ring-border/60" />
+                                ))}
+                                <span>{own.length ? `${own.length} photo${own.length === 1 ? "" : "s"} for this option` : "No photo yet: assign one in the Photos step"}</span>
+                              </div>
+                            );
+                          })()}
                         </Reorder.Item>
                       ))}
                     </AnimatePresence>
@@ -410,6 +441,40 @@ export function ServiceEditorDrawer({ open, onOpenChange, service, categories = 
                     </p>
                   )}
                 </Section>
+
+                {form.photos.length ? (
+                  <Section title="Who each photo is for" hint="Customers see photos for their audience, and each option shows its own photo.">
+                    <ul className="space-y-2">
+                      {form.photos.map((url, index) => {
+                        const tags = form.photoTags[url] ?? { audience: "", variantId: "" };
+                        return (
+                          <li key={url} className="flex items-center gap-3 rounded-2xl bg-muted/50 p-2 ring-1 ring-inset ring-border/60">
+                            <img src={serviceImageUrl(url, 160)} alt={`Photo ${index + 1}`} loading="lazy" className="size-14 shrink-0 rounded-xl object-cover" />
+                            <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">
+                              <label className="min-w-0 text-micro font-semibold text-ink-neutral">
+                                Shown to
+                                <select value={tags.audience} onChange={(e) => setPhotoTag(url, "audience", e.target.value)} className="mt-0.5 block h-9 w-full min-w-0 rounded-control bg-card px-2 text-caption font-semibold text-foreground ring-1 ring-inset ring-border outline-none focus-visible:ring-2 focus-visible:ring-portal">
+                                  {PHOTO_AUDIENCES.map(([value, label]) => (
+                                    <option key={value} value={value}>{label}</option>
+                                  ))}
+                                </select>
+                              </label>
+                              <label className="min-w-0 text-micro font-semibold text-ink-neutral">
+                                Option
+                                <select value={namedVariants.some((v) => v._id === tags.variantId) ? tags.variantId : ""} disabled={!namedVariants.length} onChange={(e) => setPhotoTag(url, "variantId", e.target.value)} className="mt-0.5 block h-9 w-full min-w-0 rounded-control bg-card px-2 text-caption font-semibold text-foreground ring-1 ring-inset ring-border outline-none focus-visible:ring-2 focus-visible:ring-portal disabled:opacity-60">
+                                  <option value="">{namedVariants.length ? "All options" : "No options on this service"}</option>
+                                  {namedVariants.map((v) => (
+                                    <option key={v._id} value={v._id}>{v.name}</option>
+                                  ))}
+                                </select>
+                              </label>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </Section>
+                ) : null}
 
                 <Section
                   title="Details"

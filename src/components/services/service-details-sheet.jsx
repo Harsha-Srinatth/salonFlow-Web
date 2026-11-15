@@ -3,7 +3,8 @@
 import { motion, useReducedMotion } from "motion/react";
 import { Clock, Crown, Tag, Users } from "lucide-react";
 import { ServicePhotoCarousel } from "@/components/services/service-photo-carousel";
-import { SERVICE_DETAIL_SECTIONS, sectionBlocks, serviceImages } from "@/lib/service-details";
+import { SERVICE_DETAIL_SECTIONS, imagesForVariant, photoAudience, sectionBlocks, variantImages } from "@/lib/service-details";
+import { serviceImageUrl } from "@/lib/service-image";
 import { AUDIENCE_LABEL, formatRupees, resolveServicePrice, serviceVariants } from "@/lib/service-pricing";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
@@ -49,11 +50,13 @@ function Pill({ icon: Icon, children, className }) {
   );
 }
 
-function DetailsBody({ service, priced, fallbackIcon, variant, membershipSegment, onSelectVariant }) {
+function DetailsBody({ service, priced, fallbackIcon, variant, membershipSegment, photosFor, onSelectVariant }) {
   const reduce = useReducedMotion();
-  const images = serviceImages(service);
   const variants = serviceVariants(service);
   const resolved = resolveServicePrice(service, variant, membershipSegment);
+  const viewer = photosFor ?? photoAudience(service);
+  // The chosen option's photos lead; the carousel restarts on them when the option changes.
+  const images = imagesForVariant(service, resolved.variant?.name, viewer);
   const percent = Number(priced?.appliedPercent) > 0 ? Number(priced.appliedPercent) : 0;
   const final = Math.max(0, Math.round(resolved.price * (1 - percent / 100) * 100) / 100);
   const sections = SERVICE_DETAIL_SECTIONS.filter((section) => `${service.details?.[section.key] ?? ""}`.trim());
@@ -63,7 +66,7 @@ function DetailsBody({ service, priced, fallbackIcon, variant, membershipSegment
   return (
     <div className="space-y-6">
       <div className="-mx-5 overflow-hidden sm:-mx-6">
-        <ServicePhotoCarousel images={images} alt={service.name} fallbackIcon={fallbackIcon} />
+        <ServicePhotoCarousel key={resolved.variant?.name ?? "all"} images={images} alt={resolved.variant ? `${service.name}, ${resolved.variant.name}` : service.name} fallbackIcon={fallbackIcon} />
       </div>
       <header className="space-y-3">
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -91,6 +94,7 @@ function DetailsBody({ service, priced, fallbackIcon, variant, membershipSegment
             {variants.map((item) => {
               const active = (resolved.variant?.name ?? "") === item.name;
               const price = resolveServicePrice({ ...service, variants: [item] }, item.name, membershipSegment).price;
+              const photo = variantImages(service, item.name, viewer)[0];
               return (
                 <button
                   key={item.name}
@@ -101,10 +105,11 @@ function DetailsBody({ service, priced, fallbackIcon, variant, membershipSegment
                     haptic("tap");
                     onSelectVariant?.(service.id, item.name);
                   }}
-                  className={cn("relative flex items-center justify-between gap-3 rounded-2xl p-3.5 text-left text-sm", active ? "text-foreground" : "bg-muted/60 hover:bg-muted")}
+                  className={cn("relative flex items-center gap-3 rounded-2xl p-3.5 text-left text-sm", photo && "p-2 pr-3.5", active ? "text-foreground" : "bg-muted/60 hover:bg-muted")}
                 >
                   {active ? <motion.span layoutId={`variant-pill-${service.id}`} transition={reduce ? { duration: 0 } : spring.snappy} className="absolute inset-0 rounded-2xl bg-portal/12 ring-2 ring-inset ring-portal" /> : null}
-                  <span className="relative font-semibold">{item.name}</span>
+                  {photo ? <img src={serviceImageUrl(photo, 128, 128)} alt="" loading="lazy" decoding="async" className="relative size-14 shrink-0 rounded-xl object-cover" /> : null}
+                  <span className="relative min-w-0 flex-1 font-semibold">{item.name}</span>
                   <span className="relative flex shrink-0 flex-col items-end">
                     <span className="font-bold tabular-nums">{formatRupees(price)}</span>
                     {item.duration ? <span className="text-micro text-ink-neutral">{item.duration} min</span> : null}
@@ -134,7 +139,7 @@ function DetailsBody({ service, priced, fallbackIcon, variant, membershipSegment
  *
  * `state`: "ready" | "loading" | "missing"
  */
-export function ServiceDetailsSheet({ open, state, service, selected, priced, fallbackIcon, variant, membershipSegment, layoutId, onToggle, onSelectVariant, onClose }) {
+export function ServiceDetailsSheet({ open, state, service, selected, priced, fallbackIcon, variant, membershipSegment, audience, layoutId, onToggle, onSelectVariant, onClose }) {
   const desktop = useMediaQuery("(min-width: 768px)");
   const ready = state === "ready" && service;
   const title = ready ? service.name : state === "loading" ? "Loading service" : "Service unavailable";
@@ -163,7 +168,7 @@ export function ServiceDetailsSheet({ open, state, service, selected, priced, fa
     ) : !ready ? (
       <EmptyState illustration="search" title="Not on the menu" description="Pick another service from the list." compact className="bg-transparent" />
     ) : (
-      <DetailsBody service={service} priced={priced} fallbackIcon={fallbackIcon} variant={variant} membershipSegment={membershipSegment} onSelectVariant={onSelectVariant} />
+      <DetailsBody service={service} priced={priced} fallbackIcon={fallbackIcon} variant={variant} membershipSegment={membershipSegment} photosFor={audience} onSelectVariant={onSelectVariant} />
     );
 
   if (desktop) {
