@@ -26,22 +26,21 @@ export function photo(id, alt) {
   };
 }
 
-/**
- * Service categories for the showcase. There is no public services endpoint, so this is the
- * curated list the landing page already advertised (no prices, no "most popular" claims).
- *
- * Extension point: if a public services API appears, map each service to
- * `{ id, title, label, image?, audience }` where `audience` is the API's WOMEN | MEN | UNISEX |
- * BOY | GIRL value. ServicesSection shows Women / Men / Kids tabs automatically once the data
- * contains more than one audience, and hides them otherwise (as now).
- */
+const galleryPhoto = (asset, alt) => {
+  const url = (width) => `https://res.cloudinary.com/dqfykfugz/image/upload/f_auto,q_auto,w_${width}/sahasra/services/generated/${asset}`;
+  return { src: url(640), srcSet: [420, 640, 900].map((width) => `${url(width)} ${width}w`).join(", "), alt, width: 1448, height: 1086 };
+};
+
 export const SERVICE_CATEGORIES = [
-  { id: "hair", title: "Haircut & styling", label: "Cuts, styling, blow-dry", image: photo("1319460", "Salon scissors on a rack") },
-  { id: "colour", title: "Colour & highlights", label: "Global colour, highlights, care", image: photo("3993320", "Stylist applying hair colour") },
-  { id: "skin", title: "Facial & skin care", label: "Cleanups and facials", image: photo("3738348", "Face mask being applied with a brush") },
-  { id: "spa", title: "Spa & relaxation", label: "Massage and hair spa", image: photo("3997989", "Relaxing face massage") },
-  { id: "beard", title: "Beard & grooming", label: "Shave, beard, trim", image: photo("1570807", "Barber trimming a man's hair") },
-  { id: "bridal", title: "Bridal & occasions", label: "Makeup and packages", image: photo("3065209", "Styled curls for an occasion") },
-].map((item) => ({ ...item, icon: iconForCategory(item.title) }));
+  {"id": "cuts", "title": "Haircuts & styling", "audience": "UNISEX", "asset": "layer-trim-149cd6b01d46.webp", "alt": "Soft graduated layers in dark hair"},
+  {"id": "colour", "title": "Colour & highlights", "audience": "UNISEX", "asset": "streak-small-15cbf3b71399.webp", "alt": "Warm caramel ribbons through dark hair"},
+  {"id": "skin", "title": "Facial & skin care", "audience": "UNISEX", "asset": "omg-charcoal-cd8a8e82f097.webp", "alt": "A stylist applies a charcoal facial mask"},
+  {"id": "spa", "title": "Spa & relaxation", "audience": "UNISEX", "asset": "reflexology-neck-shoulder-5e08be5c7bf8.webp", "alt": "A therapist works on the neck and shoulder"},
+  {"id": "beard", "title": "Beard & grooming", "audience": "MEN", "asset": "beard-coloring-bd856b4f1d14.webp", "alt": "A stylist brushes tint onto a beard"},
+  {"id": "bridal", "title": "Bridal makeup", "audience": "WOMEN", "asset": "picture-perfect-hd-air-brush-b974416e346e.webp", "alt": "A makeup artist applies bridal makeup with an airbrush"},
+  {"id": "nails", "title": "Nail art", "audience": "UNISEX", "asset": "nail-art-fingers-eadceb166628.webp", "alt": "Burgundy floral nail art"},
+  {"id": "kids", "title": "Kids? haircuts", "audience": "BOY", "asset": "boy-hair-cut-c391e0567a2b.webp", "alt": "A boy with a neatly finished side-part haircut"},
+  {"id": "kids-fringe", "title": "Kids? fringe cuts", "audience": "GIRL", "asset": "kids-cut-fringe-cut-745cae95dac9.webp", "alt": "A girl with a neatly trimmed fringe"},
+].map(({ asset, alt, ...item }) => ({ ...item, image: galleryPhoto(asset, alt), icon: iconForCategory(item.title) }));
 
 export const HERO_PHOTO = photo("3065171", "Salon chair in a calm, bright salon");

@@ -1,18 +1,13 @@
 import { motion, useReducedMotion } from "motion/react";
-import { ArrowRight, ArrowUpRight, Baby, LayoutGrid, MoveRight, Scissors, User, UserRound } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, ArrowUpRight, Baby, ChevronLeft, ChevronRight, LayoutGrid, Scissors, User, UserRound } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { cn } from "@/lib/utils";
-import { ease, interaction, prefersReducedMotion, spring, stagger } from "@/components/motion/presets";
-import { loadGsap } from "@/components/motion/lazy-landing";
+import { ease, interaction, spring, stagger } from "@/components/motion/presets";
 import { AnimatedTabBar } from "@/components/kit/animated-tab-bar";
 import { SectionHeading } from "./section-heading";
 import { LandingPhoto } from "./LandingPhoto";
 import { BOOK_HREF, SERVICE_CATEGORIES } from "./landing-data";
 
-const PIN_QUERY = "(min-width: 1024px) and (min-height: 640px) and (prefers-reduced-motion: no-preference)";
-
-/** WOMEN/MEN/UNISEX/BOY/GIRL/CHILDREN → tab groups. Unisex services show under Women and Men. */
 const AUDIENCE_GROUPS = { WOMEN: ["WOMEN"], MEN: ["MEN"], UNISEX: ["WOMEN", "MEN"], BOY: ["KIDS"], GIRL: ["KIDS"], CHILDREN: ["KIDS"], KIDS: ["KIDS"] };
 const AUDIENCE_TABS = [
   { value: "ALL", label: "All", icon: LayoutGrid },
@@ -57,9 +52,6 @@ function ServiceCard({ item, index }) {
       )}
       <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[hsl(222_40%_6%/0.85)] via-[hsl(222_40%_6%/0.15)] to-transparent" />
 
-      <span aria-hidden className="absolute top-4 left-5 font-display text-sm font-bold text-white/80 tabular-nums">
-        {String(index + 1).padStart(2, "0")}
-      </span>
       <span aria-hidden className="absolute top-3 right-3 grid size-11 place-items-center rounded-full bg-white text-[hsl(222_45%_10%)] shadow-soft transition-transform duration-500 ease-[var(--ease-spring)] group-hover:rotate-45">
         <ArrowUpRight className="size-5" />
       </span>
@@ -69,77 +61,48 @@ function ServiceCard({ item, index }) {
           <Icon className="size-5" aria-hidden />
         </span>
         <h3 className="mt-3 font-display text-title font-bold">{item.title}</h3>
-        <p className="mt-1 text-caption text-white/85">{item.label}</p>
+
       </div>
-      <Link to={BOOK_HREF} aria-label={`Book ${item.title}`} className="absolute inset-0 z-raised rounded-card" />
+      <Link to={BOOK_HREF} aria-label={`Explore services shown in ${item.title}`} className="absolute inset-0 z-raised rounded-card" />
     </motion.li>
   );
 }
 
-/**
- * Services showcase. Desktop: the section pins and the cards travel sideways as you scroll
- * (GSAP ScrollTrigger, lazy). Phones, short screens and reduced motion: a native snap rail.
- */
 export default function ServicesSection({ items = SERVICE_CATEGORIES }) {
-  const pinRef = useRef(null);
   const railRef = useRef(null);
-  const trackRef = useRef(null);
-  const [pinned, setPinned] = useState(false);
+  const reduce = useReducedMotion();
   const [tab, setTab] = useState("ALL");
-
   const showTabs = useMemo(() => new Set(items.flatMap(groupsOf)).size > 1, [items]);
   const shown = showTabs && tab !== "ALL" ? items.filter((item) => groupsOf(item).includes(tab)) : items;
-
-  useEffect(() => {
-    if (!window.matchMedia(PIN_QUERY).matches || prefersReducedMotion()) return undefined;
-    let mm = null;
-    let cancelled = false;
-    loadGsap().then((lib) => {
-      if (!lib || cancelled) return;
-      const { gsap, ScrollTrigger } = lib;
-      mm = gsap.matchMedia();
-      mm.add(PIN_QUERY, () => {
-        setPinned(true);
-        const track = trackRef.current;
-        const distance = () => Math.max(0, track.scrollWidth - railRef.current.clientWidth);
-        const tween = gsap.to(track, {
-          x: () => -distance(),
-          ease: "none",
-          scrollTrigger: { trigger: pinRef.current, start: "top top", end: () => `+=${distance()}`, pin: true, scrub: 0.35, anticipatePin: 1, invalidateOnRefresh: true },
-        });
-        requestAnimationFrame(() => ScrollTrigger.refresh());
-        return () => {
-          tween.scrollTrigger?.kill();
-          tween.kill();
-          gsap.set(track, { clearProps: "transform" });
-          setPinned(false);
-        };
-      });
-    });
-    return () => {
-      cancelled = true;
-      mm?.revert();
-    };
-  }, [shown.length]);
+  const move = (direction) => {
+    const rail = railRef.current;
+    const card = rail?.querySelector("li");
+    if (card) rail.scrollBy({ left: direction * (card.getBoundingClientRect().width + 20), behavior: reduce ? "instant" : "smooth" });
+  };
+  const changeTab = (value) => {
+    setTab(value);
+    railRef.current?.scrollTo({ left: 0, behavior: "instant" });
+  };
 
   return (
     <section id="services" aria-labelledby="services-title" className="relative">
-      <div ref={pinRef} className={cn("flex flex-col justify-center py-20 sm:py-24", pinned && "min-h-dvh pt-28")}>
+      <div className="flex flex-col justify-center py-20 sm:py-24">
         <div className="mx-auto flex w-full max-w-[var(--content-max)] flex-col gap-6 px-[var(--gutter)] lg:flex-row lg:items-end lg:justify-between">
           <SectionHeading id="services-title" icon={Scissors} overline="Services" title="Pick your glow-up" accent={["glow-up"]} sub="Hair, skin, spa and grooming for everyone." align="left" />
-          <p className="hidden items-center gap-2 text-caption font-semibold text-ink-neutral lg:inline-flex">
-            {pinned ? "Keep scrolling" : "Swipe"} <MoveRight className="size-4" aria-hidden />
-          </p>
+          <div className="flex gap-2">
+            <button type="button" aria-label="Previous service photos" onClick={() => move(-1)} className="surface-card grid size-11 place-items-center rounded-full"><ChevronLeft className="size-5" aria-hidden /></button>
+            <button type="button" aria-label="Next service photos" onClick={() => move(1)} className="surface-card grid size-11 place-items-center rounded-full"><ChevronRight className="size-5" aria-hidden /></button>
+          </div>
         </div>
 
         {showTabs ? (
           <div className="mx-auto mt-6 w-full max-w-[var(--content-max)] px-[var(--gutter)]">
-            <AnimatedTabBar items={AUDIENCE_TABS} value={tab} onChange={setTab} label="Who it's for" />
+            <AnimatedTabBar items={AUDIENCE_TABS} value={tab} onChange={changeTab} label="Who it's for" />
           </div>
         ) : null}
 
-        <div ref={railRef} className={cn("mt-10", pinned ? "overflow-hidden" : "no-scrollbar snap-x snap-mandatory overflow-x-auto scroll-px-[var(--gutter)]")}>
-          <ul ref={trackRef} className="flex w-max gap-4 px-[var(--gutter)] pb-4 sm:gap-5 lg:pl-[max(var(--gutter),calc((100vw_-_var(--content-max))_/_2_+_var(--gutter)))]">
+        <div ref={railRef} className="no-scrollbar mt-8 snap-x snap-mandatory overflow-x-auto scroll-px-[var(--gutter)]" tabIndex={0} role="region" aria-label="Service photo gallery">
+          <motion.ul key={tab} initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="flex w-max gap-4 px-[var(--gutter)] pb-4 sm:gap-5 lg:pl-[max(var(--gutter),calc((100vw_-_var(--content-max))_/_2_+_var(--gutter)))]">
             {shown.map((item, i) => (
               <ServiceCard key={item.id} item={item} index={i} />
             ))}
@@ -152,7 +115,7 @@ export default function ServicesSection({ items = SERVICE_CATEGORIES }) {
                 <span className="text-caption text-ink-neutral">Prices &amp; times in the app</span>
               </Link>
             </li>
-          </ul>
+          </motion.ul>
         </div>
       </div>
     </section>

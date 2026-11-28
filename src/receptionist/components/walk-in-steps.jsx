@@ -214,6 +214,7 @@ export function ServicesStep({ services, servicesLoading, servicesError, offers,
         pricedServices={offers?.pricedServices}
         variantSelections={form.variantSelections}
         membershipSegment={membershipSegment}
+        includeShared
         defaultAudience={AUDIENCE_FOR_GENDER[form.customerGender] ?? "ALL"}
         onToggle={onToggleService}
         onSelectVariant={onSelectVariant}

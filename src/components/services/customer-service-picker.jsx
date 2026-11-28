@@ -27,6 +27,7 @@ const AUDIENCES = [
   { value: "ALL", label: "All", icon: Users },
   { value: "WOMEN", label: "Women", icon: UserRound },
   { value: "MEN", label: "Men", icon: User },
+  { value: "UNISEX", label: "Unisex", icon: Users },
   { value: "CHILDREN", label: "Kids", icon: Baby },
 ];
 const CHILD_FILTERS = [
@@ -43,11 +44,12 @@ const titleCase = (value) =>
     .replace(/(^|[\s&(/-])([a-z])/g, (_, lead, char) => `${lead}${char.toUpperCase()}`)
     .replace(/'S\b/g, "'s");
 
-/** Women/Men include unisex services; Kids = anything for a boy or girl, plus kids services for both. */
-function matchesAudience(service, audience, child) {
+/** Kids combine child-specific and shared kids services. Reception can include shared adult services. */
+function matchesAudience(service, audience, child, includeShared = false) {
   const value = normalize(service.gender, "UNISEX");
   if (audience === "ALL") return true;
-  if (audience !== "CHILDREN") return value === audience || (value === "UNISEX" && normalize(service.category, "GENERAL") !== KIDS_CATEGORY);
+  if (audience === "UNISEX") return value === "UNISEX" && normalize(service.category, "GENERAL") !== KIDS_CATEGORY;
+  if (audience !== "CHILDREN") return value === audience || (includeShared && matchesAudience(service, "UNISEX", child));
   const forBothKids = normalize(service.category, "GENERAL") === KIDS_CATEGORY && value === "UNISEX";
   if (child === "BOY") return value === "BOY" || forBothKids;
   if (child === "GIRL") return value === "GIRL" || forBothKids;
@@ -80,7 +82,7 @@ function FilterChip({ active, onClick, icon: Icon, children, layoutGroup }) {
       )}
     >
       {active ? <motion.span layoutId={`${layoutGroup}-pill`} className="absolute inset-0 rounded-full bg-portal" transition={reduce ? { duration: 0 } : spring.snappy} /> : null}
-      {Icon ? <Icon className="relative size-4" aria-hidden /> : null}
+      {Icon ? <Icon className="relative hidden size-4 sm:block" aria-hidden /> : null}
       <span className="relative">{children}</span>
     </button>
   );
@@ -104,10 +106,10 @@ function Segmented({ items, value, onChange, label, layoutGroup }) {
               haptic("tap");
               onChange(item.value);
             }}
-            className={cn("relative flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors sm:px-4", active ? "text-foreground" : "text-ink-neutral hover:text-foreground")}
+            className={cn("relative flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold transition-colors sm:px-4", active ? "text-foreground" : "text-ink-neutral hover:text-foreground")}
           >
             {active ? <motion.span layoutId={`${layoutGroup}-seg`} className="absolute inset-0 rounded-full bg-card shadow-[0_0_0_1px_hsl(var(--hairline)),0_2px_8px_-2px_hsl(var(--shadow-color)/0.18)]" transition={reduce ? { duration: 0 } : spring.snappy} /> : null}
-            {Icon ? <Icon className="relative size-4" aria-hidden /> : null}
+            {Icon ? <Icon className="relative hidden size-4 sm:block" aria-hidden /> : null}
             <span className="relative">{item.label}</span>
           </button>
         );
@@ -216,7 +218,8 @@ const ServiceRow = memo(function ServiceRow({ service, selected, priced, variant
  * add/remove control per card. Cards share a layoutId with the details dialog (desktop) so opening
  * details expands the card in place; `expandedId` hides the source card while it is expanded.
  */
-export function CustomerServicePicker({ services, loading, selectedIds, pricedServices, variantSelections, membershipSegment, expandedId, onToggle, onSelectVariant, onOpenDetails, defaultAudience = "ALL" }) {
+export function CustomerServicePicker({ services, loading, selectedIds, pricedServices, variantSelections, membershipSegment, expandedId, onToggle, onSelectVariant, onOpenDetails, defaultAudience = "ALL", includeShared = false }) {
+  const reduce = useReducedMotion();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("ALL");
   // `defaultAudience` (WOMEN | MEN | ALL): reception presets it from the walk-in's gender.
@@ -234,29 +237,29 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
   const pricedById = useMemo(() => new Map((pricedServices ?? []).map((item) => [item.serviceId, item])), [pricedServices]);
   const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
 
+  const matchingAudience = useMemo(() => services.filter((service) => matchesAudience(service, audience, child, includeShared)), [services, audience, child, includeShared]);
   const categories = useMemo(() => {
     const counts = new Map();
-    for (const service of services) {
+    for (const service of matchingAudience) {
       const key = normalize(service.category, "GENERAL");
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     return [...counts.entries()];
-  }, [services]);
+  }, [matchingAudience]);
 
   // Only offer audience filters the data can answer.
   const audiences = useMemo(() => {
-    const available = AUDIENCES.filter((a) => a.value === "ALL" || services.some((s) => matchesAudience(s, a.value, "ALL")));
+    const available = AUDIENCES.filter((a) => a.value === "ALL" || services.some((s) => matchesAudience(s, a.value, "ALL", includeShared)));
     return available.length > 1 && services.some((s) => s.gender) ? available : [];
-  }, [services]);
+  }, [services, includeShared]);
 
   const visible = useMemo(() => {
     const text = deferredQuery.trim().toLowerCase();
-    return services.filter((service) => {
+    return matchingAudience.filter((service) => {
       if (category !== "ALL" && normalize(service.category, "GENERAL") !== category) return false;
-      if (!matchesAudience(service, audience, child)) return false;
       return !text || `${service.name} ${service.category} ${service.description ?? ""}`.toLowerCase().includes(text);
     });
-  }, [category, child, deferredQuery, audience, services]);
+  }, [category, deferredQuery, matchingAudience]);
 
   // "All" with no search reads as a salon menu: one titled section per category, in catalog order.
   const groups = useMemo(() => {
@@ -328,6 +331,7 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
             onChange={(value) => {
               setAudience(value);
               setChild("ALL");
+              setCategory("ALL");
             }}
           />
         </LayoutGroup>
@@ -339,7 +343,7 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
             <LayoutGroup id="svc-child">
               <div className="flex gap-2" role="group" aria-label="Children's services">
                 {CHILD_FILTERS.map((item) => (
-                  <FilterChip key={item.value} layoutGroup="svc-child" active={child === item.value} onClick={() => setChild(item.value)}>
+                  <FilterChip key={item.value} layoutGroup="svc-child" active={child === item.value} onClick={() => { setChild(item.value); setCategory("ALL"); }}>
                     {item.label}
                   </FilterChip>
                 ))}
@@ -363,6 +367,14 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
           </div>
         </LayoutGroup>
       ) : null}
+
+      {!loading && (
+        <div role="status" aria-live="polite" className="text-sm font-medium text-ink-neutral">
+          <motion.span key={JSON.stringify([audience, child, category, deferredQuery, visible.length])} className="inline-block" initial={reduce ? false : { opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
+            {visible.length} {visible.length === 1 ? "service" : "services"}{audience === "ALL" ? "" : audience === "UNISEX" ? " for all adults" : ` for ${child === "BOY" ? "boys" : child === "GIRL" ? "girls" : audience === "CHILDREN" ? "kids" : audience.toLowerCase()}`}
+          </motion.span>
+        </div>
+      )}
 
       {loading && !services.length ? (
         <ul className="grid gap-2.5 xl:grid-cols-2" aria-label="Loading services">

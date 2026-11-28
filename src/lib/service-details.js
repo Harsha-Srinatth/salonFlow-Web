@@ -23,7 +23,7 @@ export const SERVICE_DETAIL_LIMITS = {
   aftercare: 1500,
 };
 
-export const MAX_GALLERY_IMAGES = 8;
+export const MAX_GALLERY_IMAGES = 13;
 
 /** Photo audience tags (mirror of the backend's PHOTO_AUDIENCES). Untagged = everyone. */
 export const PHOTO_AUDIENCES = [
@@ -66,7 +66,7 @@ export function serviceImages(service, audience = "") {
         );
   if (!audience) return all;
   const suited = all.filter((url) => suitsAudience(photoTags(service, url)?.audience, audience));
-  return suited.length ? suited : all;
+  return suited;
 }
 
 /** Photos tagged for one option of the service, for this audience. */
