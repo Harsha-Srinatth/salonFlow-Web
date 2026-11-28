@@ -14,13 +14,18 @@ import { formatIsoDate, salonDateOf } from "@/lib/salon-date";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { UserLayout } from "../portal/user-layout";
-import { useInvite } from "../portal/user-frame-context";
+import { useCustomerText, useInvite } from "../portal/user-frame-context";
 import { useLoyalty } from "../lib/use-loyalty";
 import { drawRewardCard, fetchRewardVault } from "../lib/user-api";
 import { SectionHeading } from "../components/section-heading";
 
 const money = (n) => formatMoney(n);
 const shortDate = (iso) => (iso ? formatIsoDate(salonDateOf(iso), { day: "numeric", month: "short" }) : "");
+
+function rewardCardForDisplay(card) {
+  if (card.serviceTargetGender !== "UNISEX" || card.serviceImageAudienceChecked) return card;
+  return { ...card, serviceImageUrl: null };
+}
 
 function coolingLabel(coolingUntil) {
   if (!coolingUntil) return null;
@@ -59,6 +64,7 @@ function VoucherCard({ win, index }) {
 }
 
 export default function UserLoyaltyPage() {
+  const text = useCustomerText();
   const { appUser, refresh } = useAuth();
   const isUser = appUser?.role === "USER";
   const openInvite = useInvite();
@@ -68,12 +74,13 @@ export default function UserLoyaltyPage() {
   const [savingGender, setSavingGender] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const [prize, setPrize] = useState(null);
+  const [spinCards, setSpinCards] = useState(null);
   const draw = useAsyncAction({ successMs: 600 });
 
   const loadVault = useCallback(async () => {
     try {
       const data = await fetchRewardVault();
-      setVault({ cards: data.cards ?? [], pendingDraws: data.pendingDraws ?? [], wins: data.wins ?? [], needsGender: Boolean(data.needsGender), loaded: true });
+      setVault({ cards: (data.cards ?? []).map(rewardCardForDisplay), pendingDraws: data.pendingDraws ?? [], wins: data.wins ?? [], needsGender: Boolean(data.needsGender), loaded: true });
     } catch {
       // The vault is a bonus layer on top of wallet/referrals: a failed load shouldn't block the page.
       setVault((v) => ({ ...v, loaded: true }));
@@ -106,7 +113,8 @@ export default function UserLoyaltyPage() {
 
   async function handleDraw() {
     const nextDraw = vault.pendingDraws[0];
-    if (!nextDraw || drawing) return;
+    if (!nextDraw || drawing || !vault.cards.length) return;
+    setSpinCards(vault.cards);
     setDrawing(true);
     setPrize(null);
     setWon(false);
@@ -114,15 +122,17 @@ export default function UserLoyaltyPage() {
     try {
       const landed = new Promise((resolve) => (landedRef.current = resolve));
       const [result] = await Promise.all([drawRewardCard(nextDraw.referralId), new Promise((r) => setTimeout(r, reduce ? 0 : 700))]);
-      setPrize(result.card);
+      setPrize(rewardCardForDisplay(result.card));
       await landed;
       setWon(true);
       notify.reward(`You won ${result.card.serviceName}`, { description: "Saved to your vouchers" });
       await loadVault();
     } catch (err) {
+      setSpinCards(null);
       notify.error("Couldn't draw a reward", { description: err.message });
       throw err;
     } finally {
+      landedRef.current = null;
       setDrawing(false);
     }
   }
@@ -130,6 +140,7 @@ export default function UserLoyaltyPage() {
   const invited = Number(overview?.totalReferred ?? 0);
   const rewarded = Number(overview?.totalRewarded ?? 0);
   const drawsReady = vault.pendingDraws.length;
+  const rewardCards = spinCards ?? vault.cards;
 
   return (
     <UserLayout pageTitle="Rewards" subtitle="Wallet credit, referrals and free-service draws" width="lg" actions={<IconButton icon={RefreshCw} label="Refresh" className="hidden sm:inline-grid" onClick={() => void reloadAll()} />}>
@@ -148,7 +159,7 @@ export default function UserLoyaltyPage() {
               <section className="aurora surface-card flex flex-col justify-between gap-6 overflow-hidden rounded-card p-6" aria-label="Wallet">
                 <div className="relative z-[2]">
                   <p className="flex items-center gap-2 text-caption font-semibold text-ink-neutral">
-                    <Wallet className="size-4" aria-hidden /> Wallet balance
+                    <Wallet className="size-4" aria-hidden /> {text("Wallet balance", "????????? ?????")}
                   </p>
                   <UserNumber value={Number(overview?.walletBalance ?? 0)} money className="mt-2 block font-display text-display-xl leading-none text-portal" />
                   {Number(overview?.pendingCredit ?? 0) > 0 ? (
@@ -190,8 +201,8 @@ export default function UserLoyaltyPage() {
           {/* Reward vault */}
           <section className="surface-card space-y-4 rounded-card p-5 sm:p-6" aria-label="Reward vault">
             <SectionHeading
-              title="Reward vault"
-              note="Each friend's first visit earns one free-service draw"
+              title={text("Spin for a gift", "?????? ???? ?????? ??????")}
+              note={text("Get one spin when a friend visits for the first time.", "?? ?????????? ????????? ????? ???? ?? ?????? ????????.")}
               className="mb-0"
               trailing={
                 drawsReady ? (
@@ -227,9 +238,9 @@ export default function UserLoyaltyPage() {
                   <SkeletonShimmer key={i} className={cn("aspect-[3/4] w-[196px] shrink-0 rounded-[22px] sm:w-[236px]", i !== 1 && "scale-90 opacity-60")} />
                 ))}
               </div>
-            ) : vault.cards.length ? (
+            ) : rewardCards.length ? (
               <div className="-mx-5 sm:-mx-6">
-                <UserRewardReel cards={vault.cards} spinning={drawing} winner={prize} onLanded={() => landedRef.current?.()} />
+                <UserRewardReel cards={rewardCards} spinning={drawing} winner={prize} onLanded={() => landedRef.current?.()} />
               </div>
             ) : (
               <EmptyState illustration="gift" title="Cards coming soon" description="The salon is choosing this season's prizes." compact className="bg-transparent" />
@@ -257,6 +268,7 @@ export default function UserLoyaltyPage() {
                   onClick={() => {
                     setPrize(null);
                     setWon(false);
+                    setSpinCards(null);
                   }}
                   className="h-11 rounded-full bg-card px-5 text-sm font-semibold shadow-soft"
                 >
@@ -277,7 +289,7 @@ export default function UserLoyaltyPage() {
                   successLabel="You won!"
                   onClick={() => draw.run(handleDraw)}
                 >
-                  {vault.needsGender ? "Add gender to draw" : drawsReady ? `Draw a reward${drawsReady > 1 ? ` (${drawsReady})` : ""}` : "Invite a friend to earn a draw"}
+                  {vault.needsGender ? text("Add gender to spin", "?????? ???? ?? ??????? ???????") : drawsReady ? text(`Spin for a gift (${drawsReady})`, `?????? ???? ?????? ?????? (${drawsReady})`) : text("Invite a friend to earn a spin", "?????? ???? ??????????? ????? ??????")}
                 </ButtonLoadingMorph>
               </div>
             ) : null}
@@ -286,7 +298,7 @@ export default function UserLoyaltyPage() {
           {/* Vouchers */}
           {vault.wins.length ? (
             <section aria-label="My vouchers">
-              <SectionHeading title="My vouchers" note="Applied at checkout when you book that service" />
+              <SectionHeading title={text("My vouchers", "?? ???????")} note={text("Use a voucher when you book that service.", "? ??????? ???? ??????????? ????? ??????.")} />
               <ul className="grid gap-3 sm:grid-cols-2">
                 {vault.wins.map((win, i) => (
                   <VoucherCard key={win.id} win={win} index={i} />
@@ -298,7 +310,7 @@ export default function UserLoyaltyPage() {
           {/* Referrals + activity */}
           <div className="grid gap-6 lg:grid-cols-2">
             <section id="referrals" aria-label="Referrals" className="scroll-mt-24">
-              <SectionHeading title="Referrals" />
+              <SectionHeading title={text("Friends you invited", "???? ????? ????? ??????????")} />
               {loading ? (
                 <SkeletonList rows={3} />
               ) : !overview?.referrals?.length ? (
@@ -346,7 +358,7 @@ export default function UserLoyaltyPage() {
             </section>
 
             <section aria-label="Wallet activity">
-              <SectionHeading title="Wallet activity" />
+              <SectionHeading title={text("Wallet history", "?????? ???????")} />
               {loading ? (
                 <SkeletonList rows={3} />
               ) : !overview?.transactions?.length ? (
