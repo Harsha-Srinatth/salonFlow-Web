@@ -8,12 +8,14 @@ import { SkeletonList } from "@/components/motion";
 import { BrandLogo } from "@/components/kit/brand-logo";
 import { telHref, useBusinessInfo } from "@/lib/business-info";
 import { customerSupport, useSupportSocket } from "@/lib/support-chat";
+import { useCustomerText } from "../portal/user-frame-context";
 import { UserLayout } from "../portal/user-layout";
 
 const TOPICS = ["I'd like to change my booking", "Question about a service", "Help with my membership", "Payment or refund"];
 
 /** One conversation with the salon. The customer never sees a list: the other side is always Sahasra. */
 export default function UserMessagesPage() {
+  const text = useCustomerText();
   const { appUser } = useAuth();
   const isUser = appUser?.role === "USER";
   const { info } = useBusinessInfo();
@@ -44,7 +46,7 @@ export default function UserMessagesPage() {
           <div className="min-w-0 flex-1">
             <p className="font-semibold leading-tight">Sahasra Family Salon</p>
             <p className="flex items-center gap-1.5 text-caption text-ink-neutral">
-              <span className="size-2 rounded-full bg-success" aria-hidden /> Replies during salon hours
+              <span className="size-2 rounded-full bg-success" aria-hidden /> {text("We reply during salon hours", "సెలూన్ తెరిచి ఉన్నప్పుడు జవాబు ఇస్తాం")}
             </p>
           </div>
           {phone ? (
@@ -73,14 +75,14 @@ export default function UserMessagesPage() {
             onSend={thread.send}
             onRetry={thread.retry}
             quickReplies={thread.messages.length ? [] : TOPICS}
-            placeholder="Message Sahasra"
+            placeholder={text("Type your message", "మీ మెసేజ్ రాయండి")}
             empty={
               <div className="max-w-xs px-4 text-center">
                 <span className="mx-auto grid size-16 place-items-center rounded-full bg-portal/12 text-ink-primary">
                   <ChatsCircle className="size-8" weight="duotone" aria-hidden />
                 </span>
-                <p className="mt-4 font-display text-[1.375rem]">How can we help?</p>
-                <p className="mt-1 text-sm text-ink-neutral">Ask about bookings, services, offers or your membership. Pick a topic below or type your own.</p>
+                <p className="mt-4 font-display text-[1.375rem]">{text("How can we help?", "మీకు ఏం సహాయం కావాలి?")}</p>
+                <p className="mt-1 text-sm text-ink-neutral">{text("Pick a topic below or send us a message.", "కింద ఒకటి ఎంచుకోండి లేదా మీ మెసేజ్ రాయండి.")}</p>
               </div>
             }
           />

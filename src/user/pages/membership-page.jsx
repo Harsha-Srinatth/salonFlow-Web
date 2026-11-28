@@ -14,6 +14,7 @@ import { formatMoney } from "@/lib/format";
 import { formatIsoDate, salonDateOf } from "@/lib/salon-date";
 import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notify";
+import { useCustomerText } from "../portal/user-frame-context";
 import { UserLayout } from "../portal/user-layout";
 import { fetchMembership } from "../lib/user-api";
 import { SectionHeading } from "../components/section-heading";
@@ -223,6 +224,7 @@ function ResultDialog({ result, onClose }) {
 }
 
 export default function UserMembershipPage() {
+  const text = useCustomerText();
   const { appUser, refresh } = useAuth();
   const isUser = appUser?.role === "USER";
   const [membership, setMembership] = useState(null);
@@ -332,7 +334,7 @@ export default function UserMembershipPage() {
 
           {!online ? <p className="surface-well rounded-full px-5 py-3 text-sm text-ink-neutral">Online payment is off right now. Ask at the desk to activate a plan.</p> : null}
 
-          <SectionHeading title={isFree ? "Choose a plan" : "Plans"} note="Pay once. No auto-renewal." />
+          <SectionHeading title={isFree ? text("Choose a plan", "ప్లాన్ ఎంచుకోండి") : text("Plans", "ప్లాన్లు")} note={text("Pay once. It won't renew on its own.", "ఒక్కసారే చెల్లించాలి. ప్లాన్ దానంతట అదే మళ్లీ మొదలవదు.")} />
 
           <div className="grid items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3">
             {comparePlans.map((plan, i) => (

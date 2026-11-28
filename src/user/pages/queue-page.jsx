@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notify";
 import { QUEUE_CONFIDENCE_LABEL, formatClockTime, formatWaitLabel } from "@/lib/queue-utils";
 import { connectQueueRealtime, disconnectQueueRealtime, fetchMyQueueStatus, fetchQueueBoard } from "@/store/queue-slice";
+import { useCustomerText } from "../portal/user-frame-context";
 import { UserLayout } from "../portal/user-layout";
 import { SectionHeading } from "../components/section-heading";
 
@@ -53,7 +54,12 @@ function TurnSoonBanner({ entry }) {
 /** Not in the queue: the salon's state now, as this page's one lacquer surface. */
 function SalonNowHero({ next, summary }) {
   const reduce = useReducedMotion();
-  const headline = next === 0 ? "A stylist is free now" : next != null ? `Next stylist free in ${formatWaitLabel(next)}` : "Walk in or book ahead";
+  const text = useCustomerText();
+  const headline = next === 0
+    ? text("A stylist is free now", "స్టైలిస్ట్ ఇప్పుడు ఖాళీగా ఉన్నారు")
+    : next != null
+      ? text(`Next stylist free in ${formatWaitLabel(next)}`, `ఇంకో ${next} నిమిషాల్లో స్టైలిస్ట్ ఖాళీ అవుతారు`)
+      : text("Come in or book a time", "నేరుగా రండి లేదా బుక్ చేయండి");
   return (
     <section aria-label="Salon right now" className="surface-lacquer flex min-h-56 flex-col justify-between gap-8 rounded-card p-6 sm:p-8">
       <div>
@@ -62,18 +68,18 @@ function SalonNowHero({ next, summary }) {
             <span aria-hidden className="kit-live-ping absolute inset-0 rounded-full bg-emerald-300" />
             <span className="relative size-2 rounded-full bg-emerald-300" />
           </span>
-          You're not in the queue
+          {text("You’re not in line", "మీరు వెయిటింగ్‌లో లేరు")}
         </p>
         <p className="mt-3 max-w-md font-display text-[1.75rem] leading-[1.12] sm:text-[2.125rem]">{headline}</p>
         {summary ? (
           <p className="mt-2 text-sm text-white/75">
-            {summary.waitingCount ?? 0} waiting, {summary.inServiceCount ?? 0} in a chair
+            {summary.waitingCount ?? 0} {text("waiting", "మంది వెయిటింగ్")}, {summary.inServiceCount ?? 0} {text("getting a service", "మందికి సర్వీస్ జరుగుతోంది")}
           </p>
         ) : null}
       </div>
       <motion.div whileTap={reduce ? undefined : { scale: 0.97 }} className="w-fit">
         <Link to="/user-dashboard/appointments" className="shine inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-[hsl(var(--lacquer-base))]">
-          <CalendarPlus className="size-4" aria-hidden /> Book a time
+          <CalendarPlus className="size-4" aria-hidden /> {text("Book a time", "బుక్ చేయండి")}
         </Link>
       </motion.div>
     </section>
@@ -148,6 +154,7 @@ function BoardRow({ entry, isMine }) {
 }
 
 export default function UserQueuePage() {
+  const text = useCustomerText();
   const dispatch = useDispatch();
   const { appUser } = useAuth();
   const { board, boardLoading, boardError, mine, mineLoading, mineError, mineStale, realtimeConnected } = useSelector((state) => state.queue);
@@ -201,7 +208,7 @@ export default function UserQueuePage() {
   return (
     <UserLayout
       pageTitle="Live queue"
-      subtitle={realtimeConnected ? "Updates as the salon moves" : "Refreshes every 30 seconds"}
+      subtitle={text("See how long you may have to wait.", "ఎంతసేపు వెయిట్ చేయాలో చూడండి.")}
       actions={
         <>
           <span
@@ -268,7 +275,7 @@ export default function UserQueuePage() {
           </div>
 
           <section className="lg:col-span-5" aria-label="Live board">
-            <SectionHeading title="Live board" note={board?.entries?.length ? `${board.entries.length} in line` : undefined} />
+            <SectionHeading title={text("People waiting", "వెయిట్ చేస్తున్నవాళ్లు")} note={board?.entries?.length ? text(`${board.entries.length} in line`, `${board.entries.length} మంది`) : undefined} />
             {board?.entries?.length ? (
               <LayoutGroup>
                 <ol className="space-y-2">
@@ -282,7 +289,7 @@ export default function UserQueuePage() {
             ) : isFirstLoad ? (
               <SkeletonList rows={4} label="Loading queue" />
             ) : (
-              <EmptyState variant="row" illustration="queue" title="No one waiting" description="The board fills in as people check in." />
+              <EmptyState variant="row" illustration="queue" title={text("No one waiting", "ఎవరూ వెయిట్ చేయడం లేదు")} />
             )}
             {board?.truncated ? (
               <p className="mt-3 text-caption text-ink-neutral">

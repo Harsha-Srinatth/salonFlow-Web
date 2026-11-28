@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/format";
 import { spring } from "@/components/motion/presets";
 import { UserNumber } from "@/components/kit-extra/user-number";
+import { useCustomerText } from "../../portal/user-frame-context";
 
 const money = (n) => formatMoney(n);
 
@@ -51,7 +52,7 @@ export function CartBar({ visible, count, total, caption, blocker, actions, chip
             <div className="flex items-center gap-3 px-0.5">
               <CountBadge count={count} />
               <div className="min-w-0 flex-1">
-                <p className={cn("truncate text-caption", blocker ? "font-semibold text-ink-warning" : "text-ink-neutral")}>{blocker ?? caption}</p>
+                <p className={cn("text-caption", blocker ? "font-semibold text-ink-warning" : "text-ink-neutral")}>{blocker ?? caption}</p>
                 <UserNumber value={total} money className="block font-display text-[1.25rem] leading-tight" />
               </div>
             </div>
@@ -66,12 +67,13 @@ export function CartBar({ visible, count, total, caption, blocker, actions, chip
 /** Desktop: the live summary beside the steps, with the step actions inside it. */
 export function BookingAside({ services, priceOf, onRemove, canRemove, when, stylist, savings, wallet, total, blocker, refundNote, actions }) {
   const reduce = useReducedMotion();
+  const text = useCustomerText();
   return (
-    <aside className="hidden lg:block" aria-label="Your booking">
+    <aside className="hidden lg:block" aria-label={text("Your booking", "మీ బుకింగ్")}>
       <div className="surface-card sticky top-[calc(var(--topbar-h)+1.5rem)] space-y-4 rounded-card p-5">
         <div className="flex items-center gap-3">
           <CountBadge count={services.length} />
-          <h2 className="section-title">Your booking</h2>
+          <h2 className="section-title">{text("Your booking", "మీ బుకింగ్")}</h2>
         </div>
 
         {services.length ? (
@@ -99,7 +101,7 @@ export function BookingAside({ services, priceOf, onRemove, canRemove, when, sty
             </AnimatePresence>
           </ul>
         ) : (
-          <p className="surface-well rounded-2xl p-4 text-caption text-ink-neutral">Add services from the menu to start.</p>
+          <p className="surface-well rounded-2xl p-4 text-caption text-ink-neutral">{text("Choose the services you want.", "మీకు కావాల్సిన సర్వీసులు ఎంచుకోండి.")}</p>
         )}
 
         {when || stylist ? (
@@ -121,13 +123,13 @@ export function BookingAside({ services, priceOf, onRemove, canRemove, when, sty
           <div className="space-y-1.5 border-t border-border pt-3 text-sm text-ink-success">
             {savings > 0 ? (
               <p className="flex justify-between font-medium">
-                <span>Offers</span>
+                <span>{text("Offers", "ఆఫర్లు")}</span>
                 <span className="tabular-nums">−{money(savings)}</span>
               </p>
             ) : null}
             {wallet > 0 ? (
               <p className="flex justify-between font-medium">
-                <span>Wallet</span>
+                <span>{text("Wallet", "వాలెట్")}</span>
                 <span className="tabular-nums">−{money(wallet)}</span>
               </p>
             ) : null}
@@ -137,7 +139,7 @@ export function BookingAside({ services, priceOf, onRemove, canRemove, when, sty
         {refundNote ? <p className="rounded-2xl bg-muted/60 px-3 py-2 text-caption text-ink-neutral">{refundNote}</p> : null}
 
         <div className="flex items-end justify-between border-t border-dashed border-border pt-3">
-          <span className="text-sm font-semibold">Total</span>
+          <span className="text-sm font-semibold">{text("Total", "మొత్తం")}</span>
           <UserNumber value={total} money className="font-display text-title text-portal" />
         </div>
 

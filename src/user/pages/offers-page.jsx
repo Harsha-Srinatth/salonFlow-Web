@@ -9,11 +9,13 @@ import { SkeletonCard } from "@/components/motion/skeleton-shimmer";
 import { Stagger, StaggerItem } from "@/components/motion/stagger";
 import { notify } from "@/lib/notify";
 import { applyCustomerComboOffer, clearCustomerComboOffer, fetchCustomerOffers } from "@/store/customer-bookings-slice";
+import { useCustomerText } from "../portal/user-frame-context";
 import { UserLayout } from "../portal/user-layout";
 import { SectionHeading } from "../components/section-heading";
 import { ComboCard, DealCard, GlobalDiscountCard } from "../components/offer-cards";
 
 export default function UserOffersPage() {
+  const text = useCustomerText();
   const { appUser } = useAuth();
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -42,7 +44,7 @@ export default function UserOffersPage() {
   const hasAny = Boolean(globalDiscount) || serviceOffers.length || membershipOffers.length || combos.length;
   const bookCta = (
     <Link to="/user-dashboard/appointments" className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-portal px-5 text-sm font-semibold text-portal-foreground shadow-soft">
-      Book <ArrowRight className="size-4" aria-hidden />
+      {text("Book a visit", "బుక్ చేయండి")} <ArrowRight className="size-4" aria-hidden />
     </Link>
   );
 
@@ -58,7 +60,7 @@ export default function UserOffersPage() {
         ) : failed && !offers ? (
           <ErrorState title="Couldn't load offers" onRetry={load} />
         ) : !hasAny ? (
-          <EmptyState illustration="gift" title="No offers right now" description="New deals and combos show up here first." action={bookCta} className="surface-card" />
+          <EmptyState illustration="gift" title={text("No offers right now", "ఇప్పుడు ఆఫర్లు లేవు")} action={bookCta} className="surface-card" />
         ) : (
           <Stagger className="space-y-8">
             {globalDiscount ? (
@@ -68,7 +70,7 @@ export default function UserOffersPage() {
             ) : null}
             {combos.length ? (
               <StaggerItem as="section">
-                <SectionHeading icon={Gift} title="Combos" />
+                <SectionHeading icon={Gift} title={text("Combo offers", "కాంబో ఆఫర్లు")} />
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                   {combos.map((combo) => (
                     <ComboCard key={combo.id} combo={combo} applied={bookingForm.comboId === combo.id} onApply={onApplyCombo} onClear={() => dispatch(clearCustomerComboOffer())} />
@@ -78,7 +80,7 @@ export default function UserOffersPage() {
             ) : null}
             {membershipOffers.length ? (
               <StaggerItem as="section">
-                <SectionHeading icon={Crown} title="Member deals" to="/user-dashboard/membership" linkLabel="Plans" />
+                <SectionHeading icon={Crown} title={text("Member offers", "మెంబర్లకు ఆఫర్లు")} to="/user-dashboard/membership" linkLabel={text("See plans", "ప్లాన్లు చూడండి")} />
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {membershipOffers.map((offer) => (
                     <DealCard key={offer.id} offer={offer} member onClick={() => navigate("/user-dashboard/appointments")} />
@@ -88,7 +90,7 @@ export default function UserOffersPage() {
             ) : null}
             {serviceOffers.length ? (
               <StaggerItem as="section">
-                <SectionHeading icon={Percent} title="Service deals" />
+                <SectionHeading icon={Percent} title={text("Service offers", "సర్వీస్ ఆఫర్లు")} />
                 <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {serviceOffers.map((offer) => (
                     <DealCard key={offer.id} offer={offer} onClick={() => navigate("/user-dashboard/appointments")} />

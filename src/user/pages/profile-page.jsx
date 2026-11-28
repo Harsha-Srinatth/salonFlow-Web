@@ -13,7 +13,7 @@ import { formatIsoDate } from "@/lib/salon-date";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { UserLayout } from "../portal/user-layout";
-import { useInvite } from "../portal/user-frame-context";
+import { useCustomerText, useInvite } from "../portal/user-frame-context";
 import { resetLoyalty } from "../lib/use-loyalty";
 
 const GENDERS = [
@@ -168,6 +168,7 @@ function SettingRow({ icon: Icon, label, onClick, to, trailing, tone }) {
 const Unset = ({ children }) => <span className="text-sm font-normal text-ink-neutral">{children}</span>;
 
 export default function UserProfilePage() {
+  const text = useCustomerText();
   const { appUser, loading, logout, refresh } = useAuth();
   const { isDark, toggleTheme } = useAppThemeToggle();
   const openInvite = useInvite();
@@ -244,10 +245,10 @@ export default function UserProfilePage() {
 
         <section className="surface-card rounded-card p-5 sm:p-6">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="section-title">Details</h2>
+            <h2 className="section-title">{text("Details", "నా వివరాలు")}</h2>
             {editing ? null : (
               <button type="button" onClick={() => setEditing(true)} className="surface-well inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold hover:bg-muted">
-                <Pencil className="size-4" aria-hidden /> Edit
+                <Pencil className="size-4" aria-hidden /> {text("Edit", "మార్చండి")}
               </button>
             )}
           </div>
@@ -255,13 +256,13 @@ export default function UserProfilePage() {
           <AnimatePresence mode="wait" initial={false}>
             {editing ? (
               <motion.div key="edit" initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.soft} className="space-y-5 pt-2">
-                <FloatingLabelInput label="Name" icon={User} maxLength={120} autoComplete="name" value={form.name} error={nameError} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} />
+                <FloatingLabelInput label={text("Name", "పేరు")} icon={User} maxLength={120} autoComplete="name" value={form.name} error={nameError} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} />
                 <div>
                   <p className="mb-2 flex items-center gap-2 text-caption font-semibold text-ink-neutral">
-                    <UserRound className="size-4 text-portal" aria-hidden /> Gender
+                    <UserRound className="size-4 text-portal" aria-hidden /> {text("Gender", "మీరు")}
                   </p>
                   <LayoutGroup id="profile-gender">
-                    <div role="radiogroup" aria-label="Gender" className="surface-well grid grid-cols-3 gap-1 rounded-full p-1">
+                    <div role="radiogroup" aria-label={text("Gender", "మీరు")} className="surface-well grid grid-cols-3 gap-1 rounded-full p-1">
                       {GENDERS.map((g) => {
                         const active = form.gender === g.value;
                         return (
@@ -277,7 +278,7 @@ export default function UserProfilePage() {
                             className={cn("relative h-10 rounded-full text-sm font-semibold", active ? "text-foreground" : "text-ink-neutral")}
                           >
                             {active ? <motion.span layoutId="gender-pill" transition={reduce ? { duration: 0 } : spring.snappy} className="absolute inset-0 rounded-full bg-card shadow-soft" /> : null}
-                            <span className="relative">{g.label}</span>
+                            <span className="relative">{text(g.label, { MALE: "పురుషుడు", FEMALE: "మహిళ", OTHER: "ఇతరులు" }[g.value])}</span>
                           </button>
                         );
                       })}
@@ -290,27 +291,27 @@ export default function UserProfilePage() {
                 </div>
                 <div className="flex gap-2 pt-1">
                   <ButtonLoadingMorph state={save.state} icon={Check} className="flex-1" disabled={!canSave} onClick={() => save.run(handleSave)} successLabel="Saved">
-                    Save
+                    {text("Save", "సేవ్ చేయండి")}
                   </ButtonLoadingMorph>
                   <ButtonLoadingMorph variant="secondary" icon={X} disabled={save.state === "loading"} onClick={() => setEditing(false)}>
-                    Cancel
+                    {text("Cancel", "వద్దు")}
                   </ButtonLoadingMorph>
                 </div>
               </motion.div>
             ) : (
               <motion.div key="view" initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.soft} className="divide-y divide-border">
-                <InfoRow icon={Mail} label="Email">
+                <InfoRow icon={Mail} label={text("Email", "ఈమెయిల్")}>
                   {appUser.email}
                 </InfoRow>
                 {appUser.phone ? (
-                  <InfoRow icon={Phone} label="Phone">
+                  <InfoRow icon={Phone} label={text("Phone", "ఫోన్")}>
                     {formatPhone(appUser.phone)}
                   </InfoRow>
                 ) : null}
-                <InfoRow icon={UserRound} label="Gender" onClick={() => setEditing(true)}>
+                <InfoRow icon={UserRound} label={text("Gender", "మీరు")} onClick={() => setEditing(true)}>
                   {GENDER_LABELS[appUser.gender] ?? <Unset>Add gender</Unset>}
                 </InfoRow>
-                <InfoRow icon={Cake} label="Birthday" onClick={() => setEditing(true)}>
+                <InfoRow icon={Cake} label={text("Birthday", "పుట్టిన రోజు")} onClick={() => setEditing(true)}>
                   {appUser.dateOfBirth ? formatIsoDate(appUser.dateOfBirth, { day: "numeric", month: "long", year: "numeric" }) : <Unset>Add birthday</Unset>}
                 </InfoRow>
               </motion.div>
@@ -318,22 +319,22 @@ export default function UserProfilePage() {
           </AnimatePresence>
         </section>
 
-        <h2 className="section-title px-1 pt-3">Emails</h2>
+        <h2 className="section-title px-1 pt-3">{text("Emails", "ఈమెయిల్స్")}</h2>
         <EmailPreferences reduce={reduce} />
 
-        <h2 className="section-title px-1 pt-3">App</h2>
+        <h2 className="section-title px-1 pt-3">{text("App settings", "యాప్ సెట్టింగ్స్")}</h2>
         <section className="surface-card rounded-card p-2" aria-label="Settings">
           <SettingRow
             icon={isDark ? Sun : Moon}
-            label={isDark ? "Light mode" : "Dark mode"}
+            label={isDark ? text("Light mode", "లైట్ మోడ్") : text("Dark mode", "డార్క్ మోడ్")}
             onClick={toggleTheme}
             trailing={<Switch on={isDark} reduce={reduce} />}
           />
-          <SettingRow icon={Gift} label="Invite a friend" onClick={openInvite} />
-          <SettingRow icon={Crown} label="Membership" to="/user-dashboard/membership" />
+          <SettingRow icon={Gift} label={text("Invite a friend", "స్నేహితులకు లింక్ పంపండి")} onClick={openInvite} />
+          <SettingRow icon={Crown} label={text("Membership", "మెంబర్‌షిప్")} to="/user-dashboard/membership" />
           <SettingRow
             icon={LogOut}
-            label="Sign out"
+            label={text("Sign out", "లాగ్ అవుట్")}
             tone="danger"
             trailing={false}
             onClick={() => {

@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 import { usePortalClass } from "@/lib/use-portal-class";
 import { SignOutButton } from "./user-frame";
 import { useUserFrame } from "./user-frame-context";
-import { USER_NAV, USER_TABS } from "./user-nav";
+import { USER_BRAND, USER_NAV, USER_TABS } from "./user-nav";
+import { customerPageText, readCustomerLanguage, TELUGU_SHELL } from "./customer-language";
 
 const WIDTHS = { md: "max-w-2xl", lg: "max-w-4xl" };
 
@@ -20,10 +21,12 @@ const WIDTHS = { md: "max-w-2xl", lg: "max-w-4xl" };
  */
 export function UserLayout({ pageTitle, subtitle, actions, children, width }) {
   const frame = useUserFrame();
+  const title = customerPageText(pageTitle ?? "", frame?.language);
+  const summary = customerPageText(subtitle ?? "", frame?.language);
 
   useLayoutEffect(() => {
-    frame?.setMeta({ title: pageTitle ?? "", subtitle: subtitle ?? "" });
-  }, [frame, pageTitle, subtitle]);
+    frame?.setMeta({ title, subtitle: summary });
+  }, [frame, title, summary]);
 
   const body = <div className={cn("mx-auto w-full", WIDTHS[width])}>{children}</div>;
   if (frame) {
@@ -40,13 +43,17 @@ export function UserLayout({ pageTitle, subtitle, actions, children, width }) {
 function StandaloneShell({ title, actions, children }) {
   usePortalClass();
   const { appUser, logout } = useAuth();
+  const language = readCustomerLanguage();
+  const isTelugu = language === "te";
   return (
     <IconContext.Provider value={{ weight: "duotone" }}>
     <PortalShell
-      brand={{ name: "Sahasra", tagline: "Your salon" }}
-      nav={USER_NAV}
+      brand={USER_BRAND}
+      nav={isTelugu ? USER_NAV.map((item) => ({ ...item, label: item.te })) : USER_NAV}
       tabs={USER_TABS}
-      title={title}
+      title={customerPageText(title, language)}
+      lang={language}
+      labels={isTelugu ? TELUGU_SHELL : undefined}
       pageHeader="content"
       actions={actions}
       user={appUser ? { name: appUser.name ?? "Guest", role: appUser.email } : undefined}

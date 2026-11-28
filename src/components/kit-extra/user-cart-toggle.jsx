@@ -6,9 +6,9 @@ import { haptic, interaction, spring } from "@/components/motion/presets";
 /**
  * Animated add/remove control for a cart item: a round "+" that morphs into a filled pill with a
  * drawn check. Acts as a checkbox for assistive tech.
- * @param {{ added: boolean, onChange: (next:boolean)=>void, label: string, size?: "sm"|"md", showText?: boolean, className?: string }} props
+ * @param {{ added: boolean, onChange: (next:boolean)=>void, label: string, size?: "sm"|"md", showText?: boolean, addLabel?: string, addedLabel?: string, className?: string }} props
  */
-export function UserCartToggle({ added, onChange, label, size = "md", showText = false, className }) {
+export function UserCartToggle({ added, onChange, label, size = "md", showText = false, addLabel = "Add", addedLabel = "Added", className }) {
   const reduce = useReducedMotion();
   const dim = size === "sm" ? "h-9 min-w-9" : "h-11 min-w-11";
   return (
@@ -16,7 +16,7 @@ export function UserCartToggle({ added, onChange, label, size = "md", showText =
       type="button"
       role="checkbox"
       aria-checked={added}
-      aria-label={added ? `Remove ${label}` : `Add ${label}`}
+      aria-label={showText ? `${added ? addedLabel : addLabel}: ${label}` : added ? `Remove ${label}` : `Add ${label}`}
       onClick={(e) => {
         e.stopPropagation();
         haptic(added ? "tap" : "success");
@@ -46,7 +46,7 @@ export function UserCartToggle({ added, onChange, label, size = "md", showText =
           </motion.span>
         )}
       </AnimatePresence>
-      {showText ? <span>{added ? "Added" : "Add"}</span> : null}
+      {showText ? <span>{added ? addedLabel : addLabel}</span> : null}
     </motion.button>
   );
 }

@@ -1,7 +1,11 @@
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
 import { Gift, Hourglass, Share2, Ticket, UserPlus, Wallet } from "lucide-react";
+import { useEffect, useState } from "react";
+import { apiJson } from "@/lib/api-json";
+import { AnimatedTabBar } from "@/components/kit/animated-tab-bar";
 import { spring, stagger } from "@/components/motion/presets";
 import { LandingReferralPreview } from "@/components/kit-extra/landing-referral-preview";
+import { UserRewardReel } from "@/components/kit-extra/user-reward-reel";
 import { SectionHeading } from "./section-heading";
 import { SIGNUP_HREF } from "./landing-data";
 
@@ -18,6 +22,49 @@ const RULES = [
   { icon: Wallet, title: "You both earn", sub: "Wallet credit for each" },
   { icon: Ticket, title: "Bonus draw", sub: "1 free-service draw per friend" },
 ];
+
+const REWARD_AUDIENCES = [
+  { value: "FEMALE", label: "Women" },
+  { value: "MALE", label: "Men" },
+  { value: "OTHER", label: "Unisex" },
+];
+
+function RewardVaultPreview() {
+  const [gender, setGender] = useState("FEMALE");
+  const [result, setResult] = useState(null);
+  const current = result?.gender === gender ? result : null;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    apiJson(`/api/public/rewards?gender=${gender}`, { signal: controller.signal, timeoutMs: 15_000 })
+      .then(({ cards }) => {
+        if (!controller.signal.aborted) setResult({ gender, cards });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setResult({ gender, error: true });
+      });
+    return () => controller.abort();
+  }, [gender]);
+
+  return (
+    <section aria-labelledby="reward-preview-title" className="surface-card mt-12 min-w-0 rounded-card py-5 sm:py-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6">
+        <div>
+          <h3 id="reward-preview-title" className="font-display text-title">Reward vault</h3>
+          <p className="text-caption text-ink-neutral">Preview the free services you could win.</p>
+        </div>
+        <AnimatedTabBar items={REWARD_AUDIENCES} value={gender} onChange={setGender} label="Reward audience" />
+      </div>
+      {current?.cards?.length ? (
+        <UserRewardReel key={gender} cards={current.cards} preview className="mt-3" />
+      ) : (
+        <p role="status" className="px-5 py-10 text-center text-caption text-ink-neutral">
+          {!current ? "Loading rewards…" : current.error ? "Rewards are temporarily unavailable." : "No rewards are available for this audience yet."}
+        </p>
+      )}
+    </section>
+  );
+}
 
 function TiltCard({ children }) {
   const reduce = useReducedMotion();
@@ -84,6 +131,9 @@ export default function ReferralSection() {
         <TiltCard>
           <LandingReferralPreview to={SIGNUP_HREF} />
         </TiltCard>
+      </div>
+      <div className="mx-auto w-full max-w-[var(--content-max)] px-[var(--gutter)]">
+        <RewardVaultPreview />
       </div>
     </section>
   );

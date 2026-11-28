@@ -22,6 +22,7 @@ import {
   removeCustomerBookingFromHistoryAsync,
   setCustomerBookingField,
 } from "@/store/customer-bookings-slice";
+import { useCustomerText } from "../portal/user-frame-context";
 import { UserLayout } from "../portal/user-layout";
 import { fetchCustomerFeedback, sendBookingFeedback } from "../lib/user-api";
 import { UPCOMING_STATUSES, rebookServiceIds } from "../lib/bookings";
@@ -37,6 +38,7 @@ const POLICY = [
 ];
 
 export default function UserBookingHistoryPage() {
+  const text = useCustomerText();
   const { appUser } = useAuth();
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -203,7 +205,7 @@ export default function UserBookingHistoryPage() {
   return (
     <UserLayout
       pageTitle="Your bookings"
-      subtitle={upcoming.length ? `${upcoming.length} coming up` : "Upcoming visits and history"}
+      subtitle={upcoming.length ? text(`${upcoming.length} coming up`, `రాబోయే బుకింగ్‌లు: ${upcoming.length}`) : undefined}
       width="lg"
       actions={
         <>
@@ -222,12 +224,12 @@ export default function UserBookingHistoryPage() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <AnimatedTabBar
-              label="Bookings"
+              label={text("Bookings", "బుకింగ్‌లు")}
               value={tab}
               onChange={setTab}
               items={[
-                { value: "upcoming", label: "Upcoming", icon: CalendarCheck2, badge: upcoming.length || undefined },
-                { value: "past", label: "Past", icon: History },
+                { value: "upcoming", label: text("Upcoming", "రాబోయేవి"), icon: CalendarCheck2, badge: upcoming.length || undefined },
+                { value: "past", label: text("Past", "పాతవి"), icon: History },
               ]}
             />
             <button
@@ -236,7 +238,7 @@ export default function UserBookingHistoryPage() {
               aria-expanded={showPolicy}
               className="inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-ink-neutral hover:bg-muted"
             >
-              <Info className="size-4 text-portal" aria-hidden /> Refunds
+              <Info className="size-4 text-portal" aria-hidden /> {text("Refunds", "డబ్బు తిరిగి పొందడం")}
             </button>
           </div>
 
@@ -272,12 +274,12 @@ export default function UserBookingHistoryPage() {
           ) : !visible.length ? (
             <EmptyState
               illustration="calendar"
-              title={tab === "upcoming" ? "Nothing coming up" : "No past visits"}
-              description={tab === "upcoming" ? "Book a visit and it shows up here with live status." : "Finished visits, invoices and ratings live here."}
+              title={tab === "upcoming" ? text("No upcoming bookings", "రాబోయే బుకింగ్‌లు లేవు") : text("No past visits", "పాత బుకింగ్‌లు లేవు")}
+              description={tab === "upcoming" ? text("New bookings will show here.", "కొత్త బుకింగ్‌లు ఇక్కడ కనిపిస్తాయి.") : undefined}
               action={
                 tab === "upcoming" ? (
                   <Link to="/user-dashboard/appointments" className="inline-flex h-11 items-center gap-2 rounded-full bg-portal px-5 text-sm font-semibold text-portal-foreground shadow-soft">
-                    <CalendarPlus className="size-4" aria-hidden /> Book now
+                    <CalendarPlus className="size-4" aria-hidden /> {text("Book now", "బుక్ చేయండి")}
                   </Link>
                 ) : null
               }

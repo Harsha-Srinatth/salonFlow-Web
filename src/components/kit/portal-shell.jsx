@@ -26,7 +26,7 @@ function useActiveHref(items, pathname) {
  * A subtle per-portal accent comes from `accent` (sets --portal-accent); everything else is shared.
  *
  * @param {{
- *   brand: { name: string, tagline?: string, href?: string, logo?: React.ReactNode },
+ *   brand: { name: string, tagline?: string, href?: string, logo?: React.ReactNode, framelessDark?: boolean },
  *   nav: { label: string, href: string, icon: any, badge?: number|string }[],
  *   tabs?: string[],                 // hrefs shown in the mobile tab bar (max 4; default: first 4 of nav). Others go to "More".
  *   title?: string, subtitle?: string,
@@ -38,9 +38,10 @@ function useActiveHref(items, pathname) {
  *   fab?: React.ReactNode,           // e.g. <FloatingActionButton/>
  *   transitionKey?: string, children: React.ReactNode,
  *   pageHeader?: "topbar"|"content"  // "content": big Besley title + lede at the top of the page; the top bar keeps brand, search and actions
+ *   lang?: string, labels?: { more?: string, search?: string, light?: string, dark?: string }
  * }} props
  */
-export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, userMenu, accent, commands, fab, transitionKey, pageHeader = "topbar", children }) {
+export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, userMenu, accent, commands, fab, transitionKey, pageHeader = "topbar", lang, labels, children }) {
   const inContent = pageHeader === "content";
   const { pathname } = useLocation();
   const reduce = useReducedMotion();
@@ -53,10 +54,11 @@ export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, 
   const moreActive = moreItems.some((n) => n.href === activeHref);
   const pillTransition = reduce ? { duration: 0 } : spring.snappy;
 
-  const themeButton = <IconButton icon={isDark ? Sun : Moon} label={isDark ? "Switch to light mode" : "Switch to dark mode"} onClick={toggleTheme} variant="ghost" />;
+  const moreLabel = labels?.more ?? "More";
+  const themeButton = <IconButton icon={isDark ? Sun : Moon} label={isDark ? labels?.light ?? "Switch to light mode" : labels?.dark ?? "Switch to dark mode"} onClick={toggleTheme} variant="ghost" />;
 
   return (
-    <div data-accent={accent} className="min-h-dvh bg-background text-foreground">
+    <div lang={lang} data-accent={accent} className="min-h-dvh bg-background text-foreground">
       <OfflineBanner />
 
       {/* Desktop sidebar */}
@@ -64,7 +66,7 @@ export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, 
         <Link to={brand.href ?? nav[0]?.href ?? "/"} className="flex items-center gap-3 px-5 pt-6 pb-5">
           {brand.logo ?? (
             <span className="flex min-w-0 flex-col gap-1">
-              <BrandLogo variant="horizontal" wideClassName="h-11 self-start" />
+              <BrandLogo variant="horizontal" wideClassName="h-11 self-start" framelessDark={brand.framelessDark} />
               {brand.tagline ? <span className="block truncate text-caption text-ink-neutral">{brand.tagline}</span> : null}
             </span>
           )}
@@ -114,12 +116,12 @@ export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, 
         <header className={cn("sticky top-0 z-sticky pt-safe", inContent ? "bg-background/80 shadow-[0_1px_0_hsl(var(--hairline))] backdrop-blur-xl pointer-coarse:bg-background pointer-coarse:backdrop-blur-none" : "glass-surface border-x-0 border-t-0")}>
           <div className="mx-auto flex h-[var(--topbar-h)] max-w-[var(--content-max)] items-center gap-3 px-[var(--gutter)]">
             <Link to={brand.href ?? nav[0]?.href ?? "/"} className={cn("grid shrink-0 place-items-center lg:hidden", inContent && "mr-auto")} aria-label={`${brand.name} home`}>
-              <BrandLogo variant="horizontal" wideClassName="h-8" />
+              <BrandLogo variant="horizontal" wideClassName="h-8" framelessDark={brand.framelessDark} />
             </Link>
             {inContent ? (
               commands?.length ? (
                 <button type="button" onClick={() => setPaletteOpen(true)} className="mr-auto hidden h-11 w-full max-w-sm items-center gap-2.5 rounded-full bg-card px-4 text-sm text-ink-neutral shadow-[0_0_0_1px_hsl(var(--hairline))] transition-colors hover:text-foreground lg:inline-flex" aria-label="Search (Ctrl+K)">
-                  <Search className="size-4" aria-hidden /> <span className="flex-1 text-left">Search pages and actions</span>
+                  <Search className="size-4" aria-hidden /> <span className="flex-1 text-left">{labels?.search ?? "Search pages and actions"}</span>
                   <kbd className="rounded-md bg-muted px-1.5 py-0.5 font-sans text-micro font-semibold">Ctrl K</kbd>
                 </button>
               ) : null
@@ -164,7 +166,7 @@ export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, 
       <LayoutGroup id="shell-tabs">
         <nav aria-label="Main" className={cn("fixed inset-x-0 bottom-0 z-nav pb-safe lg:hidden", inContent ? "bg-card/90 shadow-[0_-1px_0_hsl(var(--hairline)),0_-12px_32px_-20px_hsl(var(--shadow-color)/0.25)] backdrop-blur-xl pointer-coarse:bg-card pointer-coarse:backdrop-blur-none" : "glass-strong rounded-t-[1.5rem] border-b-0")}>
           <ul className="mx-auto flex h-[var(--tabbar-h)] max-w-lg items-stretch px-2">
-            {[...tabItems, ...(moreItems.length ? [{ href: "#more", label: "More", icon: MenuIcon }] : [])].map((item) => {
+            {[...tabItems, ...(moreItems.length ? [{ href: "#more", label: moreLabel, icon: MenuIcon }] : [])].map((item) => {
               const isMore = item.href === "#more";
               const active = isMore ? moreActive || moreOpen : item.href === activeHref;
               const Icon = item.icon;
@@ -200,7 +202,7 @@ export function PortalShell({ brand, nav, tabs, title, subtitle, actions, user, 
       </LayoutGroup>
 
       {moreItems.length ? (
-        <SpringBottomSheet open={moreOpen} onOpenChange={setMoreOpen} title="More" hideHeader={false} footer={userMenu}>
+        <SpringBottomSheet open={moreOpen} onOpenChange={setMoreOpen} title={moreLabel} hideHeader={false} footer={userMenu}>
           <div className="grid grid-cols-3 gap-2 pb-2">
             {moreItems.map((item) => {
               const active = item.href === activeHref;

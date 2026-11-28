@@ -104,7 +104,7 @@ export default function ServicesSection({ items = SERVICE_CATEGORIES }) {
         <div ref={railRef} className="no-scrollbar mt-8 snap-x snap-mandatory overflow-x-auto scroll-px-[var(--gutter)]" tabIndex={0} role="region" aria-label="Service photo gallery">
           <motion.ul key={tab} initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="flex w-max gap-4 px-[var(--gutter)] pb-4 sm:gap-5 lg:pl-[max(var(--gutter),calc((100vw_-_var(--content-max))_/_2_+_var(--gutter)))]">
             {shown.map((item, i) => (
-              <ServiceCard key={item.id} item={item} index={i} />
+              <ServiceCard key={item.id} item={tab === "MEN" && item.menImage ? { ...item, image: item.menImage } : item} index={i} />
             ))}
             <li className="grid aspect-[4/5] w-[min(76vw,20rem)] shrink-0 snap-start lg:w-[23rem]">
               <Link to={BOOK_HREF} className="group flex flex-col items-center justify-center gap-4 rounded-card border-2 border-dashed border-portal/35 p-6 text-center transition-colors hover:border-portal hover:bg-portal/5">

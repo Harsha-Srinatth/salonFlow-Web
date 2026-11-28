@@ -1,4 +1,4 @@
-import { ChatsCircle, Pulse as Activity, ChartBar as BarChart3, CalendarBlank as Calendar, Crown, Gift, Key as KeyRound, SquaresFour as LayoutDashboard, EnvelopeSimple as Mail, ChatCircleText as MessageSquareHeart, Scissors, GearSix as Settings, Sparkle as Sparkles, UserPlus, UserCircle as UserRound, UsersThree as Users, Wallet } from "@phosphor-icons/react";
+import { AddressBook, CalendarDots, ChatTeardropText, Gauge, Heartbeat, IdentificationBadge, IdentificationCard, ListBullets, Medal, Money, PaperPlaneTilt, ShieldCheck, SlidersHorizontal, Star, Ticket, TrendUp, UsersFour } from "@phosphor-icons/react";
 
 /**
  * Admin navigation. Only flows that are implemented end-to-end are listed.
@@ -9,38 +9,38 @@ export const adminNavGroups = [
   {
     label: "Overview",
     items: [
-      { label: "Dashboard", href: "/admin-dashboard", icon: LayoutDashboard, description: "Today at a glance" },
-      { label: "Bookings", href: "/admin-dashboard/appointments", icon: Calendar, description: "All appointments" },
-      { label: "Live floor", href: "/admin-dashboard/staff/live-monitor", icon: Activity, description: "Services in progress" },
+      { label: "Dashboard", href: "/admin-dashboard", icon: Gauge, description: "Today at a glance" },
+      { label: "Bookings", href: "/admin-dashboard/appointments", icon: CalendarDots, description: "All appointments" },
+      { label: "Live floor", href: "/admin-dashboard/staff/live-monitor", icon: Heartbeat, description: "Services in progress" },
     ],
   },
   {
     label: "Catalog",
     items: [
-      { label: "Services", href: "/admin-dashboard/services", icon: Scissors, description: "Menu, prices, photos" },
-      { label: "Offers", href: "/admin-dashboard/offers", icon: Gift, description: "Discounts and combos" },
-      { label: "Memberships", href: "/admin-dashboard/membership", icon: Crown, description: "Razorpay plans" },
-      { label: "Loyalty", href: "/admin-dashboard/loyalty", icon: Sparkles, description: "Rewards and referrals" },
-      { label: "Email", href: "/admin-dashboard/email", icon: Mail, description: "Campaigns and delivery health" },
+      { label: "Services", href: "/admin-dashboard/services", icon: ListBullets, description: "Menu, prices, photos" },
+      { label: "Offers", href: "/admin-dashboard/offers", icon: Ticket, description: "Discounts and combos" },
+      { label: "Memberships", href: "/admin-dashboard/membership", icon: IdentificationBadge, description: "Razorpay plans" },
+      { label: "Loyalty", href: "/admin-dashboard/loyalty", icon: Medal, description: "Rewards and referrals" },
+      { label: "Email", href: "/admin-dashboard/email", icon: PaperPlaneTilt, description: "Campaigns and delivery health" },
     ],
   },
   {
     label: "Team",
     items: [
-      { label: "Team", href: "/admin-dashboard/staff", icon: Users, description: "Staff and receptionists" },
-      { label: "Add staff", href: "/admin-dashboard/staff/new", icon: UserPlus, description: "Onboard a teammate" },
-      { label: "Permissions", href: "/admin-dashboard/staff/permissions", icon: KeyRound, description: "Who can do which service" },
-      { label: "Payroll", href: "/admin-dashboard/staff/payroll", icon: Wallet, description: "Deductions" },
+      { label: "Team", href: "/admin-dashboard/staff", icon: UsersFour, description: "Staff and receptionists" },
+      { label: "Add staff", href: "/admin-dashboard/staff/new", icon: IdentificationCard, description: "Onboard a teammate" },
+      { label: "Permissions", href: "/admin-dashboard/staff/permissions", icon: ShieldCheck, description: "Who can do which service" },
+      { label: "Payroll", href: "/admin-dashboard/staff/payroll", icon: Money, description: "Deductions" },
     ],
   },
   {
     label: "Insights",
     items: [
-      { label: "Revenue", href: "/admin-dashboard/reports", icon: BarChart3, description: "Income, refunds, invoices" },
-      { label: "Messages", href: "/admin-dashboard/messages", icon: ChatsCircle, description: "Customer chats" },
-      { label: "Feedback", href: "/admin-dashboard/feedback", icon: MessageSquareHeart, description: "Ratings and complaints" },
-      { label: "Customers", href: "/admin-dashboard/customers", icon: UserRound, description: "Client roster" },
-      { label: "Settings", href: "/admin-dashboard/settings", icon: Settings, description: "Business profile, salons, AI" },
+      { label: "Revenue", href: "/admin-dashboard/reports", icon: TrendUp, description: "Income, refunds, invoices" },
+      { label: "Messages", href: "/admin-dashboard/messages", icon: ChatTeardropText, description: "Customer chats" },
+      { label: "Feedback", href: "/admin-dashboard/feedback", icon: Star, description: "Ratings and complaints" },
+      { label: "Customers", href: "/admin-dashboard/customers", icon: AddressBook, description: "Client roster" },
+      { label: "Settings", href: "/admin-dashboard/settings", icon: SlidersHorizontal, description: "Business profile, salons, AI" },
     ],
   },
 ];

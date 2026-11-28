@@ -122,7 +122,7 @@ function Segmented({ items, value, onChange, label, layoutGroup }) {
  * One line of the salon menu: a small photo (opens the viewer) or the category icon, the name with
  * duration and offer, the price, and the add control. Shares a layoutId with the details dialog.
  */
-const ServiceRow = memo(function ServiceRow({ service, selected, priced, variant, membershipSegment, audience, hidden, onToggle, onSelectVariant, onOpenDetails, onOpenPhotos, index }) {
+const ServiceRow = memo(function ServiceRow({ service, selected, priced, variant, membershipSegment, audience, hidden, onToggle, onSelectVariant, onOpenDetails, onOpenPhotos, index, text }) {
   const reduce = useReducedMotion();
   const Icon = iconForCategory(service.category ?? "");
   const variants = serviceVariants(service);
@@ -207,7 +207,15 @@ const ServiceRow = memo(function ServiceRow({ service, selected, priced, variant
             </label>
           ) : null}
         </div>
-        <UserCartToggle added={selected} onChange={(next) => onToggle(service.id, next)} label={service.name} className="z-[1]" />
+        <UserCartToggle
+          added={selected}
+          onChange={(next) => onToggle(service.id, next)}
+          label={service.name}
+          showText={Boolean(text)}
+          addLabel={text?.("Add", "యాడ్")}
+          addedLabel={text?.("Added", "యాడ్ అయింది")}
+          className={cn("z-[1]", text && "h-12 min-w-14 flex-col gap-0.5 px-1.5 text-[11px]")}
+        />
       </motion.div>
     </li>
   );
@@ -218,7 +226,8 @@ const ServiceRow = memo(function ServiceRow({ service, selected, priced, variant
  * add/remove control per card. Cards share a layoutId with the details dialog (desktop) so opening
  * details expands the card in place; `expandedId` hides the source card while it is expanded.
  */
-export function CustomerServicePicker({ services, loading, selectedIds, pricedServices, variantSelections, membershipSegment, expandedId, onToggle, onSelectVariant, onOpenDetails, defaultAudience = "ALL", includeShared = false }) {
+export function CustomerServicePicker({ services, loading, selectedIds, pricedServices, variantSelections, membershipSegment, expandedId, onToggle, onSelectVariant, onOpenDetails, defaultAudience = "ALL", includeShared = false, text: customerText }) {
+  const text = customerText ?? ((en) => en);
   const reduce = useReducedMotion();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("ALL");
@@ -299,8 +308,8 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={`Search ${services.length || ""} services`.replace("  ", " ")}
-          aria-label="Search services"
+          placeholder={customerText ? text("Find a service", "సర్వీస్ వెతకండి") : `Search ${services.length || ""} services`.replace("  ", " ")}
+          aria-label={text("Find a service", "సర్వీస్ వెతకండి")}
           className="surface-card h-12 w-full rounded-full pr-12 pl-12 text-base outline-none transition-shadow placeholder:text-ink-neutral focus-visible:shadow-[0_0_0_2px_hsl(var(--portal-accent)/0.5)]"
         />
         <AnimatePresence>
@@ -311,7 +320,7 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
               exit={{ scale: 0, opacity: 0 }}
               transition={spring.bouncy}
               type="button"
-              aria-label="Clear search"
+              aria-label={text("Clear search", "వెతికిన మాట తీసేయండి")}
               onClick={() => setQuery("")}
               className="tap absolute top-1/2 right-3 grid size-8 -translate-y-1/2 place-items-center rounded-full bg-muted"
             >
@@ -324,9 +333,9 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
       {audiences.length ? (
         <LayoutGroup id="svc-audience">
           <Segmented
-            items={audiences}
+            items={audiences.map((item) => ({ ...item, label: text(item.label, { ALL: "అన్నీ", WOMEN: "మహిళలు", MEN: "పురుషులు", UNISEX: "అందరికీ", CHILDREN: "పిల్లలు" }[item.value]) }))}
             value={audience}
-            label="Who is it for"
+            label={text("Who is it for?", "ఎవరి కోసం?")}
             layoutGroup="svc-audience"
             onChange={(value) => {
               setAudience(value);
@@ -344,7 +353,7 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
               <div className="flex gap-2" role="group" aria-label="Children's services">
                 {CHILD_FILTERS.map((item) => (
                   <FilterChip key={item.value} layoutGroup="svc-child" active={child === item.value} onClick={() => { setChild(item.value); setCategory("ALL"); }}>
-                    {item.label}
+                    {text(item.label, { ALL: "పిల్లలందరికీ", BOY: "అబ్బాయిలు", GIRL: "అమ్మాయిలు" }[item.value])}
                   </FilterChip>
                 ))}
               </div>
@@ -357,7 +366,7 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
         <LayoutGroup id="svc-category">
           <div className="no-scrollbar -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] py-0.5" role="group" aria-label="Categories">
             <FilterChip layoutGroup="svc-category" active={category === "ALL"} onClick={() => setCategory("ALL")} icon={Layers}>
-              All
+              {text("All", "అన్నీ")}
             </FilterChip>
             {categories.map(([key, count]) => (
               <FilterChip key={key} layoutGroup="svc-category" active={category === key} onClick={() => setCategory(key)} icon={iconForCategory(key)}>
@@ -371,7 +380,8 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
       {!loading && (
         <div role="status" aria-live="polite" className="text-sm font-medium text-ink-neutral">
           <motion.span key={JSON.stringify([audience, child, category, deferredQuery, visible.length])} className="inline-block" initial={reduce ? false : { opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
-            {visible.length} {visible.length === 1 ? "service" : "services"}{audience === "ALL" ? "" : audience === "UNISEX" ? " for all adults" : ` for ${child === "BOY" ? "boys" : child === "GIRL" ? "girls" : audience === "CHILDREN" ? "kids" : audience.toLowerCase()}`}
+            {text(`${visible.length} ${visible.length === 1 ? "service" : "services"}`, `${visible.length} సర్వీసులు`)}
+            {!customerText && (audience === "ALL" ? "" : audience === "UNISEX" ? " for all adults" : ` for ${child === "BOY" ? "boys" : child === "GIRL" ? "girls" : audience === "CHILDREN" ? "kids" : audience.toLowerCase()}`)}
           </motion.span>
         </div>
       )}
@@ -402,6 +412,7 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
               <ul className="grid gap-2.5 xl:grid-cols-2">
                 {group.items.map((service, index) => (
                   <ServiceRow
+                    text={customerText}
                     key={service.id}
                     index={index}
                     service={service}
@@ -424,11 +435,11 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
       ) : (
         <EmptyState
           illustration="search"
-          title="No matching services"
+          title={text("No matching services", "సర్వీసులు కనిపించలేదు")}
           compact
           action={
             <button type="button" onClick={clearFilters} className="inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold text-portal hover:bg-portal/10">
-              <Sparkles className="size-4" aria-hidden /> Clear filters
+              <Sparkles className="size-4" aria-hidden /> {customerText ? text("Show all services", "అన్ని సర్వీసులు చూడండి") : "Clear filters"}
             </button>
           }
         />

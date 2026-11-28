@@ -10,30 +10,40 @@ import { BrandLoader, InviteSheet, PortalShell } from "@/components/kit";
 import { usePortalClass } from "@/lib/use-portal-class";
 import { useLoyalty, resetLoyalty } from "../lib/use-loyalty";
 import { NotificationCenter, useCustomerNotifications } from "./customer-notifications";
-import { UserFrameContext } from "./user-frame-context";
-import { USER_NAV, USER_TABS } from "./user-nav";
+import { UserFrameContext, useCustomerText } from "./user-frame-context";
+import { USER_BRAND, USER_NAV, USER_TABS } from "./user-nav";
+import { english, readCustomerLanguage, saveCustomerLanguage, TELUGU_SHELL, telugu } from "./customer-language";
 import { useSupportUnread } from "@/lib/support-chat";
 
-const brand = { name: "Sahasra", tagline: "Your salon" };
 const ICON_STYLE = { weight: "duotone", mirrored: false };
 
 export function SignOutButton({ onSignOut }) {
+  const text = useCustomerText();
   return (
     <button
       type="button"
       onClick={onSignOut}
       className="flex h-11 w-full items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-ink-destructive transition-colors hover:bg-destructive/10"
     >
-      <LogOut className="size-[18px]" aria-hidden /> Sign out
+      <LogOut className="size-[18px]" aria-hidden /> {text("Sign out", "లాగ్ అవుట్")}
     </button>
   );
 }
 
 /** Shared top-bar actions: page actions slot, assistant, notifications. */
-function TopActions({ setSlot, notifications, isCustomer }) {
+function TopActions({ setSlot, notifications, isCustomer, language, onLanguageChange }) {
   return (
     <>
       <span ref={setSlot} className="flex items-center gap-1 empty:hidden" />
+      <select
+        aria-label="Language / భాష"
+        value={language}
+        onChange={(event) => onLanguageChange(event.target.value)}
+        className="h-11 max-w-[5.5rem] cursor-pointer rounded-2xl border border-border bg-card px-1.5 text-xs font-semibold text-foreground sm:px-2 sm:text-sm"
+      >
+        <option value="en" lang="en">English</option>
+        <option value="te" lang="te">తెలుగు</option>
+      </select>
       <SupportAssistant variant="portal" isCustomer={isCustomer} />
       <NotificationCenter state={notifications} />
     </>
@@ -53,6 +63,8 @@ export function UserFrame() {
   const [meta, setMetaState] = useState({ title: "", subtitle: "" });
   const [slot, setSlot] = useState(null);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [language, setLanguage] = useState(readCustomerLanguage);
+  const text = language === "te" ? telugu : english;
   const isCustomer = appUser?.role === "USER";
   const notifications = useCustomerNotifications(isCustomer ? appUser?.id : null);
   const { referralLink, referralCode } = useLoyalty({ enabled: isCustomer });
@@ -68,33 +80,46 @@ export function UserFrame() {
       setMeta: (next) => setMetaState((cur) => (cur.title === next.title && cur.subtitle === next.subtitle ? cur : next)),
       actionsSlot: slot,
       openInvite,
+      language,
+      text,
     }),
-    [slot, openInvite]
+    [slot, openInvite, language, text]
   );
 
   const supportUnread = useSupportUnread("customer", appUser?.role === "USER");
-  const navWithBadges = useMemo(() => USER_NAV.map((item) => (item.href === "/user-dashboard/messages" && supportUnread ? { ...item, badge: supportUnread } : item)), [supportUnread]);
+  const nav = useMemo(() => USER_NAV.map((item) => ({
+    ...item,
+    label: text(item.label, item.te),
+    badge: item.href === "/user-dashboard/messages" ? supportUnread : undefined,
+  })), [text, supportUnread]);
   const commands = useMemo(
     () => [
-      { heading: "Go to", items: USER_NAV.map((item) => ({ id: item.href, label: item.label, icon: item.icon, onSelect: () => navigate(item.href) })) },
+      { heading: text("Go to", "పేజీలు"), items: nav.map((item, index) => ({ id: item.href, label: item.label, keywords: [USER_NAV[index].label, item.te], icon: item.icon, onSelect: () => navigate(item.href) })) },
       {
-        heading: "Actions",
+        heading: text("Actions", "చేయాల్సినవి"),
         items: [
-          { id: "invite", label: "Invite a friend", icon: Share2, keywords: ["refer", "share"], onSelect: openInvite },
-          { id: "theme", label: isDark ? "Light mode" : "Dark mode", icon: isDark ? Sun : Moon, onSelect: toggleTheme },
+          { id: "invite", label: text("Invite a friend", "స్నేహితులకు లింక్ పంపండి"), icon: Share2, keywords: ["refer", "share"], onSelect: openInvite },
+          { id: "theme", label: isDark ? text("Light mode", "లైట్ మోడ్") : text("Dark mode", "డార్క్ మోడ్"), icon: isDark ? Sun : Moon, onSelect: toggleTheme },
         ],
       },
     ],
-    [navigate, openInvite, isDark, toggleTheme]
+    [navigate, openInvite, isDark, toggleTheme, nav, text]
   );
+
+  function changeLanguage(next) {
+    setLanguage(next);
+    saveCustomerLanguage(next);
+  }
 
   return (
     <UserFrameContext.Provider value={value}>
      {/* Customer icons are Phosphor duotone; active nav items switch to fill. */}
      <IconContext.Provider value={ICON_STYLE}>
       <PortalShell
-        brand={brand}
-        nav={navWithBadges}
+        brand={USER_BRAND}
+        nav={nav}
+        lang={language}
+        labels={language === "te" ? TELUGU_SHELL : undefined}
         tabs={USER_TABS}
         title={meta.title}
         subtitle={meta.subtitle}
@@ -102,9 +127,9 @@ export function UserFrame() {
         userMenu={<SignOutButton onSignOut={signOut} />}
         commands={commands}
         pageHeader="content"
-        actions={<TopActions setSlot={setSlot} notifications={notifications} isCustomer={isCustomer} />}
+        actions={<TopActions setSlot={setSlot} notifications={notifications} isCustomer={isCustomer} language={language} onLanguageChange={changeLanguage} />}
       >
-        <Suspense fallback={<BrandLoader className="py-24" label="Loading" />}>
+        <Suspense fallback={<BrandLoader className="py-24" label={text("Loading", "లోడ్ అవుతోంది")} />}>
           <Outlet />
         </Suspense>
       </PortalShell>

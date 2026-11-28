@@ -7,21 +7,19 @@ import { SuccessBurst } from "@/components/motion/success-burst";
 import { haptic, interaction, spring } from "@/components/motion/presets";
 import { formatMoney } from "@/lib/format";
 import { salonDateOf, salonRelativeDayLabel, salonTimeLabel } from "@/lib/salon-date";
+import { useCustomerText } from "../../portal/user-frame-context";
 
 /**
- * Shown once the backend confirms the booking (never optimistically). Fires the burst + confetti,
- * then prompts the customer to invite a friend (InviteSheet from the frame) after a beat.
+ * Shown once the backend confirms the booking.
  */
 export function BookingSuccess({ booked, onBookAnother, onInvite, canInvite }) {
   const reduce = useReducedMotion();
+  const text = useCustomerText();
   const ref = useRef(null);
 
   useEffect(() => {
     haptic("success");
     if (!reduce) void fireConfetti({ element: ref.current, particleCount: 110, spread: 85 });
-    if (!canInvite) return undefined;
-    const t = setTimeout(onInvite, reduce ? 600 : 1600);
-    return () => clearTimeout(t);
     // Once per success screen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -31,9 +29,9 @@ export function BookingSuccess({ booked, onBookAnother, onInvite, canInvite }) {
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center gap-5 py-4 text-center">
       <div ref={ref} className="aurora surface-card relative isolate grid w-full place-items-center overflow-hidden rounded-card px-6 pt-10 pb-8">
-        <SuccessBurst size={96} label="Booking confirmed" className="relative z-[2]" />
+        <SuccessBurst size={96} label={text("Booking confirmed", "బుకింగ్ అయింది")} className="relative z-[2]" />
         <motion.h2 {...item(0)} className="relative z-[2] mt-4 font-display text-display-lg font-bold">
-          You're booked
+          {text("Your booking is confirmed", "మీ బుకింగ్ ఖాయం అయింది")}
         </motion.h2>
         {booked.startsAt ? (
           <motion.p {...item(1)} className="relative z-[2] mt-2 flex items-center gap-2 font-semibold">
@@ -74,8 +72,8 @@ export function BookingSuccess({ booked, onBookAnother, onInvite, canInvite }) {
             <Gift className="size-5" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block font-semibold">Share the glow</span>
-            <span className="block text-caption text-ink-neutral">Invite a friend, both earn rewards</span>
+            <span className="block font-semibold">{text("Invite a friend", "స్నేహితులకు లింక్ పంపండి")}</span>
+            <span className="block text-caption text-ink-neutral">{text("You both get rewards", "మీ ఇద్దరికీ గిఫ్టులు వస్తాయి")}</span>
           </span>
           <Share2 className="size-5 text-ink-warning" aria-hidden />
         </motion.button>
@@ -83,10 +81,10 @@ export function BookingSuccess({ booked, onBookAnother, onInvite, canInvite }) {
 
       <motion.div {...item(5)} className="grid w-full gap-3 sm:grid-cols-2">
         <Link to="/user-dashboard/booking-history" className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-portal font-semibold text-portal-foreground shadow-glow">
-          <CalendarCheck2 className="size-5" aria-hidden /> My bookings
+          <CalendarCheck2 className="size-5" aria-hidden /> {text("My bookings", "నా బుకింగ్‌లు")}
         </Link>
         <button type="button" onClick={onBookAnother} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-secondary font-semibold">
-          <CalendarPlus className="size-5" aria-hidden /> Book another
+          <CalendarPlus className="size-5" aria-hidden /> {text("Book again", "మళ్లీ బుక్ చేయండి")}
         </button>
       </motion.div>
     </div>

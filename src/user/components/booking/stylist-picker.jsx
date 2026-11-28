@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { haptic, interaction, spring } from "@/components/motion/presets";
 import { Avatar } from "@/components/kit";
 import { SkeletonList } from "@/components/motion/skeleton-shimmer";
+import { useCustomerText } from "../../portal/user-frame-context";
 
 /**
  * Stylist choice before picking a time. "Any stylist" keeps the old behaviour (the first stylist
@@ -12,8 +13,10 @@ import { SkeletonList } from "@/components/motion/skeleton-shimmer";
  */
 export function StylistPicker({ stylists, value, onChange, freeCounts, dayLabel, loading }) {
   const reduce = useReducedMotion();
-  if (loading && !stylists.length) return <SkeletonList rows={3} label="Loading stylists" />;
-  const options = [{ id: "", name: "Any stylist" }, ...stylists];
+  const text = useCustomerText();
+  if (loading && !stylists.length) return <SkeletonList rows={3} label={text("Loading stylists", "లోడ్ అవుతోంది")} />;
+  const options = [{ id: "", name: text("Any stylist", "ఎవరైనా సరే") }, ...stylists];
+  const day = text(dayLabel, dayLabel === "today" ? "ఈ రోజు" : "రేపు");
   return (
     <LayoutGroup id="stylist-picker">
       <div role="radiogroup" aria-label="Stylist" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -53,7 +56,7 @@ export function StylistPicker({ stylists, value, onChange, freeCounts, dayLabel,
               <span className="relative min-w-0 flex-1">
                 <span className="block truncate font-semibold">{stylist.name}</span>
                 <span className="block text-caption text-ink-neutral">
-                  {any ? "First free at your time" : free == null ? "Tap to choose" : full ? `Full ${dayLabel}` : `${free} slot${free === 1 ? "" : "s"} ${dayLabel}`}
+                  {any ? text("We'll pick someone available", "ఖాళీగా ఉన్నవాళ్లను మేమే ఎంచుకుంటాం") : free == null ? text("Tap to choose", "ఎంచుకోవడానికి నొక్కండి") : full ? text(`Full ${day}`, `${day} ఖాళీ లేదు`) : text(`${free} times available ${day}`, `${day} ${free} టైమ్స్ ఖాళీగా ఉన్నాయి`)}
                 </span>
               </span>
               {active ? (

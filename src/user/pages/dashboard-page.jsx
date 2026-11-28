@@ -14,7 +14,6 @@ import {
   Scissors,
   ShareNetwork as Share2,
   PiggyBank as Sparkles,
-  SealPercent as Tag,
   UserCircle as UserRound,
   UsersThree as Users,
   Wallet,
@@ -45,20 +44,14 @@ import { fetchCustomerFeedback } from "../lib/user-api";
 import { applyCustomerComboOffer, fetchCustomerBookings, fetchCustomerOffers } from "@/store/customer-bookings-slice";
 import { fetchMyQueueStatus, fetchQueueBoard } from "@/store/queue-slice";
 import { UserLayout } from "../portal/user-layout";
-import { useInvite } from "../portal/user-frame-context";
+import { useCustomerText, useInvite } from "../portal/user-frame-context";
+import { USER_NAV } from "../portal/user-nav";
 import { useLoyalty } from "../lib/use-loyalty";
 import { nextUpcoming } from "../lib/bookings";
 import { SectionHeading } from "../components/section-heading";
 import { ComboCard, DealCard, GlobalDiscountCard } from "../components/offer-cards";
 
-const QUICK = [
-  { label: "Book", href: "/user-dashboard/appointments", icon: CalendarPlus, primary: true },
-  { label: "Queue", href: "/user-dashboard/queue", icon: Hourglass },
-  { label: "Bookings", href: "/user-dashboard/booking-history", icon: CalendarCheck2 },
-  { label: "Offers", href: "/user-dashboard/offers", icon: Tag },
-  { label: "Rewards", href: "/user-dashboard/loyalty", icon: Gift },
-  { label: "Plans", href: "/user-dashboard/membership", icon: Crown },
-];
+const QUICK = USER_NAV.filter(({ label }) => ["Book", "Bookings", "Queue"].includes(label));
 
 function greeting() {
   const hour = new Date().getHours();
@@ -75,17 +68,18 @@ function freeLabel(summary) {
 /** The one lacquer surface on Home: the next visit, or the invitation to book one. */
 function NextVisitHero({ booking, loading, summary }) {
   const reduce = useReducedMotion();
+  const text = useCustomerText();
   if (loading) return <SkeletonShimmer className="h-60 rounded-card sm:h-64" />;
 
   if (!booking) {
     const free = freeLabel(summary);
     return (
-      <section aria-label="Book a visit" className="surface-lacquer flex min-h-60 flex-col justify-between gap-8 rounded-card p-6 sm:min-h-64 sm:p-8">
+      <section aria-label={text("Book a visit", "బుక్ చేయండి")} className="surface-lacquer flex flex-col gap-5 rounded-card p-5 sm:p-7">
         <div>
           <p className="flex items-center gap-2 text-caption font-semibold text-white/70">
-            <CalendarPlus className="size-4" aria-hidden /> No visit booked
+            <CalendarPlus className="size-4" aria-hidden /> {text("No booking yet", "ఇంకా బుకింగ్ లేదు")}
           </p>
-          <p className="mt-3 max-w-md font-display text-[1.75rem] leading-[1.12] sm:text-[2.125rem]">Your chair is ready when you are.</p>
+          <p className="mt-2 text-xl font-semibold leading-snug">{text("Pick a service and a time.", "సర్వీస్, టైమ్ ఎంచుకోండి.")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <motion.div whileTap={reduce ? undefined : interaction.press}>
@@ -94,7 +88,7 @@ function NextVisitHero({ booking, loading, summary }) {
               onClick={() => haptic("tap")}
               className="shine inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-[hsl(var(--lacquer-base))] shadow-[0_8px_24px_-12px_black]"
             >
-              Book a visit <ArrowRight className="size-4" aria-hidden />
+              {text("Book a visit", "బుక్ చేయండి")} <ArrowRight className="size-4" aria-hidden />
             </Link>
           </motion.div>
           {free ? (
@@ -113,11 +107,11 @@ function NextVisitHero({ booking, loading, summary }) {
 
   const dayIso = salonDateOf(booking.startsAt);
   return (
-    <section aria-label="Next visit" className="surface-lacquer relative flex min-h-60 flex-col justify-between gap-6 rounded-card p-6 sm:min-h-64 sm:p-8">
+    <section aria-label={text("Next visit", "మీ తర్వాతి బుకింగ్")} className="surface-lacquer relative flex flex-col gap-5 rounded-card p-5 sm:p-7">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-caption font-semibold text-white/70">
-            <CalendarCheck2 className="size-4" aria-hidden /> Next visit
+            <CalendarCheck2 className="size-4" aria-hidden /> {text("Next visit", "మీ తర్వాతి బుకింగ్")}
           </p>
           <p className="mt-2 line-clamp-2 font-display text-[1.75rem] leading-[1.12] sm:text-[2.125rem]">{booking.service ?? "Appointment"}</p>
         </div>
@@ -131,13 +125,15 @@ function NextVisitHero({ booking, loading, summary }) {
           </p>
           <p className="flex items-center gap-2 text-white/85">
             <UserRound className="size-4 text-white/70" aria-hidden />
-            {booking.stylistName ?? "Stylist to be assigned"}
+            {booking.stylistName ?? text("We'll assign a stylist", "స్టైలిస్ట్‌ని మేమే చూస్తాం")}
           </p>
         </div>
         <UserCountdown to={booking.startsAt} className="text-[1.75rem]" />
       </div>
       <VisitShortcuts booking={booking} />
-      <Link to="/user-dashboard/booking-history" className="absolute inset-0 rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label="Manage your next visit" />
+      <Link to="/user-dashboard/booking-history" className="self-start rounded-full bg-white px-5 py-3 text-sm font-semibold text-[hsl(var(--lacquer-base))]">
+        {text("See booking", "బుకింగ్ చూడండి")}
+      </Link>
     </section>
   );
 }
@@ -173,6 +169,7 @@ function VisitShortcuts({ booking }) {
  * Tapping a star opens the full review sheet on Your bookings with that rating already picked.
  */
 function RateLastVisit({ bookings }) {
+  const text = useCustomerText();
   const navigate = useNavigate();
   const [reviewed, setReviewed] = useState(null);
   const [dismissed, setDismissed] = useState(() => {
@@ -202,7 +199,7 @@ function RateLastVisit({ bookings }) {
     <section aria-label="Rate your last visit" className="surface-card rounded-card p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-display text-[1.25rem] leading-snug">How was your {target.service}?</p>
+          <p className="font-display text-[1.25rem] leading-snug">{text("How was your last visit?", "పోయినసారి సర్వీస్ ఎలా ఉంది?")}</p>
           <p className="mt-0.5 text-caption text-ink-neutral">
             {[target.stylistName ? `With ${target.stylistName}` : "", formatIsoDate(salonDateOf(target.startsAt), { day: "numeric", month: "short" })].filter(Boolean).join(", ")}
           </p>
@@ -219,7 +216,7 @@ function RateLastVisit({ bookings }) {
           }}
           className="h-9 shrink-0 rounded-full px-3 text-caption font-semibold text-ink-neutral hover:bg-muted"
         >
-          Not now
+          {text("Not now", "ఇప్పుడు వద్దు")}
         </button>
       </div>
       <div className="mt-3 flex gap-1" role="group" aria-label="Pick a rating">
@@ -233,23 +230,16 @@ function RateLastVisit({ bookings }) {
   );
 }
 
-/** Six destinations as one calm row of round keys; the first (Book) is filled. */
-function QuickActions() {
+function QuickActions({ showBook }) {
   const reduce = useReducedMotion();
+  const text = useCustomerText();
   return (
-    <nav aria-label="Quick actions" className="grid grid-cols-6 gap-1 sm:gap-3">
-      {QUICK.map(({ label, href, icon: Icon, primary }) => (
+    <nav aria-label={text("Quick links", "ముఖ్యమైన లింకులు")} className={cn("grid gap-2 sm:gap-3", showBook ? "grid-cols-3" : "grid-cols-2")}>
+      {QUICK.filter(({ label }) => showBook || label !== "Book").map(({ label, te, href, icon: Icon }) => (
         <motion.div key={href} whileTap={reduce ? undefined : interaction.press} transition={spring.snappy}>
-          <Link to={href} onClick={() => haptic("tap")} className="group flex flex-col items-center gap-2 rounded-2xl py-1 text-center focus-visible:outline-offset-4">
-            <span
-              className={cn(
-                "grid size-12 place-items-center rounded-full transition-[transform,box-shadow,background-color] duration-300 group-hover:-translate-y-0.5 sm:size-14",
-                primary ? "bg-portal text-portal-foreground shadow-glow" : "surface-card text-portal group-hover:shadow-lift"
-              )}
-            >
-              <Icon className="size-[21px] sm:size-6" aria-hidden />
-            </span>
-            <span className="text-[0.75rem] leading-none font-semibold text-foreground/85">{label}</span>
+          <Link to={href} onClick={() => haptic("tap")} className="surface-card surface-card-hover flex min-h-20 flex-col items-center justify-center gap-2 rounded-2xl px-2 py-3 text-center text-sm font-semibold">
+            <Icon className="size-6 text-portal" aria-hidden />
+            {label === "Queue" ? text("Wait time", "వెయిటింగ్ టైమ్") : text(label, te)}
           </Link>
         </motion.div>
       ))}
@@ -259,15 +249,16 @@ function QuickActions() {
 
 /** Wallet, savings and visits in one divided strip; each cell opens where that number comes from. */
 function StatsStrip({ wallet, saved, visits, loading }) {
+  const text = useCustomerText();
   const cells = [
-    { label: "Wallet", icon: Wallet, value: wallet, money: true, to: "/user-dashboard/loyalty", hint: "Rewards" },
-    { label: "Saved", icon: Sparkles, value: saved, money: true, to: "/user-dashboard/booking-history?tab=past", hint: "Past visits" },
-    { label: "Visits", icon: Scissors, value: visits, to: "/user-dashboard/booking-history?tab=past", hint: "History" },
+    { label: text("Wallet", "వాలెట్"), icon: Wallet, value: wallet, money: true, to: "/user-dashboard/loyalty" },
+    { label: text("Saved", "ఆదా"), icon: Sparkles, value: saved, money: true, to: "/user-dashboard/booking-history?tab=past" },
+    { label: text("Visits", "విజిట్లు"), icon: Scissors, value: visits, to: "/user-dashboard/booking-history?tab=past" },
   ];
   return (
     <nav aria-label="Your numbers" className="surface-card grid grid-cols-3 divide-x divide-border/70 overflow-hidden rounded-card">
-      {cells.map(({ label, icon: Icon, value, money, to, hint }) => (
-        <Link key={label} to={to} onClick={() => haptic("tap")} aria-label={`${label}: open ${hint.toLowerCase()}`} className="group relative flex min-w-0 flex-col gap-2 px-4 py-4 text-left transition-colors hover:bg-portal/[0.05] active:bg-portal/[0.08] sm:px-5 sm:py-5">
+      {cells.map(({ label, icon: Icon, value, money, to }) => (
+        <Link key={label} to={to} onClick={() => haptic("tap")} className="group relative flex min-w-0 flex-col gap-2 p-3 text-left transition-colors hover:bg-portal/[0.05] active:bg-portal/[0.08] sm:p-5">
           <span className="flex items-center gap-1.5 text-caption font-semibold text-ink-neutral">
             <Icon className="size-4 text-portal" aria-hidden /> {label}
             <ArrowUpRight className="ml-auto size-3.5 opacity-0 transition-[opacity,transform] duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-60" aria-hidden />
@@ -323,6 +314,7 @@ function QueueRow({ summary, entry, loading }) {
 
 /** Paper invite row (Home has one lacquer surface already): code, copy, share. */
 function InviteRow({ code, link, rewarded, invited, onInvite }) {
+  const text = useCustomerText();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     if (await copyText(link)) {
@@ -340,9 +332,9 @@ function InviteRow({ code, link, rewarded, invited, onInvite }) {
           <Gift className="size-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-display text-[1.25rem] leading-tight">Invite friends</p>
+          <p className="font-display text-[1.25rem] leading-tight">{text("Invite friends", "స్నేహితులకు లింక్ పంపండి")}</p>
           <p className="mt-0.5 text-caption text-ink-neutral">
-            {invited > 0 ? `${rewarded} of ${invited} friends rewarded` : "Their first visit earns you wallet credit"}
+            {invited > 0 ? text(`${rewarded} of ${invited} friends earned a gift`, `${invited} మందిలో ${rewarded} మందికి గిఫ్ట్ వచ్చింది`) : text("Get wallet money when a friend visits for the first time.", "స్నేహితులు మొదటిసారి వస్తే మీ వాలెట్‌లో డబ్బు వస్తుంది.")}
           </p>
         </div>
       </div>
@@ -350,7 +342,7 @@ function InviteRow({ code, link, rewarded, invited, onInvite }) {
         <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-[0.12em]">{code}</span>
         <IconButton icon={copied ? Check : Copy} label="Copy invite link" size="sm" variant="ghost" onClick={copy} className="rounded-full" />
         <button type="button" onClick={onInvite} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-portal px-4 text-sm font-semibold text-portal-foreground">
-          <Share2 className="size-4" aria-hidden /> Share
+          <Share2 className="size-4" aria-hidden /> {text("Share", "పంపండి")}
         </button>
       </div>
     </section>
@@ -358,14 +350,15 @@ function InviteRow({ code, link, rewarded, invited, onInvite }) {
 }
 
 function MemberRow() {
+  const text = useCustomerText();
   return (
     <Link to="/user-dashboard/membership" className="surface-card surface-card-hover shine group flex items-center gap-3.5 rounded-card p-4 sm:p-5">
       <span className="grid size-11 shrink-0 place-items-center rounded-full bg-gold/16 text-ink-warning">
         <Crown className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold">Member prices</span>
-        <span className="block truncate text-caption text-ink-neutral">Combos and priority booking</span>
+        <span className="block font-semibold">{text("Member prices", "మెంబర్లకు తక్కువ ధరలు")}</span>
+        <span className="block text-caption text-ink-neutral">{text("Combos and priority booking", "కాంబో ఆఫర్లు, ముందు బుకింగ్")}</span>
       </span>
       <ArrowRight className="size-5 shrink-0 text-ink-neutral transition-transform group-hover:translate-x-1" aria-hidden />
     </Link>
@@ -373,6 +366,7 @@ function MemberRow() {
 }
 
 export default function UserDashboardPage() {
+  const text = useCustomerText();
   const { appUser, loading } = useAuth();
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -419,7 +413,7 @@ export default function UserDashboardPage() {
   const firstName = appUser?.name?.split(" ")[0] ?? "there";
   const invited = Number(overview?.totalReferred ?? 0);
   const rewarded = Number(overview?.totalRewarded ?? 0);
-  const today = formatIsoDate(salonDateIso(), { weekday: "long", day: "numeric", month: "long" });
+  const today = formatIsoDate(salonDateIso(), { weekday: "long", day: "numeric", month: "long" }, text("en-IN", "te-IN"));
 
   const offerSlides = useMemo(() => {
     const slides = [];
@@ -438,7 +432,7 @@ export default function UserDashboardPage() {
 
   return (
     <UserLayout
-      pageTitle={`${greeting()}, ${firstName}`}
+      pageTitle={text(`${greeting()}, ${firstName}`, appUser?.name ? `హాయ్, ${firstName}` : "సహస్రకు స్వాగతం")}
       subtitle={today}
       actions={<IconButton icon={RefreshCw} label="Refresh" className="hidden sm:inline-grid" onClick={() => void loadAll()} />}
     >
@@ -447,15 +441,15 @@ export default function UserDashboardPage() {
           {/* Left column: what to do next */}
           <StaggerItem className="space-y-6 lg:col-span-8">
             <NextVisitHero booking={next} loading={statsLoading} summary={summary} />
-            <QuickActions />
-            {isUser && bookings.length ? <RateLastVisit bookings={bookings} /> : null}
+            <QuickActions showBook={Boolean(next)} />
             <StatsStrip wallet={Number(overview?.walletBalance ?? 0)} saved={saved} visits={visits} loading={statsLoading || loyaltyLoading} />
+            {isUser && bookings.length ? <RateLastVisit bookings={bookings} /> : null}
           </StaggerItem>
 
           {/* Right column: the salon right now, and ways to save */}
           <StaggerItem className="space-y-4 lg:col-span-4">
             <div>
-              <SectionHeading title="Salon right now" to="/user-dashboard/queue" linkLabel="Queue" />
+              <SectionHeading title={text("At the salon now", "సెలూన్‌లో ఇప్పుడు")} />
               <QueueRow summary={summary} entry={mine?.current ?? null} loading={queueLoading} />
             </div>
             {loyaltyLoading ? (
@@ -473,8 +467,8 @@ export default function UserDashboardPage() {
             </StaggerItem>
           ) : offerSlides.length ? (
             <StaggerItem className="lg:col-span-12">
-              <SectionHeading title="Offers for you" to="/user-dashboard/offers" />
-              <UserCarousel label="Offers">
+              <SectionHeading title={text("Offers", "ఆఫర్లు")} to="/user-dashboard/offers" linkLabel={text("See all", "అన్నీ చూడండి")} />
+              <UserCarousel label={text("Offers", "ఆఫర్లు")}>
                 {offerSlides.map((slide) =>
                   slide.kind === "global" ? (
                     <GlobalDiscountCard key={slide.key} discount={slide.data} />
