@@ -14,7 +14,7 @@ import { formatIsoDate, salonDateOf } from "@/lib/salon-date";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { UserLayout } from "../portal/user-layout";
-import { useCustomerText, useInvite } from "../portal/user-frame-context";
+import { useInvite } from "../portal/user-frame-context";
 import { useLoyalty } from "../lib/use-loyalty";
 import { drawRewardCard, fetchRewardVault } from "../lib/user-api";
 import { SectionHeading } from "../components/section-heading";
@@ -64,7 +64,6 @@ function VoucherCard({ win, index }) {
 }
 
 export default function UserLoyaltyPage() {
-  const text = useCustomerText();
   const { appUser, refresh } = useAuth();
   const isUser = appUser?.role === "USER";
   const openInvite = useInvite();
@@ -159,7 +158,7 @@ export default function UserLoyaltyPage() {
               <section className="aurora surface-card flex flex-col justify-between gap-6 overflow-hidden rounded-card p-6" aria-label="Wallet">
                 <div className="relative z-[2]">
                   <p className="flex items-center gap-2 text-caption font-semibold text-ink-neutral">
-                    <Wallet className="size-4" aria-hidden /> {text("Wallet balance", "????????? ?????")}
+                    <Wallet className="size-4" aria-hidden /> Wallet balance
                   </p>
                   <UserNumber value={Number(overview?.walletBalance ?? 0)} money className="mt-2 block font-display text-display-xl leading-none text-portal" />
                   {Number(overview?.pendingCredit ?? 0) > 0 ? (
@@ -201,8 +200,8 @@ export default function UserLoyaltyPage() {
           {/* Reward vault */}
           <section className="surface-card space-y-4 rounded-card p-5 sm:p-6" aria-label="Reward vault">
             <SectionHeading
-              title={text("Spin for a gift", "?????? ???? ?????? ??????")}
-              note={text("Get one spin when a friend visits for the first time.", "?? ?????????? ????????? ????? ???? ?? ?????? ????????.")}
+              title="Reward vault"
+              note="Each friend's first visit earns one free-service draw"
               className="mb-0"
               trailing={
                 drawsReady ? (
@@ -289,7 +288,7 @@ export default function UserLoyaltyPage() {
                   successLabel="You won!"
                   onClick={() => draw.run(handleDraw)}
                 >
-                  {vault.needsGender ? text("Add gender to spin", "?????? ???? ?? ??????? ???????") : drawsReady ? text(`Spin for a gift (${drawsReady})`, `?????? ???? ?????? ?????? (${drawsReady})`) : text("Invite a friend to earn a spin", "?????? ???? ??????????? ????? ??????")}
+                  {vault.needsGender ? "Add gender to draw" : drawsReady ? `Draw a reward${drawsReady > 1 ? ` (${drawsReady})` : ""}` : "Invite a friend to earn a draw"}
                 </ButtonLoadingMorph>
               </div>
             ) : null}
@@ -298,7 +297,7 @@ export default function UserLoyaltyPage() {
           {/* Vouchers */}
           {vault.wins.length ? (
             <section aria-label="My vouchers">
-              <SectionHeading title={text("My vouchers", "?? ???????")} note={text("Use a voucher when you book that service.", "? ??????? ???? ??????????? ????? ??????.")} />
+              <SectionHeading title="My vouchers" note="Applied at checkout when you book that service" />
               <ul className="grid gap-3 sm:grid-cols-2">
                 {vault.wins.map((win, i) => (
                   <VoucherCard key={win.id} win={win} index={i} />
@@ -310,7 +309,7 @@ export default function UserLoyaltyPage() {
           {/* Referrals + activity */}
           <div className="grid gap-6 lg:grid-cols-2">
             <section id="referrals" aria-label="Referrals" className="scroll-mt-24">
-              <SectionHeading title={text("Friends you invited", "???? ????? ????? ??????????")} />
+              <SectionHeading title="Referrals" />
               {loading ? (
                 <SkeletonList rows={3} />
               ) : !overview?.referrals?.length ? (
@@ -358,7 +357,7 @@ export default function UserLoyaltyPage() {
             </section>
 
             <section aria-label="Wallet activity">
-              <SectionHeading title={text("Wallet history", "?????? ???????")} />
+              <SectionHeading title="Wallet activity" />
               {loading ? (
                 <SkeletonList rows={3} />
               ) : !overview?.transactions?.length ? (
