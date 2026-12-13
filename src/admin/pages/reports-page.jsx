@@ -38,7 +38,10 @@ const CARDS = [
   { key: "prevWeekTotal", label: "Last week", icon: RotateCcw, tone: "neutral" },
 ];
 
-const inr = (n) => formatMoney(n);
+// Whole rupees stay "₹1,250"; an amount with paise (a 10% offer on ₹5) shows "₹4.50" instead of
+// being rounded to "₹5", so the figures match what Razorpay actually collected.
+const hasPaise = (n) => Math.round(Math.abs(Number(n) || 0) * 100) % 100 !== 0;
+const inr = (n) => formatMoney(n, { decimals: hasPaise(n) });
 
 function paymentKind(payment) {
   if (payment.isRefund || payment.sourceType === "REFUND") return { icon: ArrowUpRight, tone: TONE_CLASSES.info, title: "Refund" };
@@ -72,6 +75,11 @@ function PaymentRow({ payment, index }) {
           {note ? <span className="ml-2 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-ink-neutral">{note}</span> : null}
         </p>
         <p className="truncate text-caption text-ink-neutral">{payment.services ?? kind.title}</p>
+        {payment.discountAmount > 0 && payment.listAmount > 0 ? (
+          <p className="truncate text-[11px] text-ink-neutral" title="Menu price minus the offer the customer received">
+            Price {inr(payment.listAmount)} · offer −{inr(payment.discountAmount)}
+          </p>
+        ) : null}
       </div>
       <span title={MODE_LABEL[payment.paymentMode] ?? payment.paymentMode} className="hidden size-9 shrink-0 place-items-center rounded-xl bg-muted text-ink-neutral sm:grid">
         <ModeIcon className="size-4" aria-hidden />
@@ -187,7 +195,8 @@ export default function AdminReportsPage() {
               icon={card.icon}
               label={card.label}
               value={Number(reportSummary[card.key] ?? 0)}
-              format={(n) => formatMoney(n)}
+              // Decide decimals from the settled total, not each animation frame.
+              format={(n) => formatMoney(n, { decimals: hasPaise(reportSummary[card.key]) })}
               delta={card.key === "weekTotal" ? weekTrend : undefined}
               deltaLabel="vs last week"
               tone={card.tone}
