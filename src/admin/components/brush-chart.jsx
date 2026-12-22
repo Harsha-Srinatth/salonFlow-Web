@@ -35,7 +35,7 @@ export function BrushChart({ data, className }) {
     return data.slice(from, to);
   }, [data, range]);
 
-  const totals = useMemo(() => visible.reduce((acc, d) => ({ collected: acc.collected + d.collected, net: acc.net + d.net }), { collected: 0, net: 0 }), [visible]);
+  const totals = useMemo(() => visible.reduce((acc, d) => ({ collected: acc.collected + d.collected, net: acc.net + (d.netSigned ?? d.net) }), { collected: 0, net: 0 }), [visible]);
   const strip = useMemo(() => {
     const max = Math.max(1, ...data.map((d) => d.collected));
     return data.map((d, i) => ({ x: data.length === 1 ? 50 : (i / (data.length - 1)) * 100, h: (d.collected / max) * 100 }));

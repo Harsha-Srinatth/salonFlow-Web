@@ -5,7 +5,7 @@ import { ArrowRight, Prohibit as Ban, Coins, Gift, Plus, FloppyDisk as Save, Mag
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatedTabBar, ButtonLoadingMorph, ConfirmSheet, ErrorState, FloatingLabelInput, IconButton, StatCard, StatusChip, useAsyncAction } from "@/components/kit";
 import { AdminLoyaltyClaimCard } from "@/components/kit-extra/admin-loyalty-claim-card";
-import { AdminLoyaltyOddsBar, tierTone } from "@/components/kit-extra/admin-loyalty-odds-bar";
+import { AdminLoyaltyOddsBar, cardShares, tierTone } from "@/components/kit-extra/admin-loyalty-odds-bar";
 import { SkeletonList, spring } from "@/components/motion";
 import { notify } from "@/lib/notify";
 import { AdminLayout } from "../portal/admin-layout";
@@ -264,15 +264,17 @@ export default function AdminLoyaltyPage() {
   const setting = (key) => (value) => setSettingsForm((current) => ({ ...current, [key]: value }));
   const isOpen = (r) => r.status !== "REWARDED" && r.status !== "REJECTED";
   const shownReferrals = useMemo(() => referrals.filter((r) => referralFilter === "ALL" || (referralFilter === "PENDING" ? isOpen(r) : r.status === referralFilter)), [referrals, referralFilter]);
+  // Chip counts come from the server's full-table summary; the list itself is the latest 200.
   const referralFilters = useMemo(() => {
-    const counts = { ALL: referrals.length, REWARDED: 0, PENDING: 0, REJECTED: 0 };
-    for (const r of referrals) {
-      if (r.status === "REWARDED") counts.REWARDED += 1;
-      else if (r.status === "REJECTED") counts.REJECTED += 1;
-      else counts.PENDING += 1;
-    }
+    const all = Number(summary.totalReferrals) || 0;
+    const rewarded = Number(summary.rewardedReferrals) || 0;
+    const rejected = Number(summary.rejectedReferrals) || 0;
+    // "Pending" is everything not yet rewarded or rejected (pending, cooling, approved), as the filter is.
+    const counts = { ALL: all, REWARDED: rewarded, PENDING: Math.max(0, all - rewarded - rejected), REJECTED: rejected };
     return REFERRAL_FILTERS.map((f) => ({ ...f, count: counts[f.value] || undefined }));
-  }, [referrals]);
+  }, [summary]);
+  const listCapped = referrals.length < (Number(summary.totalReferrals) || 0);
+  const shareById = useMemo(() => new Map(cardShares(cards).map(({ card, share }) => [card.id, share])), [cards]);
   const sortedCards = useMemo(() => [...cards].sort((a, b) => Number(a.rank) - Number(b.rank) || Number(b.probabilityPercent) - Number(a.probabilityPercent)), [cards]);
   const shownServices = services.filter((s) => !serviceQuery.trim() || `${s.name} ${s.category ?? ""}`.toLowerCase().includes(serviceQuery.trim().toLowerCase()));
   const firstLoad = loading && !referrals.length && !loadError;
@@ -310,7 +312,7 @@ export default function AdminLoyaltyPage() {
                 <p className="text-2xl font-semibold text-white tabular-nums">{inr(atStake)}</p>
               </div>
             </div>
-            <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid gap-3 md:grid-cols-2">
               <AnimatePresence initial={false}>
                 {reviewQueue.map((referral) => (
                   <AdminLoyaltyClaimCard
@@ -349,6 +351,7 @@ export default function AdminLoyaltyPage() {
             {tab === "history" ? (
               <section className="space-y-4">
                 <FilterTabs label="Referral status" options={referralFilters} value={referralFilter} onChange={setReferralFilter} />
+                {listCapped ? <p className="text-caption text-ink-neutral tabular-nums">Counts cover all {summary.totalReferrals} referrals; the list shows the latest {referrals.length}.</p> : null}
                 {firstLoad ? <SkeletonList rows={4} /> : null}
                 {!loading && !shownReferrals.length ? <EmptyState illustration="gift" title="No referrals here" description={referrals.length ? "Try another filter." : "They appear when customers share links."} /> : null}
                 {shownReferrals.length ? (
@@ -430,8 +433,8 @@ export default function AdminLoyaltyPage() {
                                 </p>
                               </div>
                               <div className="pointer-events-none shrink-0 text-right">
-                                <p className="text-base font-semibold tabular-nums">{card.probabilityPercent}%</p>
-                                <p className="text-[11px] text-ink-neutral">chance</p>
+                                <p className="text-base font-semibold tabular-nums">{card.isActive ? `${Number((shareById.get(card.id) ?? 0).toFixed(1))}%` : "Off"}</p>
+                                <p className="text-[11px] text-ink-neutral tabular-nums">weight {card.probabilityPercent}</p>
                               </div>
                               <IconButton icon={Trash2} label={`Remove ${card.serviceName}`} className="card-above shrink-0 text-ink-destructive" onClick={() => deleteCard(card)} />
                             </motion.li>
@@ -536,7 +539,7 @@ export default function AdminLoyaltyPage() {
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
             <Stepper id="card-rank" label="Prize tier" hint="1 is the top prize" value={cardForm.rank} onChange={(value) => setCardForm({ ...cardForm, rank: value })} min={1} max={5} />
-            <Stepper id="card-odds" label="Chance to win" hint="Out of every 100 draws" value={cardForm.probabilityPercent} onChange={(value) => setCardForm({ ...cardForm, probabilityPercent: value })} min={0} max={100} step={0.5} suffix="%" />
+            <Stepper id="card-odds" label="Draw weight" hint="Its share is this divided by all live weights" value={cardForm.probabilityPercent} onChange={(value) => setCardForm({ ...cardForm, probabilityPercent: value })} min={0} max={100} step={0.5} suffix="%" />
           </div>
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/60 p-3">
             <span className="text-sm font-semibold">In the draw</span>

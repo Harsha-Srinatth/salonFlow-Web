@@ -39,7 +39,7 @@ export function useAdminCommands() {
       items: [
         { id: "act:offer", label: "New offer", icon: Gift, hint: "Discount or combo", keywords: ["create", "discount", "combo", "sale"], onSelect: go("/admin-dashboard/offers?new=1") },
         { id: "act:service", label: "Add a service", icon: Plus, hint: "Menu item", keywords: ["new", "create", "menu", "price"], onSelect: go("/admin-dashboard/services?new=1") },
-        { id: "act:staff", label: "Add staff", icon: UserPlus, hint: "Give a registered account a role", keywords: ["new", "employee", "stylist", "receptionist", "team", "assign"], onSelect: go("/admin-dashboard/staff") },
+        { id: "act:staff", label: "Add staff", icon: UserPlus, hint: "Give a registered account a role", keywords: ["new", "employee", "stylist", "receptionist", "team", "assign"], onSelect: go("/admin-dashboard/staff?new=1") },
         { id: "act:hours", label: "Change opening hours", icon: Clock, hint: "Settings", keywords: ["timings", "open", "close", "holiday"], onSelect: go("/admin-dashboard/settings?section=hours") },
         { id: "act:salon", label: "Add a salon location", icon: Store, hint: "Settings", keywords: ["branch", "address"], onSelect: go("/admin-dashboard/settings?section=salons") },
         { id: "act:legal", label: "Edit privacy and terms", icon: FileText, hint: "Settings", keywords: ["legal", "policy", "privacy", "terms"], onSelect: go("/admin-dashboard/settings?section=legal") },

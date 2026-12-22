@@ -9,7 +9,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { AnimatedTabBar, ButtonLoadingMorph, ErrorState, FloatingLabelInput, StatusChip, useAsyncAction } from "@/components/kit";
 import { interaction, spring } from "@/components/motion";
 import { useAuth } from "@/components/auth/auth-provider";
-import { AdminStaffDayChip, DAY_STATE, dayLine, summarizeStaffDay } from "@/components/kit-extra/admin-staff-day";
+import { AdminStaffDayChip, DAY_STATE, dayLine, summarizeStaffDay, useTodayBookings } from "@/components/kit-extra/admin-staff-day";
 import { AvatarBadge } from "@/admin/components/avatar-badge";
 import { useConfirm } from "@/admin/components/confirm-dialog";
 import { EmptyState } from "@/admin/components/empty-state";
@@ -18,13 +18,11 @@ import { SkeletonCards } from "@/admin/components/skeleton";
 import { SlideOver } from "@/admin/components/slide-over";
 import { Switch } from "@/admin/components/switch";
 import { AllowedServicesPicker } from "@/admin/components/allowed-services-picker";
-import { selectAppointmentsList } from "@/admin/lib/selectors";
 import { apiJson } from "@/lib/api-json";
 import { formatPhone } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { iconForAudience } from "@/lib/service-icons";
 import { clearEditStaff, deleteStaffAsync, fetchAdminDashboardData, setEditFormField, startEditStaff, updateStaffAsync } from "@/store/admin-dashboard-slice";
-import { fetchAdminBookings } from "@/store/admin-portal-slice";
 import { AssignTeamRole } from "./create-staff-page";
 import { AdminLayout } from "../portal/admin-layout";
 
@@ -37,8 +35,9 @@ const ROLE_FILTERS = [
 const ROLE_OPTIONS = ROLE_FILTERS.filter((r) => r.value === "STAFF" || r.value === "RECEPTIONIST");
 const GENDER_TYPES = ["UNISEX", "WOMEN", "MEN"].map((value) => ({ value, label: value.charAt(0) + value.slice(1).toLowerCase(), icon: iconForAudience(value) }));
 const roleLabel = (role) => (role === "STAFF" ? "Employee" : role === "RECEPTIONIST" ? "Reception" : role);
-const ORDER = { busy: 0, next: 1, free: 2, done: 3, idle: 4, pending: 5, off: 6 };
-const WORKING = new Set(["busy", "next", "free", "done"]);
+const ORDER = { busy: 0, next: 1, done: 2, idle: 3, desk: 4, pending: 5, off: 6 };
+// Receptionists ("desk") are left out: the API has no reception shifts to say they're in today.
+const WORKING = new Set(["busy", "next", "done"]);
 
 export default function AdminTeamPage() {
   const [scores, setScores] = useState({});
@@ -53,20 +52,31 @@ export default function AdminTeamPage() {
   const [params, setParams] = useSearchParams();
   const { ask, confirmSheet } = useConfirm();
   const { staff, servicesCatalog, editId, editForm, loading, error } = useSelector((state) => state.adminDashboard);
-  const bookings = useSelector(selectAppointmentsList);
   const [search, setSearch] = useState("");
   const [role, setRole] = useState("ALL");
   const [adding, setAdding] = useState(false);
   const [nowMs, setNowMs] = useState(Date.now());
   const save = useAsyncAction({ successMs: 700 });
+  // Today's roster has its own store list, refreshed on realtime booking events (and every 2 min,
+  // which also rolls it over at midnight), so the Bookings page's filters can't replace it.
+  const { bookings } = useTodayBookings({ enabled: appUser?.role === "ADMIN", pollMs: 120000 });
 
   useEffect(() => {
     if (appUser?.role !== "ADMIN") return;
     void dispatch(fetchAdminDashboardData());
-    void dispatch(fetchAdminBookings({ limit: 200, offset: 0, sort: "proximity" }));
     const t = window.setInterval(() => setNowMs(Date.now()), 30000);
     return () => window.clearInterval(t);
   }, [appUser?.role, dispatch]);
+
+  // Dashboard / ⌘K deep link: ?new=1 opens "Add a teammate".
+  useEffect(() => {
+    if (params.get("new") !== "1") return;
+    setAdding(true);
+    setParams((p) => {
+      p.delete("new");
+      return p;
+    }, { replace: true });
+  }, [params, setParams]);
 
   // ⌘K deep link: ?edit=<staff id>
   useEffect(() => {
@@ -84,7 +94,7 @@ export default function AdminTeamPage() {
   const working = staff.filter((s) => WORKING.has(days.get(s.id)?.state)).length;
   const busy = staff.filter((s) => days.get(s.id)?.state === "busy").length;
   const pending = staff.filter((s) => s.accountStatus !== "ACTIVE").length;
-  const activeCount = staff.filter((s) => s.isActive && s.accountStatus === "ACTIVE").length;
+  const activeCount = staff.filter((s) => s.role === "STAFF" && s.isActive && s.accountStatus === "ACTIVE").length;
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -238,9 +248,10 @@ export default function AdminTeamPage() {
       <SlideOver open={adding} onOpenChange={setAdding} title="Add a teammate" description="Employees and receptionists" icon={UserPlus} size="md">
         <AssignTeamRole
           bare
-          onAssigned={async () => {
-            await dispatch(fetchAdminDashboardData()).unwrap();
+          onAssigned={() => {
+            // The role is already given; close first. A failed refresh shows on the page's own error state.
             setAdding(false);
+            void dispatch(fetchAdminDashboardData());
           }}
         />
       </SlideOver>

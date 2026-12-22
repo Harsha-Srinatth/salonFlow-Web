@@ -11,6 +11,8 @@ const ROLES = [
   { value: "RECEPTIONIST", label: "Receptionist", icon: ConciergeBell },
 ];
 
+const errorText = (error) => (error instanceof Error ? error.message : `${error ?? ""}`) || "Something went wrong. Try again.";
+
 /**
  * Add a teammate: they sign up and verify their email as a customer first, then the admin finds that
  * account and gives it a team role (`GET /api/admin/staff/account`, `POST /api/admin/staff`).
@@ -34,7 +36,7 @@ export function AssignTeamRole({ onAssigned, bare = false }) {
       setMatch(account);
       if (!account) setMessage("No verified customer account uses that email.");
     } catch (error) {
-      setMessage(error.message);
+      setMessage(errorText(error));
     } finally {
       setBusy(false);
     }
@@ -47,14 +49,20 @@ export function AssignTeamRole({ onAssigned, bare = false }) {
     setMessage("");
     try {
       await apiJson("/api/admin/staff", { auth: true, method: "POST", body: { accountId: match.id, role } });
-      notify.success(`${match.name ?? "Teammate"} added`, { description: role === "STAFF" ? "Give them services in Permissions so clients can book them." : undefined });
-      setMatch(null);
-      setEmail("");
-      await onAssigned?.();
     } catch (error) {
-      setMessage(error.message);
-    } finally {
+      setMessage(errorText(error));
       setBusy(false);
+      return;
+    }
+    notify.success(`${match.name ?? "Teammate"} added`, { description: role === "STAFF" ? "Give them services in Permissions so clients can book them." : undefined });
+    setMatch(null);
+    setEmail("");
+    setBusy(false);
+    // The role is given at this point; whatever the caller does next (refresh, close) can't undo it.
+    try {
+      await onAssigned?.();
+    } catch {
+      // The caller shows its own load errors.
     }
   }
 

@@ -1,5 +1,4 @@
 "use client";
-import { selectAppointmentsList } from "@/admin/lib/selectors";
 import { motion, useReducedMotion } from "motion/react";
 import { Pulse as Activity, ArrowRight, ChartBar as BarChart3, CalendarCheck, CalendarDots as CalendarClock, Clock, Crown, Gift, CurrencyInr as IndianRupee, ListChecks, ChatCircleText as MessageSquareHeart, Plus, Broadcast as Radio, Scissors, TrendDown, TrendUp, UserPlus, UsersThree as Users } from "@phosphor-icons/react";
 import { CheckCircle2, Circle } from "lucide-react";
@@ -23,15 +22,15 @@ import { timeOf } from "@/admin/lib/safe-format";
 import { apiJson } from "@/lib/api-json";
 import { formatMoney } from "@/lib/format";
 import { notify } from "@/lib/notify";
-import { formatIsoDate, salonDateIso, salonDateOf, salonHour } from "@/lib/salon-date";
+import { SALON_TIMEZONE, formatIsoDate, salonDateIso, salonDateOf, salonHour } from "@/lib/salon-date";
 import { cn } from "@/lib/utils";
-import { fetchAdminBookings } from "@/store/admin-portal-slice";
+import { useTodayBookings } from "@/components/kit-extra/admin-staff-day";
 import { fetchAdminDashboardData } from "@/store/admin-dashboard-slice";
 import { AdminLayout } from "../portal/admin-layout";
 
 const QUICK_LINKS = [
   { href: "/admin-dashboard/services?new=1", label: "Add service", icon: Plus },
-  { href: "/admin-dashboard/staff", label: "Add staff", icon: UserPlus },
+  { href: "/admin-dashboard/staff?new=1", label: "Add staff", icon: UserPlus },
   { href: "/admin-dashboard/offers?new=1", label: "New offer", icon: Gift },
   { href: "/admin-dashboard/reports", label: "Revenue", icon: BarChart3 },
   { href: "/admin-dashboard/membership", label: "Plans", icon: Crown },
@@ -58,7 +57,7 @@ const OPEN = new Set(["PENDING", "CONFIRMED"]);
 function usualByNow(hourly, now) {
   if (!hourly?.length) return null;
   const hour = salonHour(now.toISOString());
-  const part = now.getMinutes() / 60;
+  const part = Number(new Intl.DateTimeFormat("en-GB", { timeZone: SALON_TIMEZONE, minute: "2-digit" }).format(now)) / 60;
   let sum = 0;
   for (const h of hourly) {
     const avg = Number(h.avgNet) || 0;
@@ -77,8 +76,8 @@ export default function AdminDashboardPage() {
   const { appUser } = useAuth();
   const dispatch = useDispatch();
   const { staff, salons, servicesCatalog, loading, error } = useSelector((state) => state.adminDashboard);
-  const appointments = useSelector(selectAppointmentsList);
-  const { appointmentsLoading } = useSelector((state) => state.adminPortal);
+  // Its own today list: the Bookings page's live refresh replaces the shared one with its own filters.
+  const { bookings: appointments, loading: appointmentsLoading, error: appointmentsError } = useTodayBookings({ enabled: appUser?.role === "ADMIN" });
   const [missingProfile, setMissingProfile] = useState(null);
   const [now, setNow] = useState(() => new Date());
   const live = useLiveRevenue();
@@ -87,7 +86,6 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     if (!isAdmin) return;
     void dispatch(fetchAdminDashboardData());
-    void dispatch(fetchAdminBookings({ limit: 100, offset: 0, sort: "proximity" }));
     apiJson("/api/admin/business-profile", { auth: true })
       .then((data) => setMissingProfile(data.missingFields ?? []))
       .catch(() => setMissingProfile(null));
@@ -243,7 +241,7 @@ export default function AdminDashboardPage() {
         </motion.section>
 
         {/* What's waiting on the owner; every tile opens the page that clears it */}
-        <AdminDashboardNeedsYou unassigned={unassigned} unassignedLoading={loadingToday} />
+        <AdminDashboardNeedsYou unassigned={appointmentsError && !appointments.length ? null : unassigned} unassignedLoading={loadingToday} />
 
         {/* KPIs */}
         <div className="stat-strip grid-cols-2 xl:grid-cols-4">

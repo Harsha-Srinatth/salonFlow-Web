@@ -23,10 +23,10 @@ import { AdminLayout } from "../portal/admin-layout";
 
 const STATUS_TABS = [
   { value: "ALL", label: "All" },
-  { value: "CONFIRMED", label: "Confirmed" },
+  // The API's PENDING filter means "not started yet": pending and confirmed together.
+  { value: "PENDING", label: "Upcoming" },
   { value: "STARTED", label: "In service" },
   { value: "COMPLETED", label: "Completed" },
-  { value: "PENDING", label: "Pending" },
   { value: "CANCELLED", label: "Cancelled" },
   { value: "NO-SHOW", label: "No-show" },
 ];
@@ -120,7 +120,8 @@ export default function AdminAppointmentsPage() {
   const { appointmentsFilter, appointmentsLoading, appointmentsError, appointmentsPagination } = useSelector((state) => state.adminPortal);
   const [searchText, setSearchText] = useState(() => params.get("q") ?? "");
   const [search, setSearch] = useState(() => params.get("q") ?? "");
-  const today = useMemo(() => salonDateIso(), []);
+  // Worked out each render so a tab left open past midnight moves on to the new day.
+  const today = salonDateIso();
   // Opening the page plainly shows today in time order; a deep link (?q= / ?booking=) searches every date.
   const deepLinked = useRef(Boolean(params.get("q") || params.get("booking"))).current;
   const [range, setRange] = useState(() => (deepLinked ? { from: "", to: "" } : { from: today, to: today }));
@@ -214,7 +215,13 @@ export default function AdminAppointmentsPage() {
   const { offset, limit, total } = appointmentsPagination;
   const canAct = selected && OPEN.has(selected.status);
   // The next client due: the earliest open booking that hasn't started yet, among those loaded.
+  const [minuteTick, setMinuteTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setMinuteTick((n) => n + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
   const nextId = useMemo(() => {
+    void minuteTick;
     const now = Date.now();
     let best = null;
     for (const b of appointments) {
@@ -222,7 +229,7 @@ export default function AdminAppointmentsPage() {
       if (OPEN.has(b.status) && t >= now - 10 * 60000 && (!best || t < best.t)) best = { id: b.id, t };
     }
     return best?.id ?? null;
-  }, [appointments]);
+  }, [appointments, minuteTick]);
   const unassigned = appointments.filter((b) => !b.stylistName && OPEN.has(b.status)).length;
   const inService = appointments.filter((b) => b.status === "STARTED").length;
 

@@ -37,10 +37,10 @@ function useWaitingCounts() {
       );
     settle(
       "feedback",
-      apiJson("/api/admin/feedback?replied=no&limit=50", { auth: true }).then((res) => {
+      apiJson("/api/admin/feedback?replied=no&sort=lowest&limit=50", { auth: true }).then((res) => {
         const items = res.feedback ?? [];
         const complaints = items.filter((f) => f.type === "COMPLAINT" && f.status === "OPEN");
-        const lowRated = items.filter((f) => f.type !== "COMPLAINT" && Number(f.rating) > 0 && Number(f.rating) <= LOW_RATING);
+        const lowRated = items.filter((f) => f.type !== "COMPLAINT" && f.status !== "RESOLVED" && Number(f.rating) > 0 && Number(f.rating) <= LOW_RATING);
         return { openComplaints: Number(res.summary?.openComplaints ?? complaints.length), complaints, lowRated };
       })
     );

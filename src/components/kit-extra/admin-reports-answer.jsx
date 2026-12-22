@@ -7,7 +7,7 @@ import { toApiUrl } from "@/lib/api-base";
 import { handleUnauthorizedStatus } from "@/lib/auth/session-manager";
 import { decryptPayloadEnvelope, isPayloadEncryptionEnabled } from "@/lib/security/payload-envelope";
 import { formatMoney } from "@/lib/format";
-import { formatIsoDate, salonDateOf } from "@/lib/salon-date";
+import { addDaysIso, formatIsoDate, salonDateOf, salonDayStartMs } from "@/lib/salon-date";
 import { AnimatedCounter, SkeletonShimmer, spring } from "@/components/motion";
 import { cn } from "@/lib/utils";
 
@@ -61,20 +61,40 @@ export function previousPeriod({ from, to }) {
 
 const sumNet = (payments) => payments.reduce((s, p) => s + Number(p.signedAmount ?? p.amount ?? 0), 0);
 
+/** Most receipts the report endpoint returns in one page. */
+export const PERIOD_FETCH_LIMIT = 500;
+
+/** Salon-time bounds of a period of "YYYY-MM-DD" days, as epoch ms (end inclusive). */
+export function periodBoundsMs({ from, to }) {
+  return { start: salonDayStartMs(from), end: salonDayStartMs(addDaysIso(to, 1)) - 1 };
+}
+
 /**
- * Net income for the comparison period. A read-only GET of the same report endpoint (not through
- * Redux, so the page's own list stays untouched). `complete` is false when the period has more
- * receipts than one page holds, in which case no comparison is shown.
+ * Receipts for a period, read straight from the report endpoint (not through Redux, so the page's
+ * own list stays untouched), up to PERIOD_FETCH_LIMIT. `complete` is false when the period has
+ * more receipts than that. `endMs` cuts the period off early (the same time of day as now, when
+ * comparing with a period that is still running). `refreshKey` refetches without blanking.
  */
-export function usePreviousPeriodTotal(period, paymentMode, toIso) {
-  const [state, setState] = useState({ loading: false, net: null, complete: false });
+export function usePeriodPayments(period, paymentMode, { endMs = null, refreshKey = 0 } = {}) {
+  const empty = { loading: Boolean(period), payments: [], total: 0, net: null, complete: false };
+  const [state, setState] = useState(empty);
   const key = period ? `${period.from}|${period.to}|${paymentMode}` : "";
+  const [shownKey, setShownKey] = useState(key);
+  // A new period or mode never shows the old one's figures, not even while loading.
+  if (shownKey !== key) {
+    setShownKey(key);
+    setState(empty);
+  }
+  // Minute precision, so a cut-off that moves with the clock doesn't refetch on every render.
+  const endMinute = endMs == null ? null : Math.floor(endMs / 60000);
   useEffect(() => {
     if (!period) return undefined;
     let cancelled = false;
     setState((s) => ({ ...s, loading: true }));
     (async () => {
-      const query = new URLSearchParams({ from: toIso.start(period.from), to: toIso.end(period.to), month: period.from.slice(0, 7), limit: "100" });
+      const bounds = periodBoundsMs(period);
+      const end = endMinute == null ? bounds.end : Math.min(bounds.end, endMinute * 60000 + 59999);
+      const query = new URLSearchParams({ from: new Date(bounds.start).toISOString(), to: new Date(end).toISOString(), month: period.from.slice(0, 7), limit: `${PERIOD_FETCH_LIMIT}` });
       if (paymentMode && paymentMode !== "ALL") query.set("paymentMode", paymentMode);
       const token = await getFirebaseIdToken().catch(() => null);
       const res = await fetch(toApiUrl(`/api/admin/reports/payments?${query.toString()}`), {
@@ -91,16 +111,16 @@ export function usePreviousPeriodTotal(period, paymentMode, toIso) {
       if (!res.ok) throw new Error("failed");
       const payments = data.latestPayments ?? [];
       const total = Number(data.pagination?.total ?? payments.length);
-      if (!cancelled) setState({ loading: false, net: sumNet(payments), complete: total <= payments.length });
+      if (!cancelled) setState({ loading: false, payments, total, net: sumNet(payments), complete: total <= payments.length });
     })().catch(() => {
-      if (!cancelled) setState({ loading: false, net: null, complete: false });
+      if (!cancelled) setState({ loading: false, payments: [], total: 0, net: null, complete: false });
     });
     return () => {
       cancelled = true;
     };
-    // `key` captures period + mode; toIso is a stable pair of module functions.
+    // `key` captures period + mode.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, endMinute, refreshKey]);
   return state;
 }
 
@@ -166,10 +186,11 @@ function Highlight({ icon: Icon, label, value, detail }) {
  * The answer first: net income for the period, the change on the previous period and the
  * period's best day, service and payment mode. The page's one lacquer surface.
  */
-export function ReportsAnswerHero({ period, previous, prevTotal, highlights, receiptCount, totalReceipts, loading }) {
+export function ReportsAnswerHero({ period, previous, prevTotal, highlights, receiptCount, totalReceipts, loading, running = false }) {
   const reduce = useReducedMotion();
-  const partial = totalReceipts > receiptCount;
-  const canCompare = !partial && prevTotal.complete && prevTotal.net != null;
+  // More receipts than one read holds: the figures cover only the latest ones, and no % change is shown.
+  const partial = !loading && totalReceipts > receiptCount;
+  const canCompare = !loading && !partial && prevTotal.complete && prevTotal.net != null;
   const change = canCompare ? (prevTotal.net > 0 ? Math.round(((highlights.net - prevTotal.net) / prevTotal.net) * 100) : null) : null;
   const up = (change ?? 0) >= 0;
 
@@ -183,7 +204,7 @@ export function ReportsAnswerHero({ period, previous, prevTotal, highlights, rec
     >
       <div className="relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-end">
         <div className="min-w-0">
-          <p className="text-caption font-semibold text-white/70">Net income, {periodLabel(period)}</p>
+          <p className="text-caption font-semibold text-white/70">{partial ? `Net income from the latest ${receiptCount} receipts, ${periodLabel(period)}` : `Net income, ${periodLabel(period)}`}</p>
           {loading ? (
             <SkeletonShimmer className="mt-2 h-12 w-48 rounded-2xl bg-white/15" />
           ) : (
@@ -194,7 +215,7 @@ export function ReportsAnswerHero({ period, previous, prevTotal, highlights, rec
               <span className={cn("inline-flex h-8 items-center gap-1 rounded-full px-3", up ? "bg-success/25 text-white" : "bg-destructive/30 text-white")}>
                 {up ? <ArrowUp className="size-3.5" weight="bold" aria-hidden /> : <ArrowDown className="size-3.5" weight="bold" aria-hidden />}
                 <span className="tabular-nums">{Math.abs(change)}%</span>
-                <span className="font-medium text-white/80">vs {periodLabel(previous)}</span>
+                <span className="font-medium text-white/80">vs {periodLabel(previous)}{running ? ", same time" : ""}</span>
               </span>
             ) : canCompare && prevTotal.net <= 0 ? (
               <span className="inline-flex h-8 items-center rounded-full bg-white/12 px-3">Nothing collected {periodLabel(previous)}</span>
@@ -206,7 +227,7 @@ export function ReportsAnswerHero({ period, previous, prevTotal, highlights, rec
           <p className="mt-3 text-caption text-white/70 tabular-nums">
             {money(highlights.collected)} collected
             {highlights.refunds > 0 ? `, ${money(highlights.refunds)} refunded` : ""}, {receiptCount === 1 ? "1 receipt" : `${receiptCount} receipts`}
-            {partial ? ` (latest ${receiptCount} of ${totalReceipts})` : ""}
+            {partial ? ` (latest ${receiptCount} of ${totalReceipts}; the full total is too large to load here, so no comparison is shown)` : ""}
           </p>
         </div>
         <ul className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3 lg:grid-cols-3">

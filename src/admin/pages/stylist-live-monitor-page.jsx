@@ -6,12 +6,10 @@ import { useDispatch, useSelector } from "react-redux";
 import { ErrorState, ProgressRing, StatCard } from "@/components/kit";
 import { SkeletonList, spring } from "@/components/motion";
 import { AvatarBadge } from "@/admin/components/avatar-badge";
-import { AdminStaffDayChip, dayLine, summarizeStaffDay } from "@/components/kit-extra/admin-staff-day";
+import { AdminStaffDayChip, dayLine, summarizeStaffDay, useTodayBookings } from "@/components/kit-extra/admin-staff-day";
 import { EmptyState } from "@/admin/components/empty-state";
 import { ToneChip } from "@/admin/components/tone-chip";
-import { selectAppointmentsList } from "@/admin/lib/selectors";
 import { cn } from "@/lib/utils";
-import { fetchAdminBookings } from "@/store/admin-portal-slice";
 import { fetchAdminDashboardData } from "@/store/admin-dashboard-slice";
 import { AdminLayout } from "../portal/admin-layout";
 
@@ -37,21 +35,15 @@ export default function AdminStylistLiveMonitorPage() {
   const reduce = useReducedMotion();
   const dispatch = useDispatch();
   const [nowMs, setNowMs] = useState(Date.now());
-  const appointments = useSelector(selectAppointmentsList);
-  const { appointmentsError, appointmentsLoading } = useSelector((state) => state.adminPortal);
+  // Today's bookings, in their own store list: refreshed on realtime booking events and quietly
+  // every minute, and never replaced by the Bookings page's filtered list.
+  const { bookings: appointments, loading: appointmentsLoading, error: appointmentsError, reload } = useTodayBookings({ pollMs: 60000 });
 
-  const staff = useSelector((state) => state.adminDashboard.staff);
-  const load = () => dispatch(fetchAdminBookings({ limit: 200, offset: 0, sort: "proximity" }));
+  const { staff, loading: staffLoading, error: staffError } = useSelector((state) => state.adminDashboard);
   useEffect(() => {
-    void load();
     if (!staff.length) void dispatch(fetchAdminDashboardData());
     const t = window.setInterval(() => setNowMs(Date.now()), 1000);
-    // Bookings change as the desk starts and finishes services; refresh quietly every minute.
-    const r = window.setInterval(() => void load(), 60000);
-    return () => {
-      window.clearInterval(t);
-      window.clearInterval(r);
-    };
+    return () => window.clearInterval(t);
   }, [dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const cards = useMemo(
@@ -93,7 +85,7 @@ export default function AdminStylistLiveMonitorPage() {
       <div className="space-y-5">
         <div className="stat-strip grid-cols-2 sm:grid-cols-4">
           <StatCard icon={Activity} label="In service" value={cards.length} tone="info" loading={firstLoad} />
-          <StatCard icon={Coffee} label="Free now" value={roster.free.length} tone="success" loading={firstLoad || !staff.length} />
+          <StatCard icon={Coffee} label="Free now" value={roster.free.length} tone="success" loading={firstLoad || (staffLoading && !staff.length && !staffError)} />
           {/* "Over time" counts everyone past the planned end; it used to leave out the 10+ min ones, so a
               client 25 min over showed "Overtime 0". */}
           <StatCard icon={Timer} label="Over time" value={over + critical} tone="warning" loading={firstLoad} />
@@ -101,7 +93,7 @@ export default function AdminStylistLiveMonitorPage() {
         </div>
 
         {appointmentsError && !appointments.length ? (
-          <ErrorState title="Couldn't load the floor" description={appointmentsError} onRetry={() => load().unwrap()} />
+          <ErrorState title="Couldn't load the floor" description={appointmentsError} onRetry={reload} />
         ) : firstLoad ? (
           <SkeletonList rows={3} />
         ) : !cards.length ? (

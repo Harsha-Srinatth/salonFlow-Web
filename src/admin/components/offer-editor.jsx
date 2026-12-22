@@ -163,14 +163,11 @@ export function offerErrors(form, servicesById) {
   }
   if ((form.type === "SERVICE" || form.type === "MEMBERSHIP") && !form.serviceId) out.service = "Choose the service this offer is for";
   if (form.type === "COMBO") {
-    if (form.serviceIds.length < 2) out.services = form.serviceIds.length ? "Add one more service, a combo needs at least two" : "Pick the services in this combo";
+    // Blocking rules are the server's own: at least one service and a price above ₹0.
+    if (!form.serviceIds.length) out.services = "Pick the services in this combo";
     const price = Number(form.offerPrice);
     if (!`${form.offerPrice ?? ""}`.trim()) out.price = "Set the combo price";
     else if (!(price > 0)) out.price = "The combo price must be more than ₹0";
-    else {
-      const total = form.serviceIds.reduce((sum, id) => sum + Number(servicesById?.get(id)?.basePrice ?? 0), 0);
-      if (total && price >= total) out.price = `Set it below ${inr(total)}, what these services cost on their own`;
-    }
     if (!form.name.trim()) out.name = "Give the combo a name customers will see";
     if (!form.visibleSegments.length) out.segments = "Choose at least one group who can see it";
   }
@@ -178,14 +175,30 @@ export function offerErrors(form, servicesById) {
   return out;
 }
 
+/**
+ * Advice that does not block saving (the server accepts these, and older combos may already be
+ * set up this way): a one-service combo, or a combo price that saves nothing.
+ */
+export function offerWarnings(form, servicesById) {
+  const out = {};
+  if (form?.type !== "COMBO") return out;
+  if (form.serviceIds.length === 1) out.services = "A combo usually has two or more services. You can still save it.";
+  const price = Number(form.offerPrice);
+  if (price > 0) {
+    const total = form.serviceIds.reduce((sum, id) => sum + Number(servicesById?.get(id)?.basePrice ?? 0), 0);
+    if (total && price >= total) out.price = `This costs the same or more than the ${inr(total)} these services cost on their own, so customers save nothing.`;
+  }
+  return out;
+}
+
 /** Order the sections are shown in; the first one with a problem is scrolled to on save. */
 const ERROR_ORDER = ["service", "services", "discount", "price", "range", "name", "segments"];
 
-function FieldError({ id, message }) {
+function FieldError({ id, message, warning = false }) {
   return (
     <AnimatePresence initial={false}>
       {message ? (
-        <motion.p key={message} id={id} role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-start gap-1.5 text-caption font-semibold text-ink-destructive">
+        <motion.p key={message} id={id} role={warning ? "status" : "alert"} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={cn("flex items-start gap-1.5 text-caption font-semibold", warning ? "text-ink-warning" : "text-ink-destructive")}>
           <Warning className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           {message}
         </motion.p>
@@ -301,6 +314,7 @@ export function OfferEditor({ open, onOpenChange, services, initial, existingGlo
 
   const servicesById = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
   const errors = useMemo(() => offerErrors(form, servicesById), [form, servicesById]);
+  const warnings = useMemo(() => offerWarnings(form, servicesById), [form, servicesById]);
   // A message shows once its field has been changed, or for every field after the first save attempt.
   const shown = (key) => (attempted || touched[key] ? errors[key] : undefined);
   const set = (patch, key) => {
@@ -442,9 +456,10 @@ export function OfferEditor({ open, onOpenChange, services, initial, existingGlo
                   <FieldError id="offer-err-service" message={shown("service")} />
                 </Step>
               ) : (
-                <Step n={2} id="offer-step-services" title="Services in the combo" hint={form.serviceIds.length ? `${form.serviceIds.length} picked` : "Pick two or more"} done={!errors.services}>
+                <Step n={2} id="offer-step-services" title="Services in the combo" hint={form.serviceIds.length ? `${form.serviceIds.length} picked` : "Usually two or more"} done={!errors.services}>
                   <ServiceMultiList services={services} value={form.serviceIds} invalid={Boolean(shown("services"))} onChange={(serviceIds) => set({ serviceIds }, "services")} />
                   <FieldError id="offer-err-services" message={shown("services")} />
+                  {!shown("services") ? <FieldError id="offer-warn-services" warning message={warnings.services} /> : null}
                 </Step>
               )}
 
@@ -453,6 +468,7 @@ export function OfferEditor({ open, onOpenChange, services, initial, existingGlo
                 {isCombo ? (
                   <>
                     <FloatingLabelInput label="Combo price (₹)" icon={IndianRupee} type="number" inputMode="numeric" min="1" value={form.offerPrice} error={shown("price")} inputClassName="tabular-nums" onChange={(e) => set({ offerPrice: e.target.value }, "price")} />
+                    {!shown("price") ? <FieldError id="offer-warn-price" warning message={warnings.price} /> : null}
                   </>
                 ) : (
                   <>

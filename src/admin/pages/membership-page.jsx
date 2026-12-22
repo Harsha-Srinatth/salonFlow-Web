@@ -461,7 +461,7 @@ export default function AdminMembershipPage() {
                         </p>
                       </div>
                     </div>
-                    <AdminExpiringMembers days={14} refreshKey={refreshKey} />
+                    <AdminExpiringMembers days={7} refreshKey={refreshKey} />
                   </div>
                 </div>
               )

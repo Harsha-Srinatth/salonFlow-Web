@@ -13,9 +13,9 @@ import { SkeletonRows } from "@/admin/components/skeleton";
 import { getFirebaseIdToken } from "@/lib/auth/auth-client";
 import { toApiUrl } from "@/lib/api-base";
 import { formatMoney, formatPhone } from "@/lib/format";
+import { diffDaysIso, salonDateIso, salonDateOf } from "@/lib/salon-date";
 import { cn } from "@/lib/utils";
 
-const DAY_MS = 86_400_000;
 const periodLabel = (months) => (Number(months) === 12 ? "1 year" : Number(months) === 1 ? "1 month" : `${months} months`);
 
 /** One paid tier: price, per-month equivalent, members, benefits. The whole card opens the editor. */
@@ -111,10 +111,12 @@ async function authFetch(path) {
 }
 
 /**
- * Members whose plan ends in the next `days` days, newest paid purchase per customer
- * (a renewal pushes the date out, so it drops off the list). Reads the last 100 paid purchases.
+ * Members whose plan ends in the next `days` salon days, from the latest paid purchase per customer
+ * (a renewal pushes the date out, so it drops off the list). No admin endpoint lists users' own
+ * expiry dates, so this reads the last 100 paid purchases and says so: a plan bought longer ago,
+ * or changed outside a purchase, can be missing.
  */
-export function AdminExpiringMembers({ days = 14, refreshKey = 0 }) {
+export function AdminExpiringMembers({ days = 7, refreshKey = 0 }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -142,10 +144,13 @@ export function AdminExpiringMembers({ days = 14, refreshKey = 0 }) {
       if (!prev || new Date(p.expiresAt).getTime() > new Date(prev.expiresAt).getTime()) latest.set(key, p);
     }
     const now = Date.now();
+    const today = salonDateIso();
     return [...latest.values()]
-      .map((p) => ({ ...p, left: Math.ceil((new Date(p.expiresAt).getTime() - now) / DAY_MS) }))
+      .filter((p) => p.expiresAt && new Date(p.expiresAt).getTime() > now)
+      // Calendar days on the salon's clock: ends today = 0, tomorrow = 1.
+      .map((p) => ({ ...p, left: diffDaysIso(today, salonDateOf(p.expiresAt)) }))
       .filter((p) => Number.isFinite(p.left) && p.left >= 0 && p.left <= days)
-      .sort((a, b) => a.left - b.left);
+      .sort((a, b) => new Date(a.expiresAt) - new Date(b.expiresAt));
   }, [rows, days]);
 
   const shown = showAll ? expiring : expiring.slice(0, 6);
@@ -158,7 +163,7 @@ export function AdminExpiringMembers({ days = 14, refreshKey = 0 }) {
         </h2>
         {expiring.length ? <span className="text-caption text-ink-neutral tabular-nums">{expiring.length}</span> : null}
       </div>
-      <p className="mt-0.5 text-caption text-ink-neutral">A call or a nudge at the desk now keeps them renewing.</p>
+      <p className="mt-0.5 text-caption text-ink-neutral">From the latest 100 paid purchases, so a plan bought long ago may not show. A call or a nudge at the desk keeps them renewing.</p>
 
       <div className="mt-3">
         {error ? (

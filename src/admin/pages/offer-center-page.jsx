@@ -110,7 +110,7 @@ function OfferValue({ offer }) {
       </p>
     )
   }
-  if (offer.type === "GLOBAL") return <p className="text-caption text-ink-neutral">On every service without a bigger offer</p>
+  if (offer.type === "GLOBAL") return <p className="text-caption text-ink-neutral">On every service without its own offer</p>
   if (!offer.basePrice) return <p className="text-caption text-ink-neutral">Service no longer on the menu</p>
   return (
     <p className="flex flex-wrap items-baseline gap-x-1.5 text-caption text-ink-neutral">

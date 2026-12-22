@@ -6,7 +6,6 @@ import { spring } from "@/components/motion";
 import { ButtonLoadingMorph, ErrorState, FloatingLabelInput, useAsyncAction } from "@/components/kit";
 import { SkeletonText } from "@/components/motion";
 import { useConfirm } from "@/admin/components/confirm-dialog";
-import { useUnsavedGuard } from "@/admin/lib/use-unsaved-guard";
 import { apiJson } from "@/lib/api-json";
 import { formatLegalDate, LEGAL_PAGES } from "@/lib/legal";
 import { notify as toast } from "@/lib/notify";
@@ -35,8 +34,10 @@ function problemsOf(draft) {
  * Edits the salon's own Privacy Policy and Terms & Conditions (shown at /privacy and /terms).
  * Saved separately from the business profile; "Restore built-in" drops the edited version. Lives
  * inside the Settings form, so every button here is type="button".
+ * The Settings page owns the one unsaved-changes guard: `onDirtyChange(titles)` reports which pages
+ * have edits, and `saveRef.current()` (Ctrl/Cmd+S) saves them.
  */
-export function LegalDocumentsEditor() {
+export function LegalDocumentsEditor({ onDirtyChange, saveRef }) {
   const [docs, setDocs] = useState({});
   const [drafts, setDrafts] = useState({});
   const [tab, setTab] = useState("privacy");
@@ -71,7 +72,13 @@ export function LegalDocumentsEditor() {
   const changedSlugs = useMemo(() => TABS.map((t) => t.slug).filter((slug) => isChanged(docs[slug], drafts[slug])), [docs, drafts]);
   const anyDirty = changedSlugs.length > 0;
   const saving = saveAction.state === "loading";
-  const guardSheet = useUnsavedGuard(anyDirty, { title: "Leave without saving?", description: `Your edits to ${changedSlugs.map((slug) => LEGAL_PAGES[slug].title).join(" and ") || "the legal pages"} will be lost.` });
+  const changedKey = changedSlugs.join(",");
+  useEffect(() => {
+    onDirtyChange?.(changedKey ? changedKey.split(",").map((slug) => LEGAL_PAGES[slug].title) : []);
+  }, [changedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Unmounting drops the edits with it, so stop reporting them.
+  useEffect(() => () => onDirtyChange?.([]), []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (saveRef) saveRef.current = null;
 
   if (status === "loading") return <SkeletonText lines={6} />;
   if (status === "error") return <ErrorState compact title="Couldn't load the legal pages" description={loadError} onRetry={load} />;
@@ -102,6 +109,12 @@ export function LegalDocumentsEditor() {
       }
     }
     toast.success(changedSlugs.length > 1 ? "Legal pages saved" : `${LEGAL_PAGES[changedSlugs[0]].title} saved`, { description: changedSlugs.map((slug) => LEGAL_PAGES[slug].path).join(", ") });
+  }
+
+  if (saveRef) {
+    saveRef.current = () => {
+      if (anyDirty && !saving) void saveAction.run(save);
+    };
   }
 
   function discard() {
@@ -250,7 +263,6 @@ export function LegalDocumentsEditor() {
         ) : null}
       </AnimatePresence>
       {confirmSheet}
-      {guardSheet}
     </div>
   );
 }

@@ -27,7 +27,8 @@ export function AnimatedCounter({ value, from = 0, duration = 1.1, format = defa
     if (!el || !inView) return undefined;
     const write = (n) => {
       shown.current = n;
-      el.textContent = formatRef.current(n);
+      // Mid-animation values are fractional; whole targets shouldn't flash paise ("₹20,597.10").
+      el.textContent = formatRef.current(Number.isInteger(target) && n !== target ? Math.round(n) : n);
     };
     if (reduce || shown.current === target) {
       write(target);

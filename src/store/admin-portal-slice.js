@@ -4,6 +4,9 @@ import { connectAdminBookingsSocket, disconnectAdminBookingsSocket } from "@/lib
 import { decryptPayloadEnvelope, encryptPayloadEnvelope, isPayloadEncryptionEnabled } from "@/lib/security/payload-envelope";
 import { toApiUrl } from "@/lib/api-base";
 import { handleUnauthorizedStatus } from "@/lib/auth/session-manager";
+import { addDaysIso, salonDayStartMs } from "@/lib/salon-date";
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 async function apiFetch(path, init) {
   const token = await getFirebaseIdToken().catch(() => null);
@@ -80,13 +83,44 @@ function scheduleReportsRealtimeRefresh(dispatch, getState) {
   }, 350);
 }
 
+let todayRealtimeTimer = null;
+
+/** Refreshes today's roster after a booking changes, but only while a page that shows it is open. */
+function scheduleTodayRealtimeRefresh(dispatch, getState) {
+  if (!getState().adminPortal.todayWatchers) return;
+  if (todayRealtimeTimer) window.clearTimeout(todayRealtimeTimer);
+  todayRealtimeTimer = window.setTimeout(() => {
+    if (getState().adminPortal.todayWatchers) void dispatch(fetchTodayBookings({ silent: true }));
+  }, 350);
+}
+
+/**
+ * Today's bookings for the Team page and Live floor, kept apart from the Bookings page list so that
+ * page's filters and its realtime refresh never replace them. `sort=proximity` with no from/to makes
+ * the API return only the current salon day.
+ */
+export const fetchTodayBookings = createAsyncThunk("adminPortal/fetchTodayBookings", async (_params = {}, { rejectWithValue }) => {
+  try {
+    const res = await apiFetch(toApiUrl("/api/admin/bookings?limit=100&sort=proximity"), {
+      headers: isPayloadEncryptionEnabled() ? { "x-payload-encrypted": "1" } : undefined,
+    });
+    const data = await parseApiResponse(res);
+    if (!res.ok) return rejectWithValue(data.error ?? "Could not load today's bookings");
+    return data.bookings ?? [];
+  } catch {
+    return rejectWithValue("Could not load today's bookings");
+  }
+});
+
 export const fetchAdminBookings = createAsyncThunk("adminPortal/fetchAdminBookings", async (params = {}, { rejectWithValue }) => {
   try {
     const query = new URLSearchParams();
     if (params.status) query.set("status", params.status);
     if (params.search) query.set("search", params.search);
-    if (params.from) query.set("from", params.from);
-    if (params.to) query.set("to", params.to);
+    // Pickers send salon days ("2026-12-22"); the API compares starts_at as instants, so a bare day
+    // would mean midnight to midnight and "Today" found nothing. Send the salon day's real bounds.
+    if (params.from) query.set("from", DAY_RE.test(params.from) ? new Date(salonDayStartMs(params.from)).toISOString() : params.from);
+    if (params.to) query.set("to", DAY_RE.test(params.to) ? new Date(salonDayStartMs(addDaysIso(params.to, 1)) - 1).toISOString() : params.to);
     if (params.limit) query.set("limit", `${params.limit}`);
     if (params.offset) query.set("offset", `${params.offset}`);
     query.set("sort", params.sort ?? "latest");
@@ -274,12 +308,14 @@ export const connectAdminRealtime = createAsyncThunk(
         onConnect: () => {
           dispatch(setRealtimeConnected(true));
           scheduleBookingsRealtimeRefresh(dispatch, getState);
+          scheduleTodayRealtimeRefresh(dispatch, getState);
           scheduleReportsRealtimeRefresh(dispatch, getState);
         },
         onDisconnect: () => dispatch(setRealtimeConnected(false)),
         onBookingUpdated: booking => {
           if (booking?.id) dispatch(bookingPatchedFromRealtime(booking));
           scheduleBookingsRealtimeRefresh(dispatch, getState);
+          scheduleTodayRealtimeRefresh(dispatch, getState);
         },
         onServiceCatalogUpdated: () => {
           void dispatch(fetchAdminServices());
@@ -305,11 +341,23 @@ function upsertBooking(state, booking) {
   if (!booking?.id) return;
   if (!state.appointmentsById[booking.id]) state.appointmentIds.push(booking.id);
   state.appointmentsById[booking.id] = booking;
+  patchTodayBooking(state, booking);
+}
+
+/** Keeps today's roster in step with a single booking change (status update, realtime patch). */
+function patchTodayBooking(state, booking) {
+  const index = state.todayBookings.findIndex((item) => item.id === booking.id);
+  if (index >= 0) state.todayBookings[index] = booking;
 }
 
 const initialState = {
   appointmentsById: {},
   appointmentIds: [],
+  // Today's roster (Team page, Live floor): its own list, see fetchTodayBookings.
+  todayBookings: [],
+  todayLoading: false,
+  todayError: null,
+  todayWatchers: 0,
   appointmentsPagination: {
     total: 0,
     limit: 25,
@@ -379,6 +427,13 @@ const adminPortalSlice = createSlice({
     bookingPatchedFromRealtime(state, action) {
       upsertBooking(state, action.payload);
     },
+    /** A page showing today's roster mounted / unmounted; realtime refreshes it only while watched. */
+    todayRosterWatched(state) {
+      state.todayWatchers += 1;
+    },
+    todayRosterUnwatched(state) {
+      state.todayWatchers = Math.max(0, state.todayWatchers - 1);
+    },
     paymentPatchedFromRealtime(state, action) {
       const payment = action.payload;
       if (!payment?.id) return;
@@ -445,6 +500,18 @@ const adminPortalSlice = createSlice({
       .addCase(fetchAdminBookings.rejected, (state, action) => {
         state.appointmentsLoading = false;
         state.appointmentsError = action.payload ?? "Could not load bookings";
+      })
+      .addCase(fetchTodayBookings.pending, (state, action) => {
+        if (!action.meta.arg?.silent) state.todayLoading = true;
+      })
+      .addCase(fetchTodayBookings.fulfilled, (state, action) => {
+        state.todayLoading = false;
+        state.todayError = null;
+        state.todayBookings = action.payload;
+      })
+      .addCase(fetchTodayBookings.rejected, (state, action) => {
+        state.todayLoading = false;
+        state.todayError = action.payload ?? "Could not load today's bookings";
       })
       .addCase(fetchAdminRevenueReport.pending, (state, action) => {
         if (!action.meta.arg?.silent) state.reportsLoading = true;
@@ -542,6 +609,8 @@ export const {
   setReportsFilter,
   setRealtimeConnected,
   bookingPatchedFromRealtime,
+  todayRosterWatched,
+  todayRosterUnwatched,
   paymentPatchedFromRealtime,
   setServiceDiscountField,
   setServiceField,

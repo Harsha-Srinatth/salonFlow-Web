@@ -25,7 +25,7 @@ import { SlideOver } from "@/admin/components/slide-over";
 import { notify } from "@/lib/notify";
 import { adminSupport, useSupportSocket } from "@/lib/support-chat";
 import { useMediaQuery } from "@/lib/use-media-query";
-import { AdminInboxRow, AdminInboxWaitingBar } from "@/components/kit-extra/admin-inbox-row";
+import { AdminInboxRow, AdminInboxWaitingBar, isWaiting } from "@/components/kit-extra/admin-inbox-row";
 import { AdminLayout } from "../portal/admin-layout";
 
 const SALON_REPLIES = [
@@ -281,7 +281,9 @@ export default function AdminMessagesPage() {
   });
 
   const list = data?.conversations ?? [];
-  const waiting = list.filter((c) => c.lastSender === "CUSTOMER" && c.status !== "RESOLVED");
+  const waiting = list.filter(isWaiting);
+  // The inbox is sorted unread-first, and live messages jump to the top, so list order isn't age order.
+  const oldestWaiting = waiting.reduce((oldest, c) => (!oldest || new Date(c.lastMessageAt ?? 0) < new Date(oldest.lastMessageAt ?? 0) ? c : oldest), null);
   const counts = data?.counts ?? {};
   const tabs = useMemo(
     () => [
@@ -333,7 +335,7 @@ export default function AdminMessagesPage() {
               />
             ) : (
               <>
-                <AdminInboxWaitingBar count={waiting.length} oldest={waiting[waiting.length - 1]} onOpen={open} />
+                <AdminInboxWaitingBar count={waiting.length} oldest={oldestWaiting} onOpen={open} />
                 <ul className="space-y-0.5">
                   {list.map((c) => (
                     <AdminInboxRow key={c.id} c={c} active={c.id === selected} onOpen={open} />

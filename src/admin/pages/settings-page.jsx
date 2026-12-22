@@ -255,8 +255,14 @@ export default function AdminSettingsPage() {
 
   const dirty = useMemo(() => JSON.stringify(profile) !== JSON.stringify(saved), [profile, saved]);
 
-  // Unsaved-changes guard: tab close and in-app links.
-  const guardSheet = useUnsavedGuard(dirty, { title: "Leave settings?", description: "Unsaved profile changes will be lost." });
+  // One unsaved-changes guard for the whole page (tab close and in-app links): the profile and the
+  // legal pages save separately, so the warning names whichever has edits.
+  const [legalDirty, setLegalDirty] = useState([]);
+  const unsaved = [dirty ? "the business profile" : null, ...legalDirty].filter(Boolean);
+  const guardSheet = useUnsavedGuard(unsaved.length > 0, {
+    title: "Leave settings?",
+    description: `Unsaved changes to ${unsaved.join(" and ") || "this page"} will be lost.`,
+  });
   const errors = useMemo(() => validateProfile(profile), [profile]);
   const invalid = Object.keys(errors).length > 0;
   const editedSections = useMemo(() => {
@@ -267,13 +273,15 @@ export default function AdminSettingsPage() {
   const errorSections = useMemo(() => new Set(Object.keys(errors).map(sectionOfError).filter(Boolean)), [errors]);
   const goTo = useCallback((id) => document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }), [reduce]);
 
-  // Ctrl/Cmd+S saves from anywhere on the page.
+  // Ctrl/Cmd+S saves from anywhere on the page: the profile and/or the legal pages, whichever has edits.
   const saveRef = useRef(null);
+  const legalSaveRef = useRef(null);
   useEffect(() => {
     const onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         saveRef.current?.();
+        legalSaveRef.current?.();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -614,7 +622,7 @@ export default function AdminSettingsPage() {
             </Section>
 
             <Section index={8} id="legal" icon={ShieldCheck} title="Legal pages" description="Privacy and Terms at /privacy and /terms, saved on their own" complete={sectionComplete(SECTIONS[8])}>
-              <LegalDocumentsEditor />
+              <LegalDocumentsEditor onDirtyChange={setLegalDirty} saveRef={legalSaveRef} />
             </Section>
           </div>
 

@@ -1,16 +1,19 @@
 "use client";
+import { useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { cn } from "@/lib/utils";
 import { salonDateIso, salonDateOf, salonTimeLabel } from "@/lib/salon-date";
+import { fetchTodayBookings, todayRosterUnwatched, todayRosterWatched } from "@/store/admin-portal-slice";
 
 /**
- * Admin staff area: what each teammate is doing today, derived from bookings the page already has
- * (`GET /api/admin/bookings`). Nothing here fetches. Breaks are not tracked by the API, so "free" means
- * "active, not in a service right now".
+ * Admin staff area: what each teammate is doing today, derived from today's bookings
+ * (`useTodayBookings`, its own store list). Breaks and reception shifts are not tracked by the API,
+ * so a stylist between clients shows as working, and a receptionist is never counted as working.
  */
 export const DAY_STATE = {
   busy: { label: "In service", dot: "bg-ink-info", chip: "bg-info/12 text-ink-info", avatar: "busy" },
   next: { label: "Working today", dot: "bg-ink-success", chip: "bg-success/12 text-ink-success", avatar: "online" },
-  free: { label: "Free", dot: "bg-ink-success", chip: "bg-success/12 text-ink-success", avatar: "online" },
+  desk: { label: "Front desk", dot: "bg-ink-neutral", chip: "bg-muted text-ink-neutral", avatar: "away" },
   done: { label: "Done for today", dot: "bg-ink-neutral", chip: "bg-muted text-ink-neutral", avatar: "away" },
   idle: { label: "No bookings today", dot: "bg-ink-neutral", chip: "bg-muted text-ink-neutral", avatar: "away" },
   off: { label: "Switched off", dot: "bg-ink-neutral/50", chip: "bg-muted text-ink-neutral", avatar: "offline" },
@@ -41,12 +44,35 @@ export function summarizeStaffDay(staff, bookings, nowMs = Date.now()) {
     else if (!member.isActive) state = "off";
     else if (current) state = "busy";
     else if (next) state = "next";
-    else if (member.role === "RECEPTIONIST") state = "free";
+    // No reception shifts in the API: with no booking of their own, nothing says they're in today.
+    else if (member.role === "RECEPTIONIST") state = "desk";
     else if (done) state = "done";
     else state = "idle";
     out.set(member.id, { state, current, next, today: mine.length, done, startedAtMs, endsAtMs });
   }
   return out;
+}
+
+/**
+ * Today's bookings for the Team page and Live floor. Loads on mount, refreshes on realtime booking
+ * events while mounted (see scheduleTodayRealtimeRefresh) and, with `pollMs`, on a quiet timer.
+ */
+export function useTodayBookings({ enabled = true, pollMs = 0 } = {}) {
+  const dispatch = useDispatch();
+  const bookings = useSelector((state) => state.adminPortal.todayBookings);
+  const loading = useSelector((state) => state.adminPortal.todayLoading);
+  const error = useSelector((state) => state.adminPortal.todayError);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    dispatch(todayRosterWatched());
+    void dispatch(fetchTodayBookings());
+    const timer = pollMs ? window.setInterval(() => void dispatch(fetchTodayBookings({ silent: true })), pollMs) : null;
+    return () => {
+      if (timer) window.clearInterval(timer);
+      dispatch(todayRosterUnwatched());
+    };
+  }, [dispatch, enabled, pollMs]);
+  return { bookings, loading, error, reload: () => dispatch(fetchTodayBookings()).unwrap() };
 }
 
 /** One-line plain description of a teammate's day. */
@@ -56,6 +82,7 @@ export function dayLine(day) {
   if (day.state === "next") return `Next at ${salonTimeLabel(day.next.startsAt)}, ${day.today} today`;
   if (day.state === "done") return `${day.done} done today`;
   if (day.state === "pending") return "Hasn't finished setting up";
+  if (day.state === "desk") return "Reception shifts aren't tracked yet";
   return DAY_STATE[day.state]?.label ?? "";
 }
 

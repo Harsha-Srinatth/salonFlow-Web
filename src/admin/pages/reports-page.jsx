@@ -10,14 +10,14 @@ import { ErrorState, IconButton, StatCard, TONE_CLASSES } from "@/components/kit
 import { SkeletonList, spring } from "@/components/motion";
 import { BrushChart } from "@/admin/components/brush-chart";
 import { dayEndIso, dayStartIso, DateRangePicker, PAST_PRESETS, parseYmd } from "@/admin/components/date-range-picker";
-import { computeHighlights, PeriodPills, previousPeriod, ReportsAnswerHero, resolvePeriod, usePreviousPeriodTotal } from "@/components/kit-extra/admin-reports-answer";
+import { computeHighlights, PeriodPills, previousPeriod, ReportsAnswerHero, resolvePeriod, usePeriodPayments } from "@/components/kit-extra/admin-reports-answer";
 import { EmptyState } from "@/admin/components/empty-state";
 import { ErrorBanner } from "@/admin/components/error-banner";
 import { FilterTabs } from "@/admin/components/filter-tabs";
 import { Panel } from "@/admin/components/panel";
 import { dayTimeOf } from "@/admin/lib/safe-format";
 import { formatMoney } from "@/lib/format";
-import { salonDateIso, salonDateOf } from "@/lib/salon-date";
+import { salonDateIso, salonDateOf, salonDayStartMs } from "@/lib/salon-date";
 import { cn } from "@/lib/utils";
 import { fetchAdminRevenueReport, setReportsFilter } from "@/store/admin-portal-slice";
 
@@ -41,7 +41,6 @@ const CARDS = [
 
 // Whole rupees stay "₹1,250"; an amount with paise (a 10% offer on ₹5) shows "₹4.50" instead of
 // being rounded to "₹5", so the figures match what Razorpay actually collected.
-const ISO_PAIR = { start: dayStartIso, end: dayEndIso };
 const QUICK_PERIODS = PAST_PRESETS.filter((p) => ["today", "7d", "month", "lastmonth"].includes(p.key));
 const hasPaise = (n) => Math.round(Math.abs(Number(n) || 0) * 100) % 100 !== 0;
 const inr = (n) => formatMoney(n, { decimals: hasPaise(n) });
@@ -148,7 +147,7 @@ export default function AdminReportsPage() {
       entry.net += signed;
       byDay.set(day.getTime(), entry);
     }
-    return [...byDay.values()].sort((a, b) => a.date - b.date).map((d) => ({ ...d, net: Math.max(0, d.net) }));
+    return [...byDay.values()].sort((a, b) => a.date - b.date).map((d) => ({ ...d, netSigned: d.net, net: Math.max(0, d.net) })); // the line stays above 0; totals use netSigned
   }, [latestPayments]);
 
   const weekTrend = reportSummary.prevWeekTotal > 0 ? Math.round(((reportSummary.weekTotal - reportSummary.prevWeekTotal) / reportSummary.prevWeekTotal) * 100) : undefined;
@@ -156,17 +155,18 @@ export default function AdminReportsPage() {
 
   const runOrNotify = (offset) => runReportFetch(params(offset)).catch(() => {});
 
-  // The answer: period total, change on the previous period, best day/service/mode. Built from the
-  // first page of receipts (kept while paging so the headline doesn't jump).
+  // The answer: period total, change on the previous period, best day/service/mode. Read on its own
+  // (up to 500 receipts, salon-day bounds) so it covers the whole period, not one page of the list.
+  // The list's total ticks up on each realtime payment, which refreshes it.
   const today = salonDateIso();
   const period = useMemo(() => resolvePeriod({ from, to, month }, today), [from, to, month, today]);
   const previous = useMemo(() => previousPeriod(period), [period]);
-  const prevTotal = usePreviousPeriodTotal(previous, paymentMode, ISO_PAIR);
-  const [firstPage, setFirstPage] = useState([]);
-  useEffect(() => {
-    if (offset === 0) setFirstPage(latestPayments);
-  }, [offset, latestPayments]);
-  const highlights = useMemo(() => computeHighlights(firstPage), [firstPage]);
+  const current = usePeriodPayments(period, paymentMode, { refreshKey: total });
+  // A period still running (it ends today) is compared with the previous one up to the same time of day.
+  const running = period.to === today;
+  const prevEndMs = running && previous ? salonDayStartMs(previous.to) + (Date.now() - salonDayStartMs(today)) : null;
+  const prevTotal = usePeriodPayments(previous, paymentMode, { endMs: prevEndMs });
+  const highlights = useMemo(() => computeHighlights(current.payments), [current.payments]);
   const todayDate = useMemo(() => parseYmd(today), [today]);
   const setRange = ({ from: f, to: t }) => dispatch(setReportsFilter({ from: f, to: t, ...(f ? { month: f.slice(0, 7) } : {}) }));
 
@@ -209,9 +209,10 @@ export default function AdminReportsPage() {
           previous={previous}
           prevTotal={prevTotal}
           highlights={highlights}
-          receiptCount={firstPage.length}
-          totalReceipts={total}
-          loading={reportsLoading && !firstPage.length}
+          receiptCount={current.payments.length}
+          totalReceipts={current.total}
+          loading={current.loading && !current.payments.length}
+          running={running}
         />
 
         <h2 className="section-title">At a glance</h2>

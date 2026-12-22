@@ -419,9 +419,11 @@ export default function AdminFeedbackPage() {
       const sent = Boolean(responseText.trim() && responseText.trim() !== (selected.adminResponse ?? ""));
       setFeedback((prev) => prev.map((item) => (item.id === data.feedback.id ? data.feedback : item)));
       notify.success(sent ? "Reply sent to the customer" : "Saved");
-      // Inbox flow: after a reply, move straight on to the next review still waiting.
+      // Inbox flow: after a reply, move straight on to the next review still waiting. Open it now,
+      // before the refetch: with "Needs reply" on, the refetch drops the replied review, which would
+      // otherwise close the panel and reopen it a moment later.
       const next = sent ? feedback.slice(selectedIndex + 1).concat(feedback.slice(0, selectedIndex)).find(needsReply) : null;
-      if (next) setTimeout(() => openReview(next.id), 750);
+      if (next) openReview(next.id);
       loadFeedback().catch(() => {});
     } catch (error) {
       notify.error(error.message ?? "Could not save");

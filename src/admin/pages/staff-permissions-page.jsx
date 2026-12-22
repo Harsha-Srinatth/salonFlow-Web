@@ -2,8 +2,8 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, CaretRight as ChevronRight, Key as KeyRound, Scissors, MagnifyingGlass as Search, Warning as TriangleAlert, UsersThree as Users } from "@phosphor-icons/react";
-import { useEffect, useMemo, useState } from "react";
-import { useDispatch, useSelector } from "react-redux";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useDispatch, useSelector, useStore } from "react-redux";
 import { AnimatedTabBar, ButtonLoadingMorph, ErrorState, ProgressRing, StatCard, StatusChip, useAsyncAction } from "@/components/kit";
 import { spring } from "@/components/motion";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -45,6 +45,8 @@ export default function AdminStaffPermissionsPage() {
 
   const totalServices = servicesCatalog.length;
   const [busyId, setBusyId] = useState(null);
+  const busyRef = useRef(false);
+  const store = useStore();
   // Service groups (category → ids): each one is a toggle per stylist.
   const categories = useMemo(() => {
     const map = new Map();
@@ -93,21 +95,42 @@ export default function AdminStaffPermissionsPage() {
     await dispatch(fetchAdminDashboardData());
   }
 
-  async function toggleCategory(s, category, ids, all) {
-    if (busyId) return;
-    const before = Array.isArray(s.allowedServiceIds) ? s.allowedServiceIds : [];
-    const next = all ? before.filter((id) => !ids.includes(id)) : Array.from(new Set([...before, ...ids]));
-    setBusyId(s.id);
+  /**
+   * Adds or removes `changed` on top of the stylist's latest saved services (read from the store at
+   * call time, not from the render that made the toast), so an Undo puts back only its own group
+   * and keeps any toggle made since. One save at a time: the ref also covers Undo from a toast.
+   */
+  async function applyGroup(stylistId, changed, add) {
+    if (busyRef.current) {
+      notify.warning("Wait for the last change to save");
+      return false;
+    }
+    const latest = store.getState().adminDashboard.staff.find((x) => x.id === stylistId);
+    if (!latest) return false;
+    const current = Array.isArray(latest.allowedServiceIds) ? latest.allowedServiceIds : [];
+    const next = add ? Array.from(new Set([...current, ...changed])) : current.filter((id) => !changed.includes(id));
+    busyRef.current = true;
+    setBusyId(stylistId);
     try {
-      await saveServices(s, next);
-      notify.message(all ? `${category} removed for ${s.name}` : `${s.name} can do all ${category}`, {
-        action: { label: "Undo", onClick: () => void saveServices(s, before).catch((e) => notify.error(e)) },
-      });
+      await saveServices(latest, next);
+      return true;
     } catch (e) {
       notify.error(e);
+      return false;
     } finally {
+      busyRef.current = false;
       setBusyId(null);
     }
+  }
+
+  async function toggleCategory(s, category, ids, all) {
+    const before = Array.isArray(s.allowedServiceIds) ? s.allowedServiceIds : [];
+    // Only the ids this tap actually changes, so Undo reverses exactly those.
+    const changed = all ? ids.filter((id) => before.includes(id)) : ids.filter((id) => !before.includes(id));
+    if (!(await applyGroup(s.id, changed, !all))) return;
+    notify.message(all ? `${category} removed for ${s.name}` : `${s.name} can do all ${category}`, {
+      action: { label: "Undo", onClick: () => void applyGroup(s.id, changed, all) },
+    });
   }
 
   if (!appUser || appUser.role !== "ADMIN") {
