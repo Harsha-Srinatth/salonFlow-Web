@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CalendarDots as CalendarClock, Info, ShoppingBag, UserCircle as UserRound, X } from "@phosphor-icons/react";
+import { CalendarDots as CalendarClock, Clock, Info, ShoppingBag, UserCircle as UserRound, X } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/format";
 import { spring } from "@/components/motion/presets";
@@ -65,7 +65,7 @@ export function CartBar({ visible, count, total, caption, blocker, actions, chip
 }
 
 /** Desktop: the live summary beside the steps, with the step actions inside it. */
-export function BookingAside({ services, priceOf, onRemove, canRemove, when, stylist, savings, wallet, total, blocker, refundNote, actions }) {
+export function BookingAside({ services, priceOf, onRemove, canRemove, when, stylist, durationNote, savings, wallet, total, blocker, refundNote, actions }) {
   const reduce = useReducedMotion();
   const text = useCustomerText();
   return (
@@ -104,8 +104,13 @@ export function BookingAside({ services, priceOf, onRemove, canRemove, when, sty
           <p className="surface-well rounded-2xl p-4 text-caption text-ink-neutral">{text("Choose the services you want.", "మీకు కావాల్సిన సర్వీసులు ఎంచుకోండి.")}</p>
         )}
 
-        {when || stylist ? (
+        {when || stylist || durationNote ? (
           <div className="space-y-2 border-t border-border pt-3 text-sm">
+            {durationNote ? (
+              <p className="flex items-center gap-2 font-medium tabular-nums">
+                <Clock className="size-4 text-portal" aria-hidden /> {durationNote}
+              </p>
+            ) : null}
             {when ? (
               <p className="flex items-center gap-2 font-medium">
                 <CalendarClock className="size-4 text-portal" aria-hidden /> {when}

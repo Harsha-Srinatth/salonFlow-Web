@@ -1,51 +1,63 @@
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { Check, Shuffle } from "@phosphor-icons/react";
+import { Shuffle } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { haptic, interaction, spring } from "@/components/motion/presets";
 import { Avatar } from "@/components/kit";
-import { SkeletonList } from "@/components/motion/skeleton-shimmer";
+import { SkeletonShimmer } from "@/components/motion/skeleton-shimmer";
 import { useCustomerText } from "../../portal/user-frame-context";
 
 /**
- * Stylist choice before picking a time. "Any stylist" keeps the old behaviour (the first stylist
- * free at the chosen time). Availability is counted from the day's slots (`slot.stylists`) the API
- * already returned; when slots carry no stylist data no count is shown.
+ * Stylist choice as one compact row of pills at the top of the "When" step. "Anyone" keeps the old
+ * behaviour (the first stylist free at the chosen time). Free-time counts come from the day's slots
+ * (`slot.stylists`) the API already returned; when slots carry no stylist data no count is shown.
  */
 export function StylistPicker({ stylists, value, onChange, freeCounts, dayLabel, loading }) {
   const reduce = useReducedMotion();
   const text = useCustomerText();
-  if (loading && !stylists.length) return <SkeletonList rows={3} label={text("Loading stylists", "లోడ్ అవుతోంది")} />;
-  const options = [{ id: "", name: text("Any stylist", "ఎవరైనా సరే") }, ...stylists];
+  if (loading && !stylists.length) {
+    return (
+      <div className="flex gap-2" aria-label={text("Loading stylists", "లోడ్ అవుతోంది")}>
+        {Array.from({ length: 3 }, (_, i) => (
+          <SkeletonShimmer key={i} className="h-14 w-36 shrink-0 rounded-full" />
+        ))}
+      </div>
+    );
+  }
+  const options = [{ id: "", name: text("Anyone", "ఎవరైనా సరే") }, ...stylists];
   const day = text(dayLabel, dayLabel === "today" ? "ఈ రోజు" : "రేపు");
   return (
     <LayoutGroup id="stylist-picker">
-      <div role="radiogroup" aria-label="Stylist" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {options.map((stylist, i) => {
+      <div role="radiogroup" aria-label={text("Stylist", "స్టైలిస్ట్")} className="no-scrollbar -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] py-1">
+        {options.map((stylist) => {
           const active = (value ?? "") === stylist.id;
           const any = !stylist.id;
           const free = freeCounts ? (any ? freeCounts.any : freeCounts.byId[stylist.id] ?? 0) : null;
           const full = free === 0;
+          const sub = any
+            ? text("First free", "ముందు ఖాళీ అయినవాళ్లు")
+            : free == null
+              ? null
+              : full
+                ? text(`Full ${day}`, `${day} ఖాళీ లేదు`)
+                : text(`${free} free times`, `${free} టైమ్స్ ఖాళీ`);
           return (
             <motion.button
               key={stylist.id || "any"}
               type="button"
               role="radio"
               aria-checked={active}
-              initial={reduce ? false : { opacity: 0, y: 12 }}
-              animate={{ opacity: full && !active ? 0.6 : 1, y: 0 }}
-              transition={{ ...spring.soft, delay: reduce ? 0 : Math.min(i, 8) * 0.05 }}
-              whileHover={reduce ? undefined : interaction.cardHover}
               whileTap={reduce ? undefined : interaction.press}
               onClick={() => {
                 haptic("tap");
                 onChange(stylist.id);
               }}
               className={cn(
-                "relative flex min-h-20 items-center gap-3 rounded-card p-4 text-left transition-shadow",
-                active ? "bg-card" : "surface-card surface-card-hover"
+                "relative flex h-14 shrink-0 items-center gap-2.5 rounded-full pr-4 pl-1.5 text-left transition-opacity",
+                active ? "" : "surface-card",
+                full && !active && "opacity-60"
               )}
             >
-              {active ? <motion.span layoutId="stylist-pill" transition={reduce ? { duration: 0 } : spring.snappy} className="absolute inset-0 rounded-card bg-portal/[0.07] ring-2 ring-inset ring-portal" /> : null}
+              {active ? <motion.span layoutId="stylist-pill" transition={reduce ? { duration: 0 } : spring.snappy} className="absolute inset-0 rounded-full bg-portal/10 ring-2 ring-inset ring-portal" /> : null}
               {any ? (
                 <span className="relative grid size-11 shrink-0 place-items-center rounded-full bg-portal text-portal-foreground">
                   <Shuffle className="size-5" aria-hidden />
@@ -53,17 +65,10 @@ export function StylistPicker({ stylists, value, onChange, freeCounts, dayLabel,
               ) : (
                 <Avatar name={stylist.name} src={stylist.photoUrl ?? stylist.avatar} size="md" status={free == null ? undefined : full ? "busy" : "online"} className="relative" />
               )}
-              <span className="relative min-w-0 flex-1">
-                <span className="block truncate font-semibold">{stylist.name}</span>
-                <span className="block text-caption text-ink-neutral">
-                  {any ? text("We'll pick someone available", "ఖాళీగా ఉన్నవాళ్లను మేమే ఎంచుకుంటాం") : free == null ? text("Tap to choose", "ఎంచుకోవడానికి నొక్కండి") : full ? text(`Full ${day}`, `${day} ఖాళీ లేదు`) : text(`${free} times available ${day}`, `${day} ${free} టైమ్స్ ఖాళీగా ఉన్నాయి`)}
-                </span>
+              <span className="relative min-w-0">
+                <span className="block max-w-[9rem] truncate text-sm font-semibold">{any ? stylist.name : stylist.name?.split(" ")[0]}</span>
+                {sub ? <span className="block text-micro text-ink-neutral tabular-nums">{sub}</span> : null}
               </span>
-              {active ? (
-                <motion.span initial={reduce ? false : { scale: 0 }} animate={{ scale: 1 }} transition={spring.bouncy} className="relative grid size-7 place-items-center rounded-full bg-portal text-portal-foreground">
-                  <Check className="size-4" strokeWidth={3} aria-hidden />
-                </motion.span>
-              ) : null}
             </motion.button>
           );
         })}

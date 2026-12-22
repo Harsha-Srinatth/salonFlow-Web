@@ -1,11 +1,12 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Prohibit as Ban, Check, Gift, PencilSimple as Pencil, Plus, FloppyDisk as Save, MagnifyingGlass as Search, ShieldWarning as ShieldAlert, ShieldCheck, Sparkle as Sparkles, Trash as Trash2, Trophy, ArrowUUpLeft as Undo2, UsersThree as Users } from "@phosphor-icons/react";
-import { Coins, Settings2 } from "lucide-react";
+import { ArrowRight, Prohibit as Ban, Coins, Gift, Plus, FloppyDisk as Save, MagnifyingGlass as Search, ShieldWarning as ShieldAlert, ShieldCheck, SlidersHorizontal, Trash as Trash2, Trophy, ArrowUUpLeft as Undo2, UsersThree as Users, Wallet, Check } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AnimatedTabBar, ButtonLoadingMorph, ConfirmSheet, ErrorState, FloatingLabelInput, IconButton, StatCard, StatusChip, TONE_CLASSES, useAsyncAction } from "@/components/kit";
-import { SkeletonList, interaction, spring } from "@/components/motion";
+import { AnimatedTabBar, ButtonLoadingMorph, ConfirmSheet, ErrorState, FloatingLabelInput, IconButton, StatCard, StatusChip, useAsyncAction } from "@/components/kit";
+import { AdminLoyaltyClaimCard } from "@/components/kit-extra/admin-loyalty-claim-card";
+import { AdminLoyaltyOddsBar, tierTone } from "@/components/kit-extra/admin-loyalty-odds-bar";
+import { SkeletonList, spring } from "@/components/motion";
 import { notify } from "@/lib/notify";
 import { AdminLayout } from "../portal/admin-layout";
 import { AvatarBadge } from "@/admin/components/avatar-badge";
@@ -13,13 +14,12 @@ import { useConfirm } from "@/admin/components/confirm-dialog";
 import { EmptyState } from "@/admin/components/empty-state";
 import { ErrorBanner } from "@/admin/components/error-banner";
 import { FilterTabs } from "@/admin/components/filter-tabs";
-import { Panel } from "@/admin/components/panel";
 import { SkeletonCards } from "@/admin/components/skeleton";
 import { SlideOver } from "@/admin/components/slide-over";
 import { Stepper } from "@/admin/components/stepper";
 import { Switch } from "@/admin/components/switch";
-import { ToneChip } from "@/admin/components/tone-chip";
 import { dateOf } from "@/admin/lib/safe-format";
+import { useUnsavedGuard } from "@/admin/lib/use-unsaved-guard";
 import { getFirebaseIdToken } from "@/lib/auth/auth-client";
 import { toApiUrl } from "@/lib/api-base";
 import { formatMoney } from "@/lib/format";
@@ -85,7 +85,7 @@ function RiskZones({ approveMax, rejectMin }) {
 export default function AdminLoyaltyPage() {
   const reduce = useReducedMotion();
   const { ask, confirmSheet } = useConfirm();
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState("history");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [referrals, setReferrals] = useState([]);
@@ -107,6 +107,7 @@ export default function AdminLoyaltyPage() {
   const saveCardAction = useAsyncAction({ successMs: 700 });
 
   const settingsDirty = JSON.stringify(settingsForm) !== JSON.stringify(savedSettings);
+  const guardSheet = useUnsavedGuard(settingsDirty, { title: "Leave loyalty?", description: "Unsaved rule changes will be lost." });
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -174,7 +175,7 @@ export default function AdminLoyaltyPage() {
 
   async function saveCard() {
     if (!cardForm.serviceId) {
-      notify.warning("Pick a service for this card");
+      notify.warning("Pick a service for this prize");
       throw new Error("no service");
     }
     try {
@@ -183,7 +184,7 @@ export default function AdminLoyaltyPage() {
         method: editingCardId ? "PATCH" : "POST",
         body: JSON.stringify({ serviceId: cardForm.serviceId, rank: Number(cardForm.rank), probabilityPercent: Number(cardForm.probabilityPercent), isActive: cardForm.isActive }),
       });
-      notify.success(editingCardId ? "Reward card updated" : "Reward card added");
+      notify.success(editingCardId ? "Prize updated" : "Prize added");
       setTimeout(() => setCardOpen(false), 600);
       await loadCards();
     } catch (error) {
@@ -194,13 +195,13 @@ export default function AdminLoyaltyPage() {
 
   function deleteCard(card) {
     ask({
-      title: "Remove this reward?",
+      title: "Remove this prize?",
       description: `${card.serviceName} can no longer be won.`,
       confirmLabel: "Slide to remove",
       action: async () => {
         try {
           await authFetch(`/api/admin/loyalty/cards/${card.id}`, { method: "DELETE" });
-          notify.success("Reward card removed");
+          notify.success("Prize removed");
           await loadCards();
         } catch (error) {
           notify.error(error.message ?? "Could not remove reward card");
@@ -261,201 +262,214 @@ export default function AdminLoyaltyPage() {
   }
 
   const setting = (key) => (value) => setSettingsForm((current) => ({ ...current, [key]: value }));
-  const shownReferrals = useMemo(() => referrals.filter((r) => referralFilter === "ALL" || (referralFilter === "PENDING" ? r.status !== "REWARDED" && r.status !== "REJECTED" : r.status === referralFilter)), [referrals, referralFilter]);
-  const totalOdds = cards.filter((c) => c.isActive).reduce((sum, c) => sum + Number(c.probabilityPercent || 0), 0);
+  const isOpen = (r) => r.status !== "REWARDED" && r.status !== "REJECTED";
+  const shownReferrals = useMemo(() => referrals.filter((r) => referralFilter === "ALL" || (referralFilter === "PENDING" ? isOpen(r) : r.status === referralFilter)), [referrals, referralFilter]);
+  const referralFilters = useMemo(() => {
+    const counts = { ALL: referrals.length, REWARDED: 0, PENDING: 0, REJECTED: 0 };
+    for (const r of referrals) {
+      if (r.status === "REWARDED") counts.REWARDED += 1;
+      else if (r.status === "REJECTED") counts.REJECTED += 1;
+      else counts.PENDING += 1;
+    }
+    return REFERRAL_FILTERS.map((f) => ({ ...f, count: counts[f.value] || undefined }));
+  }, [referrals]);
+  const sortedCards = useMemo(() => [...cards].sort((a, b) => Number(a.rank) - Number(b.rank) || Number(b.probabilityPercent) - Number(a.probabilityPercent)), [cards]);
   const shownServices = services.filter((s) => !serviceQuery.trim() || `${s.name} ${s.category ?? ""}`.toLowerCase().includes(serviceQuery.trim().toLowerCase()));
   const firstLoad = loading && !referrals.length && !loadError;
+  const atStake = reviewQueue.reduce((sum, r) => sum + (Number(r.rewardPoints) || 0) + (Number(r.welcomePoints) || 0), 0);
+  const conversion = summary.totalReferrals ? Math.round((summary.rewardedReferrals / summary.totalReferrals) * 100) : 0;
 
   const tabs = [
-    { value: "overview", label: "Review", icon: ShieldAlert, badge: reviewQueue.length || undefined },
-    { value: "rules", label: "Rules", icon: Settings2 },
-    { value: "vault", label: "Vault", icon: Gift },
-    { value: "referrals", label: "Referrals", icon: Users },
+    { value: "history", label: "Referrals", icon: Users },
+    { value: "vault", label: "Prizes", icon: Gift, badge: cards.filter((c) => c.isActive).length || undefined },
+    { value: "rules", label: "Rules", icon: SlidersHorizontal, badge: settingsDirty ? "•" : undefined },
   ];
 
   return (
-    <AdminLayout pageTitle="Loyalty" description="Referrals, rewards, wallet">
+    <AdminLayout pageTitle="Loyalty" description="Referral claims, prizes and wallet">
       <div className={cn("space-y-5", settingsDirty && "pb-28")}>
         <ErrorBanner message={referrals.length ? loadError : ""} onRetry={loadOverview} />
 
+        {/* 1. What needs a decision now */}
+        {loadError && !referrals.length ? (
+          <ErrorState title="Couldn't load referrals" description={loadError} onRetry={loadOverview} />
+        ) : firstLoad ? (
+          <SkeletonList rows={2} />
+        ) : reviewQueue.length ? (
+          <section aria-labelledby="loyalty-decide" className="space-y-3">
+            <div className="surface-lacquer flex flex-wrap items-end justify-between gap-3 rounded-card p-5 sm:p-6">
+              <div className="min-w-0">
+                <p className="text-caption text-white/75">Needs your decision</p>
+                <h2 id="loyalty-decide" className="font-display text-2xl tracking-tight text-white sm:text-3xl">
+                  <span className="tabular-nums">{reviewQueue.length}</span> {reviewQueue.length === 1 ? "claim" : "claims"} waiting
+                </h2>
+                <p className="mt-1 text-sm text-white/80">Nothing is paid until you approve.</p>
+              </div>
+              <div className="text-right">
+                <p className="text-caption text-white/75">At stake</p>
+                <p className="text-2xl font-semibold text-white tabular-nums">{inr(atStake)}</p>
+              </div>
+            </div>
+            <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <AnimatePresence initial={false}>
+                {reviewQueue.map((referral) => (
+                  <AdminLoyaltyClaimCard
+                    key={referral.id}
+                    referral={referral}
+                    busy={decidingId === referral.id}
+                    onApprove={() => void approveReferral(referral.id)}
+                    onReject={() => {
+                      setRejectReason(REJECT_REASONS[0]);
+                      setRejecting(referral);
+                    }}
+                  />
+                ))}
+              </AnimatePresence>
+            </ul>
+          </section>
+        ) : (
+          <div className="surface-card rounded-card p-2">
+            <EmptyState variant="row" bare illustration="sparkle" tone="success" title="All claims decided" description="Risky referrals wait here for you." />
+          </div>
+        )}
+
+        {/* 2. Programme health in one strip */}
         <div className="stat-strip grid-cols-2 lg:grid-cols-4">
           <StatCard icon={Users} label="Referrals" value={summary.totalReferrals} tone="primary" loading={firstLoad} />
-          <StatCard icon={Trophy} label="Rewarded" value={summary.rewardedReferrals} tone="gold" loading={firstLoad} />
-          <StatCard icon={ShieldAlert} label="To review" value={summary.needsReviewCount} tone={summary.needsReviewCount ? "warning" : "neutral"} loading={firstLoad} />
-          <StatCard icon={Coins} label="Wallet owed" value={Number(summary.walletLiability) || 0} format={inr} tone="info" loading={firstLoad} />
+          <StatCard icon={Trophy} label={`Rewarded, ${conversion}%`} value={summary.rewardedReferrals} tone="gold" loading={firstLoad} />
+          <StatCard icon={Coins} label="Credited" value={Number(summary.totalPointsIssued) || 0} format={inr} tone="success" loading={firstLoad} />
+          <StatCard icon={Wallet} label="Wallet owed" value={Number(summary.walletLiability) || 0} format={inr} tone="info" loading={firstLoad} />
         </div>
 
+        {/* 3. Everything else */}
         <AnimatedTabBar label="Loyalty sections" items={tabs} value={tab} onChange={setTab} />
 
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={spring.soft} className="space-y-5">
-            {tab === "overview" ? (
-              loadError && !referrals.length ? (
-                <ErrorState title="Couldn't load referrals" description={loadError} onRetry={loadOverview} />
-              ) : firstLoad ? (
-                <SkeletonList rows={3} />
-              ) : (
-                <>
-                  {reviewQueue.length ? (
-                    <Panel title={`Held for review · ${reviewQueue.length}`} icon={ShieldAlert} subtitle="Nothing is credited until you decide" bodyClassName="space-y-3 p-3 sm:p-4">
-                      <AnimatePresence initial={false}>
-                        {reviewQueue.map((referral) => (
-                          <motion.div key={referral.id} layout={!reduce} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: reduce ? 0 : 24 }} transition={spring.soft} className="space-y-3 rounded-2xl bg-muted/40 p-3 ring-1 ring-inset ring-border/60">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                              <div className="flex min-w-0 items-center gap-3">
-                                <AvatarBadge name={referral.referrerName} />
-                                <div className="min-w-0">
-                                  <p className="truncate text-sm font-semibold">
-                                    {referral.referrerName} → {referral.referredName}
-                                  </p>
-                                  <p className="text-caption text-ink-neutral">{inr(Number(referral.rewardPoints) + Number(referral.welcomePoints))} at stake</p>
-                                </div>
-                              </div>
-                              <span className={cn("inline-flex h-8 items-center gap-1 rounded-full px-3 font-display text-sm font-bold tabular-nums ring-1 ring-inset", referral.riskScore >= 50 ? TONE_CLASSES.destructive : TONE_CLASSES.warning)}>
-                                Risk {referral.riskScore}
-                              </span>
+            {tab === "history" ? (
+              <section className="space-y-4">
+                <FilterTabs label="Referral status" options={referralFilters} value={referralFilter} onChange={setReferralFilter} />
+                {firstLoad ? <SkeletonList rows={4} /> : null}
+                {!loading && !shownReferrals.length ? <EmptyState illustration="gift" title="No referrals here" description={referrals.length ? "Try another filter." : "They appear when customers share links."} /> : null}
+                {shownReferrals.length ? (
+                  <ul className="surface-card divide-y divide-border/60 overflow-hidden rounded-card">
+                    {shownReferrals.map((referral) => {
+                      const details = [
+                        dateOf(referral.createdAt),
+                        referral.status === "REWARDED" ? `${inr(referral.rewardPoints)} + ${inr(referral.welcomePoints)} paid` : null,
+                        referral.status === "REJECTED" && referral.rejectedReason ? referral.rejectedReason : null,
+                        referral.riskScore ? `risk ${referral.riskScore}` : null,
+                      ].filter(Boolean);
+                      return (
+                        <li key={referral.id} className="flex min-h-16 items-center justify-between gap-3 px-4 py-3">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <AvatarBadge name={referral.referrerName} />
+                            <div className="min-w-0">
+                              <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+                                <span className="truncate">{referral.referrerName}</span>
+                                <ArrowRight className="size-3.5 shrink-0 text-ink-neutral" weight="bold" aria-label="referred" />
+                                <span className="truncate">{referral.referredName}</span>
+                              </p>
+                              <p className="truncate text-caption text-ink-neutral tabular-nums">{details.join(", ")}</p>
                             </div>
-                            {(referral.riskSignals ?? []).length ? (
-                              <ul className="flex flex-wrap gap-1.5">
-                                {referral.riskSignals.map((signal) => (
-                                  <li key={signal.key}>
-                                    <ToneChip tone="warning" size="sm">
-                                      {signal.label}
-                                    </ToneChip>
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : null}
-                            <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
-                              <ButtonLoadingMorph variant="outline" icon={Ban} disabled={decidingId === referral.id} onClick={() => { setRejectReason(REJECT_REASONS[0]); setRejecting(referral); }}>
-                                Reject
-                              </ButtonLoadingMorph>
-                              <ButtonLoadingMorph icon={Check} state={decidingId === referral.id ? "loading" : "idle"} loadingLabel="Paying…" onClick={() => void approveReferral(referral.id)}>
-                                Approve
-                              </ButtonLoadingMorph>
-                            </div>
-                          </motion.div>
-                        ))}
-                      </AnimatePresence>
-                    </Panel>
-                  ) : (
-                    <EmptyState compact illustration="sparkle" title="Nothing to review" description="Risky referrals land here." />
-                  )}
-                  <div className="stat-strip grid-cols-3">
-                    <StatCard icon={Sparkles} label="Cooling" value={summary.coolingReferrals} tone="info" />
-                    <StatCard icon={Users} label="Pending" value={summary.pendingReferrals} tone="warning" />
-                    <StatCard icon={Ban} label="Rejected" value={summary.rejectedReferrals} tone="destructive" />
-                  </div>
-                </>
-              )
-            ) : null}
-
-            {tab === "rules" ? (
-              <Panel title="Reward rules" icon={Settings2} subtitle="Earned on the friend's first visit, held while checked" bodyClassName="space-y-6 p-4 sm:p-5">
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <Stepper id="referrer" label="Referrer reward" value={settingsForm.referrerRewardPoints} onChange={setting("referrerRewardPoints")} min={0} step={10} prefix="₹" />
-                  <Stepper id="welcome" label="Welcome bonus" value={settingsForm.referredWelcomePoints} onChange={setting("referredWelcomePoints")} min={0} step={10} prefix="₹" />
-                  <Stepper id="firstBooking" label="First booking off" hint="Stacks with running offers" value={settingsForm.firstBookingDiscountPercent} onChange={setting("firstBookingDiscountPercent")} min={0} max={100} step={0.5} suffix="%" />
-                  <Stepper id="cooling" label="Cooling period" hint="0 pays out instantly" value={settingsForm.coolingHours} onChange={setting("coolingHours")} min={0} max={720} step={6} suffix="h" />
-                </div>
-                <div className="space-y-4 border-t border-border/60 pt-5">
-                  <p className="flex items-center gap-2 text-sm font-semibold">
-                    <ShieldCheck className="size-4 text-portal" aria-hidden /> Risk limits
-                  </p>
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    <Stepper id="approve" label="Auto-approve up to" value={settingsForm.autoApproveMaxRisk} onChange={setting("autoApproveMaxRisk")} min={0} max={100} step={1} />
-                    <Stepper id="reject" label="Auto-reject from" value={settingsForm.autoRejectMinRisk} onChange={setting("autoRejectMinRisk")} min={1} max={100} step={1} />
-                  </div>
-                  <RiskZones approveMax={settingsForm.autoApproveMaxRisk} rejectMin={settingsForm.autoRejectMinRisk} />
-                </div>
-              </Panel>
+                          </div>
+                          <StatusChip status={referral.needsReview ? "NEEDS REVIEW" : referral.status} size="sm" className="shrink-0" />
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : null}
+              </section>
             ) : null}
 
             {tab === "vault" ? (
               <section className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-caption text-ink-neutral">
-                    Each conversion draws one card. Active odds total <b className="text-foreground tabular-nums">{totalOdds.toFixed(1)}%</b>.
-                  </p>
+                  <div className="min-w-0">
+                    <h2 className="section-title">Prize vault</h2>
+                    <p className="text-caption text-ink-neutral">When a referral is paid, the referrer draws once for a free service.</p>
+                  </div>
                   <ButtonLoadingMorph icon={Plus} onClick={openNewCard}>
-                    Add reward
+                    Add prize
                   </ButtonLoadingMorph>
                 </div>
                 {!cards.length ? (
                   loading ? (
                     <SkeletonCards count={3} />
                   ) : (
-                    <EmptyState illustration="gift" title="Vault is empty" description="Add services referrers can win." actionLabel="Add reward" actionIcon={Plus} onAction={openNewCard} />
+                    <EmptyState illustration="gift" title="No prizes yet" description="Add services a referrer can win." actionLabel="Add prize" actionIcon={Plus} onAction={openNewCard} />
                   )
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    <AnimatePresence mode="popLayout">
-                      {cards.map((card, index) => {
-                        const AudienceIcon = iconForAudience(card.serviceTargetGender);
-                        return (
-                          <motion.div key={card.id} layout={!reduce} initial={reduce ? { opacity: 0 } : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} whileHover={reduce ? undefined : interaction.cardHover} transition={{ ...spring.soft, delay: Math.min(index, 10) * 0.04 }} className={cn("rounded-card border border-border/60 bg-card p-4 shadow-soft", !card.isActive && "opacity-75")}>
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="grid size-11 place-items-center rounded-2xl bg-gold/16 font-display text-sm font-bold text-ink-warning ring-1 ring-inset ring-gold/35">#{card.rank}</span>
-                              <div className="flex">
-                                <IconButton icon={Pencil} label={`Edit ${card.serviceName}`} onClick={() => editCard(card)} />
-                                <IconButton icon={Trash2} label={`Remove ${card.serviceName}`} className="text-ink-destructive" onClick={() => deleteCard(card)} />
+                  <>
+                    <AdminLoyaltyOddsBar cards={cards} />
+                    <ul className="grid gap-2.5 md:grid-cols-2">
+                      <AnimatePresence mode="popLayout" initial={false}>
+                        {sortedCards.map((card) => {
+                          const AudienceIcon = iconForAudience(card.serviceTargetGender);
+                          return (
+                            <motion.li
+                              key={card.id}
+                              layout={!reduce}
+                              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, scale: 0.97 }}
+                              transition={spring.soft}
+                              className={cn("surface-card surface-card-hover relative flex min-w-0 items-center gap-3 rounded-[20px] p-3", !card.isActive && "opacity-70")}
+                            >
+                              <button type="button" className="card-hit" aria-label={`Edit ${card.serviceName}`} onClick={() => editCard(card)} />
+                              <span className="relative grid size-11 shrink-0 place-items-center rounded-2xl surface-well">
+                                <span className={cn("absolute top-1.5 right-1.5 size-2 rounded-full", tierTone(card.rank))} aria-hidden />
+                                <span className="text-sm font-semibold tabular-nums">#{card.rank}</span>
+                              </span>
+                              <div className="pointer-events-none min-w-0 flex-1">
+                                <p className="truncate text-sm font-semibold">{card.serviceName}</p>
+                                <p className="flex items-center gap-1.5 text-caption text-ink-neutral">
+                                  <AudienceIcon className="size-3.5 shrink-0" aria-hidden />
+                                  <span className="truncate tabular-nums">{inr(card.serviceBasePrice)} value</span>
+                                  {!card.isActive ? <StatusChip status="INACTIVE" size="sm" /> : null}
+                                </p>
                               </div>
-                            </div>
-                            <p className="mt-3 font-display text-headline font-semibold">{card.serviceName}</p>
-                            <p className="text-caption text-ink-neutral">{inr(card.serviceBasePrice)} value</p>
-                            <div className="mt-3">
-                              <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-ink-neutral">
-                                <span>Odds</span>
-                                <span className="text-foreground tabular-nums">{card.probabilityPercent}%</span>
+                              <div className="pointer-events-none shrink-0 text-right">
+                                <p className="text-base font-semibold tabular-nums">{card.probabilityPercent}%</p>
+                                <p className="text-[11px] text-ink-neutral">chance</p>
                               </div>
-                              <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                                <motion.div className="h-full origin-left rounded-full bg-portal" initial={{ scaleX: 0 }} whileInView={{ scaleX: Math.min(100, card.probabilityPercent) / 100 }} viewport={{ once: true }} transition={spring.gentle} />
-                              </div>
-                            </div>
-                            <div className="mt-3 flex items-center gap-1.5">
-                              <ToneChip icon={AudienceIcon} size="sm">
-                                {`${card.serviceTargetGender ?? "UNISEX"}`.charAt(0) + `${card.serviceTargetGender ?? "UNISEX"}`.slice(1).toLowerCase()}
-                              </ToneChip>
-                              {!card.isActive ? <StatusChip status="INACTIVE" size="sm" /> : null}
-                            </div>
-                          </motion.div>
-                        );
-                      })}
-                    </AnimatePresence>
-                  </div>
+                              <IconButton icon={Trash2} label={`Remove ${card.serviceName}`} className="card-above shrink-0 text-ink-destructive" onClick={() => deleteCard(card)} />
+                            </motion.li>
+                          );
+                        })}
+                      </AnimatePresence>
+                    </ul>
+                  </>
                 )}
               </section>
             ) : null}
 
-            {tab === "referrals" ? (
-              <section className="space-y-4">
-                <FilterTabs label="Referral status" options={REFERRAL_FILTERS} value={referralFilter} onChange={setReferralFilter} />
-                {firstLoad ? <SkeletonList rows={4} /> : null}
-                {!loading && !shownReferrals.length ? <EmptyState illustration="gift" title="No referrals here" description={referrals.length ? "Try another filter." : "They appear when customers share links."} /> : null}
-                <ul className="space-y-2.5">
-                  <AnimatePresence initial={false}>
-                    {shownReferrals.map((referral, index) => (
-                      <motion.li key={referral.id} layout={!reduce} initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ ...spring.soft, delay: Math.min(index, 10) * 0.03 }} className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-card p-4 shadow-soft sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex min-w-0 items-center gap-3">
-                          <AvatarBadge name={referral.referrerName} />
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold">
-                              {referral.referrerName} <span className="font-normal text-ink-neutral">→</span> {referral.referredName}
-                            </p>
-                            <p className="truncate text-caption text-ink-neutral">
-                              {dateOf(referral.createdAt)}
-                              {referral.status === "REWARDED" ? ` · ${inr(referral.rewardPoints)} + ${inr(referral.welcomePoints)}` : ""}
-                              {referral.status === "REJECTED" && referral.rejectedReason ? ` · ${referral.rejectedReason}` : ""}
-                              {referral.riskScore ? ` · risk ${referral.riskScore}` : ""}
-                            </p>
-                          </div>
-                        </div>
-                        <StatusChip status={referral.needsReview ? "NEEDS REVIEW" : referral.status} size="sm" className="self-start sm:self-auto" />
-                      </motion.li>
-                    ))}
-                  </AnimatePresence>
-                </ul>
-              </section>
+            {tab === "rules" ? (
+              <div className="space-y-4">
+                <section className="surface-card space-y-5 rounded-card p-4 sm:p-5">
+                  <div>
+                    <h2 className="section-title">What people earn</h2>
+                    <p className="text-caption text-ink-neutral">Paid after the friend's first visit. Wallet money is rupees.</p>
+                  </div>
+                  <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <Stepper id="referrer" label="Referrer reward" hint="For the person who shared" value={settingsForm.referrerRewardPoints} onChange={setting("referrerRewardPoints")} min={0} step={10} prefix="₹" />
+                    <Stepper id="welcome" label="Welcome bonus" hint="For the new customer" value={settingsForm.referredWelcomePoints} onChange={setting("referredWelcomePoints")} min={0} step={10} prefix="₹" />
+                    <Stepper id="firstBooking" label="First visit discount" hint="Stacks with running offers" value={settingsForm.firstBookingDiscountPercent} onChange={setting("firstBookingDiscountPercent")} min={0} max={100} step={0.5} suffix="%" />
+                  </div>
+                </section>
+                <section className="surface-card space-y-5 rounded-card p-4 sm:p-5">
+                  <div>
+                    <h2 className="section-title">Safety checks</h2>
+                    <p className="text-caption text-ink-neutral">Each referral gets a risk score from 0 to 100.</p>
+                  </div>
+                  <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <Stepper id="cooling" label="Wait before paying" hint="0 pays at once" value={settingsForm.coolingHours} onChange={setting("coolingHours")} min={0} max={720} step={6} suffix="h" />
+                    <Stepper id="approve" label="Auto-approve up to" hint="Lower scores pay themselves" value={settingsForm.autoApproveMaxRisk} onChange={setting("autoApproveMaxRisk")} min={0} max={100} step={1} />
+                    <Stepper id="reject" label="Auto-reject from" hint="In between waits for you" value={settingsForm.autoRejectMinRisk} onChange={setting("autoRejectMinRisk")} min={1} max={100} step={1} />
+                  </div>
+                  <RiskZones approveMax={settingsForm.autoApproveMaxRisk} rejectMin={settingsForm.autoRejectMinRisk} />
+                </section>
+              </div>
             ) : null}
           </motion.div>
         </AnimatePresence>
@@ -464,11 +478,11 @@ export default function AdminLoyaltyPage() {
       {/* Unsaved rules bar: sits above the phone tab bar */}
       <AnimatePresence>
         {settingsDirty ? (
-          <motion.div initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }} transition={spring.sheet} className="glass-strong fixed inset-x-3 bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.75rem)] z-sticky mx-auto flex max-w-xl items-center justify-between gap-2 rounded-sheet p-2.5 pl-4 shadow-float lg:bottom-6 lg:left-[calc(var(--sidebar-w)+1rem)]">
-            <span className="flex items-center gap-2 text-sm font-semibold">
-              <span className="size-2 rounded-full bg-warning" aria-hidden /> Unsaved
+          <motion.div role="status" initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 80, opacity: 0 }} transition={spring.sheet} className="glass-strong fixed inset-x-3 bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.75rem)] z-sticky mx-auto flex max-w-xl items-center justify-between gap-2 rounded-sheet p-2.5 pl-4 shadow-float pointer-coarse:backdrop-blur-none lg:bottom-6 lg:left-[calc(var(--sidebar-w)+1rem)]">
+            <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+              <span className="size-2 shrink-0 rounded-full bg-warning" aria-hidden /> <span className="truncate">Rules changed</span>
             </span>
-            <div className="flex gap-2">
+            <div className="flex shrink-0 gap-2">
               <ButtonLoadingMorph variant="ghost" icon={Undo2} onClick={() => setSettingsForm(savedSettings)}>
                 Discard
               </ButtonLoadingMorph>
@@ -479,12 +493,14 @@ export default function AdminLoyaltyPage() {
           </motion.div>
         ) : null}
       </AnimatePresence>
+      {guardSheet}
+
 
       {/* Reward card editor */}
       <SlideOver
         open={cardOpen}
         onOpenChange={setCardOpen}
-        title={editingCardId ? "Edit reward" : "Add reward"}
+        title={editingCardId ? "Edit prize" : "Add prize"}
         description="A service a referrer can win free"
         icon={Gift}
         size="md"
@@ -519,11 +535,11 @@ export default function AdminLoyaltyPage() {
             </ul>
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
-            <Stepper id="card-rank" label="Rank" hint="1 is the top prize" value={cardForm.rank} onChange={(value) => setCardForm({ ...cardForm, rank: value })} min={1} max={5} />
-            <Stepper id="card-odds" label="Odds" value={cardForm.probabilityPercent} onChange={(value) => setCardForm({ ...cardForm, probabilityPercent: value })} min={0} max={100} step={0.5} suffix="%" />
+            <Stepper id="card-rank" label="Prize tier" hint="1 is the top prize" value={cardForm.rank} onChange={(value) => setCardForm({ ...cardForm, rank: value })} min={1} max={5} />
+            <Stepper id="card-odds" label="Chance to win" hint="Out of every 100 draws" value={cardForm.probabilityPercent} onChange={(value) => setCardForm({ ...cardForm, probabilityPercent: value })} min={0} max={100} step={0.5} suffix="%" />
           </div>
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-muted/60 p-3">
-            <span className="text-sm font-semibold">Can be drawn</span>
+            <span className="text-sm font-semibold">In the draw</span>
             <Switch checked={cardForm.isActive} onChange={(isActive) => setCardForm({ ...cardForm, isActive })} label="Card active" />
           </div>
         </div>

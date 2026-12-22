@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, ArrowRight, SealPercent as BadgePercent, Prohibit as Ban, CalendarDots as CalendarClock, CalendarX, CreditCard, Gift, Percent, PencilSimple as Pencil, Receipt as ReceiptText, ArrowsClockwise as RefreshCw, Scissors, ShieldCheck, Sparkle as Sparkles, Ticket, Warning as TriangleAlert, UserCircle as UserRound, UsersThree as Users, Wallet, X } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, SealPercent as BadgePercent, Prohibit as Ban, CalendarDots as CalendarClock, CalendarX, CreditCard, Gift, HandTap, Hourglass, Percent, PencilSimple as Pencil, Receipt as ReceiptText, ArrowsClockwise as RefreshCw, Scissors, ShieldCheck, Sparkle as Sparkles, Ticket, Warning as TriangleAlert, UserCircle as UserRound, Wallet, X } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -11,8 +11,10 @@ import { AnimatedStepper, Avatar, BrandDots, BrandLoader, DateStrip, EmptyState,
 import { haptic, interaction, spring } from "@/components/motion/presets";
 import { UserPriceBreakdown } from "@/components/kit-extra/user-price-breakdown";
 import { UserNumber } from "@/components/kit-extra/user-number";
-import { salonDateIso, salonRelativeDayLabel, salonTimeLabel } from "@/lib/salon-date";
-import { formatMoney } from "@/lib/format";
+import { UserBookingRebook } from "@/components/kit-extra/user-booking-rebook";
+import { normalizeBookingStatus } from "@/lib/booking-pending-status";
+import { salonDateIso, salonDateOf, salonRelativeDayLabel, salonTimeLabel } from "@/lib/salon-date";
+import { formatDuration, formatMoney } from "@/lib/format";
 import { authedRequest } from "@/lib/payments-api";
 import { clearPendingPayment, isTerminalState, pollPaymentStatus, readPendingPayment, runRazorpayPayment } from "@/lib/razorpay-checkout";
 import {
@@ -42,6 +44,7 @@ import { ToggleRow } from "../components/booking/toggle-row";
 import { BookingSuccess } from "../components/booking/booking-success";
 import { BookingAside, CartBar } from "../components/booking/booking-summary";
 import { SectionHeading } from "../components/section-heading";
+import { rebookServiceIds } from "../lib/bookings";
 
 async function fetchUnclaimedVouchers() {
   const data = await fetchRewardVault().catch(() => null);
@@ -52,18 +55,15 @@ async function fetchUnclaimedVouchers() {
   return map;
 }
 
+// Three taps: what, when, confirm and pay. The stylist is picked on the "when" step.
 const STEPS = [
   { id: "services", label: "Services", te: "సర్వీసులు", icon: Scissors },
-  { id: "stylist", label: "Stylist", te: "స్టైలిస్ట్", icon: Users },
-  { id: "time", label: "Time", te: "టైమ్", icon: CalendarClock },
-  { id: "review", label: "Check", te: "చూడండి", icon: ReceiptText },
+  { id: "when", label: "Time", te: "టైమ్", icon: CalendarClock },
   { id: "pay", label: "Pay", te: "పేమెంట్", icon: CreditCard },
 ];
 const NEXT_LABEL = [
-  ["Choose a stylist", "స్టైలిస్ట్ ఎంచుకోండి"],
-  ["Choose a time", "టైమ్ ఎంచుకోండి"],
-  ["Check your booking", "బుకింగ్ వివరాలు చూడండి"],
-  ["Go to payment", "పేమెంట్‌కి వెళ్లండి"],
+  ["Next: pick a time", "తర్వాత: టైమ్ ఎంచుకోండి"],
+  ["Review and pay", "చూసి చెల్లించండి"],
 ];
 
 const REFUND_META = {
@@ -105,11 +105,23 @@ function EditRow({ icon: Icon, children, onClick, label }) {
 }
 
 const EMPTY_SLOT_TITLES = {
-  TOO_LONG: "Too long for one visit",
-  PAST_LAST_START: "Too late to fit today",
-  NO_STYLIST: "No stylist for this mix",
-  FULLY_BOOKED: "Fully booked",
+  TOO_LONG: ["Too long for one visit", "ఒక్క విజిట్‌కి ఇది చాలా ఎక్కువ టైమ్"],
+  PAST_LAST_START: ["Too late to fit today", "ఈ రోజుకి టైమ్ సరిపోదు"],
+  NO_STYLIST: ["No stylist for this mix", "ఈ సర్వీసులకు స్టైలిస్ట్ లేరు"],
+  FULLY_BOOKED: ["Fully booked", "అన్నీ బుక్ అయిపోయాయి"],
 };
+
+/** Ring that flashes around a section when the sticky button points the customer to it. */
+function NudgeRing() {
+  return <span data-nudge aria-hidden className="pointer-events-none absolute -inset-2 z-[1] rounded-[1.75rem] opacity-0 ring-2 ring-portal" />;
+}
+
+const findStylist = (list, booking) =>
+  list.find(
+    (item) =>
+      (booking.stylistId && item.id === booking.stylistId) ||
+      (booking.stylistName && `${item.name ?? ""}`.trim().toLowerCase() === `${booking.stylistName}`.trim().toLowerCase())
+  ) ?? null;
 
 export default function UserAppointmentsPage() {
   const text = useCustomerText();
@@ -117,7 +129,7 @@ export default function UserAppointmentsPage() {
   const dispatch = useDispatch();
   const reduce = useReducedMotion();
   const openInvite = useInvite();
-  const { stylists, services, servicesLoading, slots, slotsInfo, slotsLoading, recommendedStylists, bookingForm, priceSummary, offers, mutating, error } = useSelector(
+  const { bookings, stylists, services, servicesLoading, slots, slotsInfo, slotsLoading, recommendedStylists, bookingForm, priceSummary, offers, mutating, error } = useSelector(
     (state) => state.customerBookings
   );
   const [step, setStep] = useState(0);
@@ -140,6 +152,13 @@ export default function UserAppointmentsPage() {
   const payingRef = useRef(false); // synchronous guard: state updates are too late for double clicks
   const pollingRef = useRef(false);
   const snapshotRef = useRef(null);
+  const servicesRef = useRef(null);
+  const timeRef = useRef(null);
+  // Rebook: a visit whose stylist list had not loaded yet; applied when it arrives.
+  const pendingStylistRef = useRef(null);
+  const rebookDoneRef = useRef("");
+  const applyRebookRef = useRef(null);
+  const [bookingsLoaded, setBookingsLoaded] = useState(false);
 
   const isUser = appUser?.role === "USER";
   const { referralLink } = useLoyalty({ enabled: isUser });
@@ -216,6 +235,28 @@ export default function UserAppointmentsPage() {
         }),
     [services, bookingForm.serviceIds, bookingForm.variantSelections, appUser?.membershipSegment]
   );
+  const totalMinutes = useMemo(() => selectedServices.reduce((sum, service) => sum + (Number(service.duration) || 0), 0), [selectedServices]);
+  // "Book again": the latest completed visits, one card per distinct set of services still on the menu.
+  const rebookItems = useMemo(() => {
+    const seen = new Set();
+    const out = [];
+    const past = (bookings ?? []).filter((b) => normalizeBookingStatus(b.status) === "COMPLETED").sort((a, b) => new Date(b.startsAt) - new Date(a.startsAt));
+    for (const booking of past) {
+      const ids = rebookServiceIds(booking, services);
+      const key = [...ids].sort().join(",");
+      if (!ids.length || seen.has(key)) continue;
+      seen.add(key);
+      const first = booking.stylistName ? `${booking.stylistName}`.split(" ")[0] : "";
+      out.push({
+        id: booking.id,
+        title: booking.service || services.filter((s) => ids.includes(s.id)).map((s) => s.name).join(", "),
+        meta: [booking.startsAt ? salonRelativeDayLabel(salonDateOf(booking.startsAt)) : "", first ? text(`with ${first}`, `${first}తో`) : ""].filter(Boolean).join(", "),
+        service: services.find((s) => s.id === ids[0]),
+      });
+      if (out.length === 4) break;
+    }
+    return out;
+  }, [bookings, services, text]);
   const detailService = useMemo(() => (detailsServiceId ? services.find((service) => service.id === detailsServiceId) ?? null : null), [services, detailsServiceId]);
 
   // Slots seen through the chosen stylist: times they are not free are shown as unavailable with the
@@ -225,12 +266,13 @@ export default function UserAppointmentsPage() {
       slots.map((slot) => {
         if (!Array.isArray(slot.stylists)) return slot;
         if (preferredStylistId && !slot.stylists.some((s) => s.id === preferredStylistId)) {
-          return { ...slot, availability: "unavailable", reason: `${preferredStylist?.name?.split(" ")[0] ?? "Your stylist"} is busy` };
+          const first = preferredStylist?.name?.split(" ")[0];
+          return { ...slot, availability: "unavailable", reason: first ? text(`${first} is busy`, `${first} ఖాళీగా లేరు`) : text("Your stylist is busy", "మీ స్టైలిస్ట్ ఖాళీగా లేరు") };
         }
         if (!slot.stylists.length) return { ...slot, availability: "busy" };
         return !preferredStylistId && slot.stylists.length === 1 ? { ...slot, availability: "limited", seatsLeft: 1 } : slot;
       }),
-    [slots, preferredStylistId, preferredStylist]
+    [slots, preferredStylistId, preferredStylist, text]
   );
   const freeCounts = useMemo(() => {
     if (!slots.length || !slots.some((slot) => Array.isArray(slot.stylists))) return null;
@@ -269,6 +311,8 @@ export default function UserAppointmentsPage() {
     void dispatch(fetchCustomerOffers());
     refreshLoyaltySnapshot();
     void fetchUnclaimedVouchers().then(setUnclaimedVouchers);
+    // Past visits feed the "Book again" row and the ?rebook=<id> link.
+    void Promise.resolve(dispatch(fetchCustomerBookings())).finally(() => setBookingsLoaded(true));
   }, [dispatch, isUser, refreshLoyaltySnapshot]);
 
   useEffect(() => {
@@ -352,8 +396,8 @@ export default function UserAppointmentsPage() {
       refreshAfterBooking();
     } else if (isTerminalState(status.state)) {
       clearPendingPayment();
-      if (status.state === "FAILED") notify.error("Payment failed", { description: status.message });
-      else notify.message("Payment not completed", { description: status.message });
+      if (status.state === "FAILED") notify.error(text("Payment failed", "పేమెంట్ ఫెయిల్ అయింది"), { description: status.message });
+      else notify.message(text("Payment not completed", "పేమెంట్ పూర్తి కాలేదు"), { description: status.message });
     }
   }
 
@@ -385,6 +429,8 @@ export default function UserAppointmentsPage() {
       startsAt: bookingForm.startsAt,
       stylist: selectedStylist?.name,
       amount: finalPayableAmount,
+      serviceItems: selectedServices.map((service) => ({ name: service.name, category: service.category })),
+      endsAt: bookingForm.startsAt && totalMinutes ? new Date(Date.parse(bookingForm.startsAt) + totalMinutes * 60_000).toISOString() : "",
     };
     const payload = {
       serviceIds: bookingForm.serviceIds,
@@ -402,7 +448,7 @@ export default function UserAppointmentsPage() {
         // Nothing owed (fully covered by credit / voucher): book directly.
         const booked = await dispatch(createCustomerBookingAsync(payload));
         if (createCustomerBookingAsync.rejected.match(booked)) {
-          notify.error(booked.payload?.message ?? "Could not create booking");
+          notify.error(booked.payload?.message ?? text("Could not create booking", "బుకింగ్ కాలేదు"));
           return;
         }
         refreshAfterBooking();
@@ -413,7 +459,7 @@ export default function UserAppointmentsPage() {
         void watchPayment(result.status.orderId);
       }
     } catch (err) {
-      notify.error(err?.message ?? "Could not start the payment");
+      notify.error(err?.message ?? text("Could not start the payment", "పేమెంట్ మొదలు కాలేదు"));
     } finally {
       payingRef.current = false;
       setPayPhase("idle");
@@ -441,6 +487,65 @@ export default function UserAppointmentsPage() {
     window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
   }
 
+  // The sticky button never dead-ends: while something is missing it scrolls to that section and flashes it.
+  function pulse(el) {
+    if (!el) return;
+    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    el.querySelector("[data-nudge]")?.animate?.([{ opacity: 0 }, { opacity: 1 }, { opacity: 0.25 }, { opacity: 1 }, { opacity: 0 }], { duration: 1400, delay: reduce ? 0 : 250, easing: "ease-in-out" });
+  }
+  function nudge(target) {
+    haptic("warning");
+    if (target === "time" && step !== 1) {
+      goTo(1);
+      setTimeout(() => pulse(timeRef.current), 450);
+      return;
+    }
+    pulse(target === "time" ? timeRef.current : servicesRef.current);
+  }
+
+  // Same services (and stylist) as a past visit, then straight to picking a time.
+  function applyRebook(booking) {
+    const ids = rebookServiceIds(booking, services);
+    if (!ids.length) {
+      notify.info(text("Pick your services", "మీ సర్వీసులు ఎంచుకోండి"), { description: text("That service isn't on the menu any more.", "ఆ సర్వీస్ ఇప్పుడు మెనూలో లేదు.") });
+      return;
+    }
+    dispatch(setCustomerBookingField({ field: "serviceIds", value: ids }));
+    const match = stylists.length ? findStylist(stylists, booking) : null;
+    pendingStylistRef.current = !stylists.length && (booking.stylistId || booking.stylistName) ? booking : null;
+    setPreferredStylistId(match?.id ?? "");
+    goTo(1);
+    notify.info(text("Pick a time", "టైమ్ ఎంచుకోండి"), { description: booking.service });
+  }
+  applyRebookRef.current = applyRebook;
+
+  // /user-dashboard/appointments?rebook=<bookingId>: replace the cart with that visit, once per id.
+  const rebookId = searchParams.get("rebook");
+  useEffect(() => {
+    if (!isUser || !rebookId || rebookDoneRef.current === rebookId || !services.length) return;
+    const booking = (bookings ?? []).find((b) => String(b.id) === rebookId);
+    if (!booking && !bookingsLoaded) return; // the mount fetch is still on its way
+    rebookDoneRef.current = rebookId;
+    if (booking) applyRebookRef.current?.(booking);
+    else notify.info(text("Pick your services", "మీ సర్వీసులు ఎంచుకోండి"), { description: text("We couldn't find that visit.", "ఆ విజిట్ కనిపించలేదు.") });
+    setSearchParams(
+      (params) => {
+        const next = new URLSearchParams(params);
+        next.delete("rebook");
+        return next;
+      },
+      { replace: true }
+    );
+  }, [isUser, rebookId, services.length, bookings, bookingsLoaded, setSearchParams, text]);
+
+  useEffect(() => {
+    const pending = pendingStylistRef.current;
+    if (!pending || !stylists.length) return;
+    pendingStylistRef.current = null;
+    const match = findStylist(stylists, pending);
+    if (match) setPreferredStylistId(match.id);
+  }, [stylists]);
+
   if (loading) {
     return (
       <UserLayout pageTitle="Book">
@@ -463,13 +568,24 @@ export default function UserAppointmentsPage() {
   const slotGone = Boolean(bookingForm.startsAt) && !selectedSlot && !slotsLoading;
   const timeReady = Boolean(selectedSlot) && Boolean(selectedStylist);
   const whenLabel = bookingForm.startsAt ? `${dayLabel(effectiveBookingDate)}, ${salonTimeLabel(bookingForm.startsAt)}` : "";
-  const cartTime = step > 1 && bookingForm.startsAt ? `, ${salonTimeLabel(bookingForm.startsAt)}` : "";
+  const durationLabel = totalMinutes ? formatDuration(totalMinutes) : "";
+  const doneByLabel = bookingForm.startsAt && totalMinutes ? salonTimeLabel(new Date(Date.parse(bookingForm.startsAt) + totalMinutes * 60_000).toISOString()) : "";
+  const durationNote = durationLabel ? (doneByLabel ? text(`${durationLabel}, done by ${doneByLabel}`, `${durationLabel}, ${doneByLabel}కి పూర్తి`) : durationLabel) : "";
+  const cartTime = step > 0 && bookingForm.startsAt ? `, ${salonTimeLabel(bookingForm.startsAt)}` : "";
+  const firstName = (name) => `${name ?? ""}`.split(" ")[0];
 
-  // One place decides whether "continue" is enabled and, if not, says why.
+  // One place decides what is missing. The button says it, and tapping it takes the customer there.
   let blocker = null;
-  if (step === 0 && !bookingForm.serviceIds.length) blocker = text("Choose at least one service", "ఒక్క సర్వీస్ అయినా ఎంచుకోండి");
-  else if (step === 2 && !timeReady) blocker = slotGone ? text(staleSlotReason(bookingForm.startsAt, slotsInfo), "ఈ టైమ్ ఖాళీ లేదు. ఇంకో టైమ్ ఎంచుకోండి.") : text("Choose a time", "టైమ్ ఎంచుకోండి");
-  else if (step >= 3 && !timeReady) blocker = text("Choose a time first", "ముందు టైమ్ ఎంచుకోండి");
+  let blockerTarget = null;
+  let notice = null;
+  if (step === 0 && !bookingForm.serviceIds.length) {
+    blocker = text("Add a service to start", "ముందు ఒక సర్వీస్ యాడ్ చేయండి");
+    blockerTarget = "services";
+  } else if (step >= 1 && !timeReady) {
+    blocker = slotGone ? text("Pick another time", "ఇంకో టైమ్ ఎంచుకోండి") : text("Pick a time", "టైమ్ ఎంచుకోండి");
+    blockerTarget = "time";
+    if (slotGone) notice = text(staleSlotReason(bookingForm.startsAt, slotsInfo), "ఈ టైమ్ ఖాళీ లేదు. ఇంకో టైమ్ ఎంచుకోండి.");
+  }
 
   const payLabel = payPhase === "checkout"
     ? text("Finish payment in the open window", "తెరిచిన విండోలో పేమెంట్ చేయండి")
@@ -483,32 +599,44 @@ export default function UserAppointmentsPage() {
 
   const breakdownLines = [
     { id: "subtotal", label: text("Service price", "సర్వీసుల ధర"), amount: priceSummary.totalAmount, icon: ReceiptText },
-    priceSummary.discountAmount > 0 && { id: "offer", label: priceSummary.offerLabel ?? "Offer", amount: priceSummary.discountAmount, icon: BadgePercent, tone: "saving" },
-    firstBookingDiscountAmount > 0 && { id: "first", label: "First booking", amount: firstBookingDiscountAmount, icon: Sparkles, tone: "saving" },
-    voucherDiscountAmount > 0 && { id: "voucher", label: "Voucher", amount: voucherDiscountAmount, icon: Ticket, tone: "saving" },
-    walletRedeemAmount > 0 && { id: "wallet", label: "Wallet", amount: walletRedeemAmount, icon: Wallet, tone: "saving" },
+    priceSummary.discountAmount > 0 && { id: "offer", label: priceSummary.offerLabel ?? text("Offer", "ఆఫర్"), amount: priceSummary.discountAmount, icon: BadgePercent, tone: "saving" },
+    firstBookingDiscountAmount > 0 && { id: "first", label: text("First booking", "మొదటి బుకింగ్"), amount: firstBookingDiscountAmount, icon: Sparkles, tone: "saving" },
+    voucherDiscountAmount > 0 && { id: "voucher", label: text("Voucher", "వోచర్"), amount: voucherDiscountAmount, icon: Ticket, tone: "saving" },
+    walletRedeemAmount > 0 && { id: "wallet", label: text("Wallet", "వాలెట్"), amount: walletRedeemAmount, icon: Wallet, tone: "saving" },
   ].filter(Boolean);
 
   const backButton =
     step > 0 && !busy ? (
-      <motion.button type="button" whileTap={reduce ? undefined : interaction.press} onClick={() => goTo(step - 1)} className="surface-card inline-flex min-h-12 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-semibold">
-        <ArrowLeft className="size-4" aria-hidden /> {text("Back", "వెనక్కి")}
+      <motion.button type="button" whileTap={reduce ? undefined : interaction.press} onClick={() => goTo(step - 1)} aria-label={text("Back", "వెనక్కి")} className="surface-card inline-flex min-h-12 shrink-0 items-center gap-1 rounded-full px-3 text-sm font-semibold">
+        <ArrowLeft className="size-4" aria-hidden /> <span className="hidden min-[400px]:inline">{text("Back", "వెనక్కి")}</span>
       </motion.button>
     ) : null;
 
+  const nudgeButton = blocker ? (
+    <motion.button
+      type="button"
+      whileTap={reduce ? undefined : interaction.press}
+      onClick={() => nudge(blockerTarget)}
+      className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-portal/12 px-3 py-2 text-center text-[0.9375rem] font-semibold text-portal ring-1 ring-inset ring-portal/30"
+    >
+      <HandTap className="size-5 shrink-0" aria-hidden /> {blocker}
+    </motion.button>
+  ) : null;
+
   const actions =
-    step < 4 ? (
+    step < 2 ? (
       <div className="flex items-center gap-2">
         {backButton}
-        <motion.button
-          type="button"
-          whileTap={reduce || blocker ? undefined : interaction.press}
-          disabled={Boolean(blocker)}
-          onClick={() => goTo(step + 1)}
-          className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-portal px-3 py-2 text-center text-[0.9375rem] font-semibold text-portal-foreground shadow-soft transition-[opacity,box-shadow] hover:shadow-glow disabled:opacity-45"
-        >
-          {text(...NEXT_LABEL[step])} <ArrowRight className="size-4 shrink-0" aria-hidden />
-        </motion.button>
+        {nudgeButton ?? (
+          <motion.button
+            type="button"
+            whileTap={reduce ? undefined : interaction.press}
+            onClick={() => goTo(step + 1)}
+            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-portal px-3 py-2 text-center text-[0.9375rem] font-semibold text-portal-foreground shadow-soft transition-shadow hover:shadow-glow"
+          >
+            {text(...NEXT_LABEL[step])} <ArrowRight className="size-4 shrink-0" aria-hidden />
+          </motion.button>
+        )}
       </div>
     ) : (
       <div className="flex items-center gap-2">
@@ -517,24 +645,26 @@ export default function UserAppointmentsPage() {
           <div role="status" className="flex h-[3.75rem] flex-1 items-center justify-center gap-3 rounded-full bg-portal/10 text-sm font-semibold text-portal">
             <BrandDots /> {payLabel}
           </div>
+        ) : nudgeButton ? (
+          nudgeButton
         ) : (
-          <button
+          <motion.button
             type="button"
-            disabled={Boolean(blocker)}
+            whileTap={reduce ? undefined : interaction.press}
             onClick={() => void createBooking()}
-            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-portal px-3 py-2 text-center text-sm font-semibold text-portal-foreground disabled:opacity-45"
+            className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-portal px-3 py-2 text-center text-[0.9375rem] font-semibold text-portal-foreground shadow-glow"
           >
             {finalPayableAmount > 0 ? (
               <><CreditCard className="size-5 shrink-0" aria-hidden /> {text(`Pay ${money(finalPayableAmount)}`, `${money(finalPayableAmount)} చెల్లించండి`)}</>
             ) : text("Confirm booking", "బుకింగ్ ఖాయం చేయండి")}
-          </button>
+          </motion.button>
         )}
       </div>
     );
 
   const cartChips =
     step === 0 && selectedServices.length ? (
-      <ul aria-label="Selected services" className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
+      <ul aria-label={text("Selected services", "ఎంచుకున్న సర్వీసులు")} className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
         <AnimatePresence initial={false} mode="popLayout">
           {selectedServices.map((service) => (
             <motion.li
@@ -547,7 +677,7 @@ export default function UserAppointmentsPage() {
               className="flex shrink-0 items-center gap-1 rounded-full bg-portal/12 py-1 pr-1 pl-3 text-caption font-semibold text-portal"
             >
               <span className="max-w-[9rem] truncate">{service.name}</span>
-              <button type="button" aria-label={`Remove ${service.name}`} onClick={() => toggleService(service.id, false)} className="tap grid size-6 place-items-center rounded-full bg-card">
+              <button type="button" aria-label={`${text("Remove", "తీసేయండి")} ${service.name}`} onClick={() => toggleService(service.id, false)} className="tap grid size-6 place-items-center rounded-full bg-card">
                 <X className="size-3.5" aria-hidden />
               </button>
             </motion.li>
@@ -556,17 +686,32 @@ export default function UserAppointmentsPage() {
       </ul>
     ) : null;
 
+  const emptySlotTitle = EMPTY_SLOT_TITLES[slotsInfo?.emptyReason] ?? ["No free times", "ఖాళీ టైమ్స్ లేవు"];
+  const payState = payStatus?.state;
+  const payStateTitle =
+    payState === "PENDING" || payState === "PROCESSING"
+      ? watching
+        ? text("Checking your payment…", "మీ పేమెంట్ చెక్ చేస్తున్నాం…")
+        : text("Payment not confirmed yet", "పేమెంట్ ఇంకా కన్ఫర్మ్ కాలేదు")
+      : payState === "CANCELLED"
+        ? text("Payment cancelled", "పేమెంట్ క్యాన్సిల్ అయింది")
+        : payState === "FAILED"
+          ? text("Payment failed", "పేమెంట్ ఫెయిల్ అయింది")
+          : payState === "EXPIRED"
+            ? text("Payment timed out", "పేమెంట్ టైమ్ అయిపోయింది")
+            : text("Payment received, booking not made", "పేమెంట్ అందింది, కానీ బుకింగ్ కాలేదు");
+
   return (
-    <UserLayout pageTitle="Book a visit" subtitle={text(`Step ${step + 1} of ${STEPS.length}`, `${STEPS.length}లో ${step + 1}వ స్టెప్`)}>
+    <UserLayout pageTitle={text("Book a visit", "విజిట్ బుక్ చేయండి")} subtitle={text(`Step ${step + 1} of ${STEPS.length}`, `${STEPS.length}లో ${step + 1}వ స్టెప్`)}>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className={cn("min-w-0 space-y-6 lg:pb-0", selectedServices.length || step > 0 ? "pb-56" : "pb-4")}>
+        <div className={cn("min-w-0 space-y-6 lg:pb-0", step === 0 && selectedServices.length ? "pb-56" : selectedServices.length || step > 0 ? "pb-44" : "pb-4")}>
           <AnimatedStepper steps={STEPS.map((item) => ({ ...item, label: text(item.label, item.te) }))} current={step} onStepClick={(i) => i <= maxStep && goTo(i)} />
 
           <AnimatePresence>
             {bookingForm.comboId ? (
               <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.soft} className="flex items-center gap-3 rounded-full bg-success/12 px-4 py-3 text-sm font-semibold text-ink-success">
                 <Gift className="size-5 shrink-0" aria-hidden />
-                {priceSummary.offerLabel ?? "Combo offer applied"}
+                {priceSummary.offerLabel ?? text("Combo offer applied", "కాంబో ఆఫర్ వర్తించింది")}
               </motion.div>
             ) : null}
           </AnimatePresence>
@@ -574,47 +719,62 @@ export default function UserAppointmentsPage() {
           <AnimatePresence mode="wait" initial={false} custom={direction}>
             {step === 0 ? (
               <StepPanel stepKey="services" direction={direction}>
-                <CustomerServicePicker
-                  text={text}
-                  services={services}
-                  loading={servicesLoading}
-                  selectedIds={bookingForm.serviceIds}
-                  pricedServices={offers?.pricedServices}
-                  variantSelections={bookingForm.variantSelections}
-                  membershipSegment={appUser?.membershipSegment}
-                  expandedId={detailsServiceId}
-                  onSelectVariant={selectVariant}
-                  onToggle={toggleService}
-                  onOpenDetails={openServiceDetails}
-                />
+                <div className="space-y-6">
+                  <UserBookingRebook
+                    items={rebookItems}
+                    title={text("Book again", "మళ్లీ బుక్ చేయండి")}
+                    subtitle={text("Your recent visits", "మీ గత విజిట్‌లు")}
+                    onPick={(id) => {
+                      const booking = (bookings ?? []).find((b) => b.id === id);
+                      if (booking) applyRebook(booking);
+                    }}
+                  />
+                  <div ref={servicesRef} className="relative scroll-mt-[calc(var(--topbar-h)+1rem)]">
+                    <NudgeRing />
+                    <CustomerServicePicker
+                      text={text}
+                      services={services}
+                      loading={servicesLoading}
+                      selectedIds={bookingForm.serviceIds}
+                      pricedServices={offers?.pricedServices}
+                      variantSelections={bookingForm.variantSelections}
+                      membershipSegment={appUser?.membershipSegment}
+                      expandedId={detailsServiceId}
+                      stickyFilters
+                      onSelectVariant={selectVariant}
+                      onToggle={toggleService}
+                      onOpenDetails={openServiceDetails}
+                    />
+                  </div>
+                </div>
               </StepPanel>
             ) : null}
 
             {step === 1 ? (
-              <StepPanel stepKey="stylist" direction={direction}>
-                <SectionHeading title={text("Choose a stylist", "స్టైలిస్ట్ ఎంచుకోండి")} note={text("You can also choose anyone available", "ఎవరైనా సరే అని కూడా ఎంచుకోవచ్చు")} />
-                <StylistPicker
-                  stylists={stylists}
-                  value={preferredStylistId}
-                  loading={!stylists.length}
-                  freeCounts={freeCounts}
-                  dayLabel={effectiveBookingDate === todayIso ? "today" : "tomorrow"}
-                  onChange={(id) => {
-                    setPreferredStylistId(id);
-                    // A different stylist may not be free at the time already picked.
-                    if (bookingForm.startsAt && id && !selectedSlot?.stylists?.some((s) => s.id === id)) {
-                      dispatch(setCustomerBookingField({ field: "startsAt", value: "" }));
-                    } else if (bookingForm.startsAt && id) {
-                      dispatch(setCustomerBookingField({ field: "stylistId", value: id }));
-                    }
-                  }}
-                />
-              </StepPanel>
-            ) : null}
-
-            {step === 2 ? (
-              <StepPanel stepKey="time" direction={direction}>
+              <StepPanel stepKey="when" direction={direction}>
                 <div className="space-y-6">
+                  <section aria-label={text("Stylist", "స్టైలిస్ట్")}>
+                    <SectionHeading title={text("Who would you like?", "ఎవరితో చేయించుకుంటారు?")} />
+                    <StylistPicker
+                      stylists={stylists}
+                      value={preferredStylistId}
+                      loading={!stylists.length}
+                      freeCounts={freeCounts}
+                      dayLabel={effectiveBookingDate === todayIso ? "today" : "tomorrow"}
+                      onChange={(id) => {
+                        setPreferredStylistId(id);
+                        // A different stylist may not be free at the time already picked: say so instead of silently clearing it.
+                        if (bookingForm.startsAt && id && !selectedSlot?.stylists?.some((s) => s.id === id)) {
+                          dispatch(setCustomerBookingField({ field: "startsAt", value: "" }));
+                          const name = firstName(stylists.find((s) => s.id === id)?.name);
+                          notify.info(text(`${name} isn't free at ${salonTimeLabel(bookingForm.startsAt)}`, `${salonTimeLabel(bookingForm.startsAt)}కి ${name} ఖాళీగా లేరు`), { description: text("Pick another time below.", "కింద ఇంకో టైమ్ ఎంచుకోండి.") });
+                        } else if (bookingForm.startsAt && id) {
+                          dispatch(setCustomerBookingField({ field: "stylistId", value: id }));
+                        }
+                      }}
+                    />
+                  </section>
+
                   <DateStrip
                     value={effectiveBookingDate}
                     onChange={(iso) => dispatch(setCustomerBookingField({ field: "bookingDate", value: iso }))}
@@ -624,17 +784,24 @@ export default function UserAppointmentsPage() {
                     expandable={false}
                     label={text("Day", "రోజు")}
                   />
-                  <div>
+
+                  <div ref={timeRef} className="relative scroll-mt-[calc(var(--topbar-h)+1rem)]">
+                    <NudgeRing />
                     <SectionHeading
                       title={text("Choose a time", "టైమ్ ఎంచుకోండి")}
                       trailing={
-                        preferredStylist ? (
-                          <span className="inline-flex max-w-[45%] items-center gap-1.5 truncate rounded-full bg-muted px-2.5 py-1 text-caption font-semibold">
-                            <Avatar name={preferredStylist.name} size="xs" /> <span className="truncate">{preferredStylist.name}</span>
+                        durationLabel ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-caption font-semibold tabular-nums">
+                            <Hourglass className="size-3.5 text-portal" aria-hidden /> {durationLabel}
                           </span>
                         ) : null
                       }
                     />
+                    {notice ? (
+                      <p role="status" className="mb-3 flex items-center gap-2 rounded-2xl bg-warning/12 px-3.5 py-2.5 text-caption font-semibold text-ink-warning">
+                        <TriangleAlert className="size-4 shrink-0" aria-hidden /> {notice}
+                      </p>
+                    ) : null}
                     {slots.length ? <SlotDayHint info={slotsInfo} className="mb-4" /> : null}
                     <TimeSlotPicker
                       slots={slotsForPicker}
@@ -644,13 +811,13 @@ export default function UserAppointmentsPage() {
                       empty={
                         <EmptyState
                           illustration="calendar"
-                          title={EMPTY_SLOT_TITLES[slotsInfo?.emptyReason] ?? "No free times"}
+                          title={text(...emptySlotTitle)}
                           description={slotsInfo?.message ?? undefined}
                           compact
                           action={
                             effectiveBookingDate === todayIso && !["TOO_LONG", "NO_STYLIST"].includes(slotsInfo?.emptyReason) ? (
                               <button type="button" onClick={() => dispatch(setCustomerBookingField({ field: "bookingDate", value: tomorrowIso }))} className="inline-flex h-11 items-center gap-2 rounded-full bg-portal px-5 text-sm font-semibold text-portal-foreground">
-                                <CalendarX className="size-4" aria-hidden /> Try tomorrow
+                                <CalendarX className="size-4" aria-hidden /> {text("Try tomorrow", "రేపు చూడండి")}
                               </button>
                             ) : null
                           }
@@ -660,10 +827,10 @@ export default function UserAppointmentsPage() {
                   </div>
 
                   <AnimatePresence>
-                    {selectedSlot && stylistOptions.length > 1 ? (
+                    {selectedSlot && !preferredStylistId && stylistOptions.length > 1 ? (
                       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={spring.soft}>
-                        <SectionHeading title={text("Available at this time", "ఈ టైమ్‌కి ఖాళీగా ఉన్నవాళ్లు")} />
-                        <div role="radiogroup" aria-label="Stylist at this time" className="no-scrollbar -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] py-1">
+                        <SectionHeading title={text("Free at this time", "ఈ టైమ్‌కి ఖాళీగా ఉన్నవాళ్లు")} />
+                        <div role="radiogroup" aria-label={text("Stylist at this time", "ఈ టైమ్‌కి స్టైలిస్ట్")} className="no-scrollbar -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] py-1">
                           {stylistOptions.map((stylist) => {
                             const active = stylist.id === bookingForm.stylistId;
                             return (
@@ -691,9 +858,54 @@ export default function UserAppointmentsPage() {
               </StepPanel>
             ) : null}
 
-            {step === 3 ? (
-              <StepPanel stepKey="review" direction={direction}>
+            {step === 2 ? (
+              <StepPanel stepKey="pay" direction={direction}>
                 <div className="space-y-4">
+                  {/* The ticket: what is paid now, when, until when, and with whom. */}
+                  <div className="surface-lacquer relative isolate overflow-hidden rounded-card px-5 pt-6 pb-5 text-white sm:px-6">
+                    <p className="text-caption font-semibold text-white/70">{finalPayableAmount > 0 ? text("Pay now", "ఇప్పుడు చెల్లించాల్సింది") : text("Nothing to pay", "పేమెంట్ అవసరం లేదు")}</p>
+                    <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1">
+                      <UserNumber value={finalPayableAmount} money className="block font-display text-display-xl leading-none" />
+                      {totalSavings > 0 ? (
+                        <span className="mb-1 rounded-full bg-white/14 px-2.5 py-1 text-caption font-semibold text-white ring-1 ring-inset ring-white/15 tabular-nums">
+                          {text(`You save ${money(totalSavings)}`, `${money(totalSavings)} ఆదా`)}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div aria-hidden className="relative -mx-5 my-5 sm:-mx-6">
+                      <span className="absolute top-1/2 -left-3 size-6 -translate-y-1/2 rounded-full bg-background" />
+                      <span className="absolute top-1/2 -right-3 size-6 -translate-y-1/2 rounded-full bg-background" />
+                      <div className="mx-6 border-t-2 border-dashed border-white/25" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button type="button" onClick={() => goTo(1)} aria-label={text("Change date and time", "రోజు, టైమ్ మార్చండి")} className="rounded-2xl bg-white/10 p-3 text-left ring-1 ring-inset ring-white/12 transition-colors hover:bg-white/15">
+                        <span className="flex items-center justify-between text-micro font-semibold text-white/65">
+                          {text("When", "ఎప్పుడు")} <Pencil className="size-3.5" aria-hidden />
+                        </span>
+                        <span className="mt-0.5 block font-display text-lg leading-tight">{dayLabel(effectiveBookingDate)}</span>
+                        <span className="block text-sm font-semibold tabular-nums">{bookingForm.startsAt ? salonTimeLabel(bookingForm.startsAt) : text("Pick a time", "టైమ్ ఎంచుకోండి")}</span>
+                      </button>
+                      <div className="rounded-2xl bg-white/10 p-3 ring-1 ring-inset ring-white/12">
+                        <span className="block text-micro font-semibold text-white/65">{text("Takes about", "పట్టే టైమ్")}</span>
+                        <span className="mt-0.5 block font-display text-lg leading-tight tabular-nums">{durationLabel || "—"}</span>
+                        {doneByLabel ? <span className="block text-sm font-semibold tabular-nums">{text(`Done by ${doneByLabel}`, `${doneByLabel}కి పూర్తి`)}</span> : null}
+                      </div>
+                      <button type="button" onClick={() => goTo(1)} aria-label={text("Change stylist", "స్టైలిస్ట్ మార్చండి")} className="col-span-2 flex items-center gap-3 rounded-2xl bg-white/10 p-3 text-left ring-1 ring-inset ring-white/12 transition-colors hover:bg-white/15">
+                        {selectedStylist ? <Avatar name={selectedStylist.name} size="sm" /> : <UserRound className="size-8" aria-hidden />}
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-micro font-semibold text-white/65">{text("Stylist", "స్టైలిస్ట్")}</span>
+                          <span className="block truncate font-semibold">{selectedStylist?.name ?? text("Anyone free", "ఖాళీగా ఉన్నవాళ్లు")}</span>
+                        </span>
+                        <Pencil className="size-4 text-white/70" aria-hidden />
+                      </button>
+                    </div>
+                    {finalPayableAmount > 0 ? (
+                      <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3.5 py-1.5 text-caption font-semibold text-white/85 ring-1 ring-inset ring-white/15">
+                        <ShieldCheck className="size-3.5" aria-hidden /> {text("UPI, cards and netbanking via Razorpay", "UPI, కార్డులు, నెట్‌బ్యాంకింగ్ (Razorpay ద్వారా)")}
+                      </p>
+                    ) : null}
+                  </div>
+
                   <div className="surface-card space-y-1 rounded-card p-3 sm:p-4">
                     {selectedServices.map((service) => {
                       const original = Number(service.basePrice ?? 0);
@@ -706,9 +918,9 @@ export default function UserAppointmentsPage() {
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-semibold">{service.name}</span>
-                            <span className="block text-caption text-ink-neutral">{service.duration} min</span>
+                            <span className="block text-caption text-ink-neutral tabular-nums">{formatDuration(service.duration)}</span>
                           </span>
-                          <span className="flex shrink-0 items-baseline gap-1.5 font-display text-[1.0625rem] tabular-nums">
+                          <span className="flex shrink-0 items-baseline gap-1.5 text-[1.0625rem] font-semibold tabular-nums">
                             {final < original ? <span className="text-caption font-normal text-ink-neutral line-through">{money(original)}</span> : null}
                             {money(final)}
                           </span>
@@ -716,18 +928,15 @@ export default function UserAppointmentsPage() {
                       );
                     })}
                     <div className="my-1 border-t border-dashed border-border" />
-                    <EditRow icon={CalendarClock} onClick={() => goTo(2)} label={text("Change date and time", "రోజు, టైమ్ మార్చండి")}>
-                      {whenLabel || text("Choose a time", "టైమ్ ఎంచుకోండి")}
-                    </EditRow>
-                    <EditRow icon={UserRound} onClick={() => goTo(1)} label={text("Change stylist", "స్టైలిస్ట్ మార్చండి")}>
-                      {selectedStylist?.name ?? text("Any stylist", "ఎవరైనా సరే")}
+                    <EditRow icon={Scissors} onClick={() => goTo(0)} label={text("Change services", "సర్వీసులు మార్చండి")}>
+                      {text("Add or change services", "సర్వీసులు యాడ్ చేయండి లేదా మార్చండి")}
                     </EditRow>
                   </div>
 
                   {isFirstTimeCustomer && firstBookingDiscountPercent > 0 ? (
                     <div className="flex items-center gap-3 rounded-full bg-success/12 px-4 py-3 text-sm font-semibold text-ink-success">
                       <Sparkles className="size-5 shrink-0" aria-hidden />
-                      {firstBookingDiscountPercent}% off your first booking
+                      {text(`${firstBookingDiscountPercent}% off your first booking`, `మొదటి బుకింగ్‌పై ${firstBookingDiscountPercent}% తగ్గింపు`)}
                     </div>
                   ) : null}
                   {voucherServiceId ? (
@@ -738,79 +947,52 @@ export default function UserAppointmentsPage() {
                   ) : null}
 
                   <UserPriceBreakdown lines={breakdownLines} total={finalPayableAmount} totalLabel={totalSavings > 0 ? text(`Total (save ${money(totalSavings)})`, `మొత్తం (${money(totalSavings)} ఆదా)`) : text("Total", "మొత్తం")} />
-                </div>
-              </StepPanel>
-            ) : null}
 
-            {step === 4 ? (
-              <StepPanel stepKey="pay" direction={direction}>
-                <div className="space-y-4">
-                  <div className="surface-lacquer rounded-card px-6 py-8 text-center sm:py-10">
-                    <p className="text-caption font-semibold text-white/70">{finalPayableAmount > 0 ? text("Pay now", "ఇప్పుడు చెల్లించాల్సింది") : text("Nothing to pay", "పేమెంట్ అవసరం లేదు")}</p>
-                    <UserNumber value={finalPayableAmount} money className="mt-2 block font-display text-display-xl leading-none" />
-                    <p className="mt-4 text-sm font-medium text-white/90">{whenLabel}{selectedStylist ? `, with ${selectedStylist.name}` : ""}</p>
-                    {finalPayableAmount > 0 ? (
-                      <p className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-white/12 px-3.5 py-1.5 text-caption font-semibold text-white/85 ring-1 ring-inset ring-white/15">
-                        <ShieldCheck className="size-3.5" aria-hidden /> UPI, cards and netbanking via Razorpay
-                      </p>
-                    ) : null}
-                  </div>
-
-                  <div className="surface-card space-y-2 rounded-card p-4">
-                    <h3 className="flex items-center gap-2 px-1 font-sans text-sm font-semibold">
-                      <ShieldCheck className="size-4 text-portal" aria-hidden /> If plans change
-                    </h3>
-                    <ul className="space-y-1.5">
-                      {cancellation.tiers.map((tier) => {
-                        const meta = REFUND_META[tier.key];
-                        const Icon = meta.icon;
-                        const isCurrent = tier.key === cancellation.current;
-                        return (
-                          <li key={tier.key} className={cn("flex items-start gap-3 rounded-2xl p-3", isCurrent ? meta.tone : "bg-muted/50", !tier.available && "opacity-50")}>
-                            <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
-                            <span className="min-w-0 flex-1">
-                              <span className="flex items-center gap-2 text-sm font-semibold">
-                                {tier.title}
-                                {isCurrent ? <span className="rounded-full bg-card px-2 py-0.5 text-micro font-bold">Now</span> : null}
+                  {cancellation.tiers.length ? (
+                    <div className="surface-card space-y-2 rounded-card p-4">
+                      <h3 className="flex items-center gap-2 px-1 font-sans text-sm font-semibold">
+                        <ShieldCheck className="size-4 text-portal" aria-hidden /> {text("If plans change", "ప్లాన్ మారితే")}
+                      </h3>
+                      <ul className="space-y-1.5">
+                        {cancellation.tiers.map((tier) => {
+                          const meta = REFUND_META[tier.key];
+                          const Icon = meta.icon;
+                          const isCurrent = tier.key === cancellation.current;
+                          return (
+                            <li key={tier.key} className={cn("flex items-start gap-3 rounded-2xl p-3", isCurrent ? meta.tone : "bg-muted/50", !tier.available && "opacity-50")}>
+                              <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+                              <span className="min-w-0 flex-1">
+                                <span className="flex items-center gap-2 text-sm font-semibold">
+                                  {tier.title}
+                                  {isCurrent ? <span className="rounded-full bg-card px-2 py-0.5 text-micro font-bold">{text("Now", "ఇప్పుడు")}</span> : null}
+                                </span>
+                                <span className="block text-caption opacity-90">{tier.when}</span>
                               </span>
-                              <span className="block text-caption opacity-90">{tier.when}</span>
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ) : null}
 
                   <AnimatePresence>
-                    {payStatus && payStatus.state !== "CONFIRMED" && payStatus.state !== "AWAITING_PAYMENT" ? (
+                    {payStatus && payState !== "CONFIRMED" && payState !== "AWAITING_PAYMENT" ? (
                       <motion.div
                         role="status"
                         initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0 }}
                         transition={spring.soft}
-                        className={cn("flex items-start gap-3 rounded-card p-4 text-sm", ["FAILED", "EXPIRED", "REFUNDING", "REFUNDED"].includes(payStatus.state) ? "bg-destructive/12" : "bg-muted")}
+                        className={cn("flex items-start gap-3 rounded-card p-4 text-sm", ["FAILED", "EXPIRED", "REFUNDING", "REFUNDED"].includes(payState) ? "bg-destructive/12" : "bg-muted")}
                       >
                         {watching ? <BrandDots className="mt-1" /> : <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />}
                         <div className="flex-1">
-                          <p className="font-semibold">
-                            {payStatus.state === "PENDING" || payStatus.state === "PROCESSING"
-                              ? watching
-                                ? "Checking your payment…"
-                                : "Payment not confirmed yet"
-                              : payStatus.state === "CANCELLED"
-                                ? "Payment cancelled"
-                                : payStatus.state === "FAILED"
-                                  ? "Payment failed"
-                                  : payStatus.state === "EXPIRED"
-                                    ? "Payment timed out"
-                                    : "Payment received, booking not made"}
-                          </p>
+                          <p className="font-semibold">{payStateTitle}</p>
                           {payStatus.message ? <p className="mt-0.5 text-ink-neutral">{payStatus.message}</p> : null}
-                          {(payStatus.state === "PENDING" || payStatus.state === "PROCESSING") && !watching ? (
+                          {(payState === "PENDING" || payState === "PROCESSING") && !watching ? (
                             <div className="mt-3 flex flex-wrap gap-2">
-                              <button type="button" onClick={() => payStatus.orderId && void watchPayment(payStatus.orderId)} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-card px-4 text-sm font-semibold">
-                                <RefreshCw className="size-4" aria-hidden /> Check again
+                              <button type="button" onClick={() => payStatus.orderId && void watchPayment(payStatus.orderId)} className="inline-flex h-11 items-center gap-1.5 rounded-full bg-card px-4 text-sm font-semibold">
+                                <RefreshCw className="size-4" aria-hidden /> {text("Check again", "మళ్లీ చెక్ చేయండి")}
                               </button>
                               <button
                                 type="button"
@@ -818,9 +1000,9 @@ export default function UserAppointmentsPage() {
                                   clearPendingPayment();
                                   setPayStatus(null);
                                 }}
-                                className="inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold hover:bg-card"
+                                className="inline-flex h-11 items-center rounded-full px-4 text-sm font-semibold hover:bg-card"
                               >
-                                Dismiss
+                                {text("Dismiss", "మూసేయండి")}
                               </button>
                             </div>
                           ) : null}
@@ -841,10 +1023,11 @@ export default function UserAppointmentsPage() {
           onRemove={(id) => toggleService(id, false)}
           when={whenLabel}
           stylist={selectedStylist?.name ?? (preferredStylist?.name || null)}
+          durationNote={durationNote}
           savings={totalSavings}
           wallet={walletRedeemAmount}
           total={finalPayableAmount}
-          blocker={blocker}
+          blocker={notice}
           refundNote={bookingForm.startsAt && cancellation.current !== "NONE" ? cancellation.tiers.find((t) => t.key === cancellation.current)?.when : null}
           actions={actions}
         />
@@ -854,8 +1037,12 @@ export default function UserAppointmentsPage() {
         visible={selectedServices.length > 0 || step > 0}
         count={selectedServices.length}
         total={finalPayableAmount}
-        caption={text(`${selectedServices.length} service${selectedServices.length === 1 ? "" : "s"}`, `${selectedServices.length} సర్వీసులు`) + cartTime}
-        blocker={blocker}
+        caption={
+          text(`${selectedServices.length} service${selectedServices.length === 1 ? "" : "s"}`, `${selectedServices.length} సర్వీసులు`) +
+          (durationLabel ? `, ${durationLabel}` : "") +
+          cartTime
+        }
+        blocker={notice}
         chips={cartChips}
         actions={actions}
       />

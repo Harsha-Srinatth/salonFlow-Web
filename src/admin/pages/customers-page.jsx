@@ -18,6 +18,7 @@ import {
   UserPlus,
   UsersThree as Users,
   Warning,
+  X,
 } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -30,7 +31,7 @@ import { SlideOver } from "@/admin/components/slide-over";
 import { ToneChip } from "@/admin/components/tone-chip";
 import { apiJson } from "@/lib/api-json";
 import { timeAgo } from "@/lib/feedback-tags";
-import { formatMoney, maskPhone } from "@/lib/format";
+import { formatMoney, formatPhone, maskPhone } from "@/lib/format";
 import { formatIsoDate, salonDateOf, salonTimeLabel } from "@/lib/salon-date";
 import { cn } from "@/lib/utils";
 import { AdminLayout } from "../portal/admin-layout";
@@ -119,12 +120,12 @@ function CustomerProfile({ id, summary, onClose }) {
 
           <div className="flex flex-wrap gap-2">
             {c.phone ? (
-              <a href={`tel:${c.phone}`} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-portal px-4 text-sm font-semibold text-portal-foreground shadow-soft">
-                <Phone className="size-4" aria-hidden /> Call {c.phone}
+              <a href={`tel:${c.phone}`} className="tap inline-flex h-11 items-center gap-1.5 rounded-full bg-portal px-5 text-sm font-semibold text-portal-foreground shadow-soft">
+                <Phone className="size-4" aria-hidden /> Call {formatPhone(c.phone)}
               </a>
             ) : null}
             {c.email ? (
-              <a href={`mailto:${c.email}`} className="inline-flex h-10 min-w-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 ring-inset ring-border hover:bg-muted">
+              <a href={`mailto:${c.email}`} className="tap inline-flex h-11 min-w-0 max-w-full items-center gap-1.5 rounded-full px-4 text-sm font-semibold ring-1 ring-inset ring-border hover:bg-muted">
                 <EnvelopeSimple className="size-4 shrink-0" aria-hidden /> <span className="truncate">{c.email}</span>
               </a>
             ) : null}
@@ -136,6 +137,16 @@ function CustomerProfile({ id, summary, onClose }) {
             <Fact icon={Star} label="Average visit" value={c.averageSpend ? formatMoney(c.averageSpend) : "–"} />
             <Fact icon={Prohibit} label="Cancelled" value={c.cancellations} />
           </div>
+
+          {c.segment === "lapsed" && !c.nextVisit ? (
+            <div className="flex items-start gap-3 rounded-2xl bg-warning/10 px-4 py-3">
+              <Warning className="mt-0.5 size-5 shrink-0 text-ink-warning" aria-hidden />
+              <p className="min-w-0 text-sm">
+                <span className="font-semibold">Hasn't been back in a while. </span>
+                A call or an offer could bring them back.
+              </p>
+            </div>
+          ) : null}
 
           {c.nextVisit ? (
             <div className="flex items-center gap-3 rounded-2xl bg-portal/10 px-4 py-3">
@@ -275,6 +286,11 @@ export default function AdminCustomersPage() {
   }, [customers, q, segment, sort]);
 
   const loading = !data && !error;
+  const segmentTabs = useMemo(() => {
+    if (!customers.length) return SEGMENT_TABS;
+    const count = (t) => (t.value === "all" ? customers.length : t.value === "upcoming" ? customers.filter((c) => c.nextVisit).length : customers.filter((c) => c.segment === t.value).length);
+    return SEGMENT_TABS.map((t) => ({ ...t, count: count(t) }));
+  }, [customers]);
   const columns = [
     {
       key: "name",
@@ -285,7 +301,10 @@ export default function AdminCustomersPage() {
           <AvatarBadge name={c.name} size="sm" />
           <span className="min-w-0">
             <span className="block truncate font-semibold">{c.name}</span>
-            <span className="block truncate text-caption text-ink-neutral">{c.phone ? maskPhone(c.phone) : c.email || "No contact"}</span>
+            <span className="block truncate text-caption text-ink-neutral">
+              {c.nextVisit ? <span className="font-semibold text-ink-primary">Booked {day(c.nextVisit.at)}, </span> : null}
+              {c.phone ? maskPhone(c.phone) : c.email || "No contact"}
+            </span>
           </span>
         </span>
       ),
@@ -322,12 +341,18 @@ export default function AdminCustomersPage() {
             <span className="sr-only">Search customers</span>
             <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-ink-neutral" aria-hidden />
             <input
-              type="search"
+              type="text"
+              inputMode="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search name, phone or email"
-              className="h-11 w-full rounded-full bg-card pr-4 pl-10 text-sm shadow-soft ring-1 ring-inset ring-border/60 outline-none placeholder:text-ink-neutral focus-visible:ring-2 focus-visible:ring-portal"
+              className="h-11 w-full rounded-full bg-card pr-11 pl-10 text-sm shadow-soft ring-1 ring-inset ring-border/60 outline-none placeholder:text-ink-neutral focus-visible:ring-2 focus-visible:ring-portal"
             />
+            {q ? (
+              <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="tap absolute top-1/2 right-2.5 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-muted">
+                <X className="size-3.5" weight="bold" aria-hidden />
+              </button>
+            ) : null}
           </label>
           <label className="relative shrink-0">
             <span className="sr-only">Sort</span>
@@ -345,13 +370,15 @@ export default function AdminCustomersPage() {
             <CaretRight className="pointer-events-none absolute top-1/2 right-4 size-3.5 -translate-y-1/2 rotate-90 text-ink-neutral" aria-hidden />
           </label>
         </div>
-        <FilterTabs label="Customer type" options={SEGMENT_TABS} value={segment} onChange={setSegment} />
+        <div className="no-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <FilterTabs label="Customer type" options={segmentTabs} value={segment} onChange={setSegment} className="w-max" />
+        </div>
 
         {error && !data ? (
           <ErrorState title="Couldn't load customers" description={error} onRetry={load} />
         ) : (
           <>
-            {data ? <p className={cn("text-caption text-ink-neutral")}>{rows.length === 1 ? "1 customer" : `${rows.length} customers`}</p> : null}
+            {data ? <p className={cn("px-1 text-caption font-semibold text-ink-neutral tabular-nums")}>{rows.length === 1 ? "1 customer" : `${rows.length} customers`}</p> : null}
             <ResponsiveTable
               caption="Customers"
               columns={columns}

@@ -1,7 +1,6 @@
 "use client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Buildings as Building2, Check, Clock, FacebookLogo as Facebook, Globe, Hash, Question as HelpCircle, InstagramLogo as Instagram, EnvelopeSimple as Mail, MapPin, ChatCircle as MessageCircle, Phone, Plus, FloppyDisk as Save, Scroll as ScrollText, ShieldCheck, Storefront as Store, Trash as Trash2, ArrowUUpLeft as Undo2 } from "@phosphor-icons/react";
-import { Link2, Youtube } from "lucide-react";
+import { Buildings as Building2, Check, Clock, FacebookLogo as Facebook, Globe, Hash, Question as HelpCircle, InstagramLogo as Instagram, EnvelopeSimple as Mail, MapPin, ChatCircle as MessageCircle, Phone, Plus, FloppyDisk as Save, Scroll as ScrollText, ShieldCheck, Storefront as Store, Trash as Trash2, ArrowUUpLeft as Undo2, LinkSimple as Link2, YoutubeLogo as Youtube, Warning, CheckCircle } from "@phosphor-icons/react";
 import { useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { notify as toast } from "@/lib/notify";
@@ -54,16 +53,29 @@ const FIELD_LABELS = {
 
 /** Fields that decide how "complete" each section is. */
 const SECTIONS = [
-  { id: "business", label: "Business", icon: Store, keys: ["businessName", "tagline", "about"] },
-  { id: "contact", label: "Contact", icon: Mail, keys: ["phone", "supportEmail"] },
-  { id: "location", label: "Location", icon: MapPin, keys: ["addressLine1", "city", "postalCode", "mapsUrl"] },
-  { id: "hours", label: "Hours", icon: Clock, keys: [], custom: "hours" },
-  { id: "salons", label: "Salons", icon: Building2, keys: [], custom: "salons" },
-  { id: "online", label: "Online", icon: Globe, keys: ["website", "instagram"] },
-  { id: "policies", label: "Policies", icon: ScrollText, keys: ["paymentPolicy", "lateArrivalPolicy"] },
-  { id: "faq", label: "FAQ", icon: HelpCircle, keys: [], custom: "faq" },
-  { id: "legal", label: "Legal pages", icon: ShieldCheck, keys: [], custom: "legal" },
+  { id: "business", group: "Profile", label: "Business", icon: Store, keys: ["businessName", "tagline", "about"] },
+  { id: "contact", group: "Profile", label: "Contact", icon: Mail, keys: ["phone", "supportEmail"] },
+  { id: "location", group: "Profile", label: "Location", icon: MapPin, keys: ["addressLine1", "city", "postalCode", "mapsUrl"] },
+  { id: "hours", group: "Opening", label: "Hours", icon: Clock, keys: [], custom: "hours" },
+  { id: "salons", group: "Opening", label: "Salons", icon: Building2, keys: [], custom: "salons" },
+  { id: "online", group: "What customers see", label: "Online", icon: Globe, keys: ["website", "instagram"] },
+  { id: "policies", group: "What customers see", label: "Policies", icon: ScrollText, keys: ["paymentPolicy", "lateArrivalPolicy"] },
+  { id: "faq", group: "What customers see", label: "FAQ", icon: HelpCircle, keys: [], custom: "faq" },
+  { id: "legal", group: "Legal", label: "Legal pages", icon: ShieldCheck, keys: [], custom: "legal" },
 ];
+
+/** Profile fields each section owns, for per-section "edited" and "needs fixing" dots. */
+const SECTION_FIELDS = {
+  business: ["businessName", "tagline", "about"],
+  contact: ["phone", "whatsapp", "supportEmail"],
+  location: ["addressLine1", "addressLine2", "city", "state", "postalCode", "country", "mapsUrl"],
+  hours: ["hours"],
+  online: ["website", "instagram", "facebook", "youtube", "x"],
+  policies: ["paymentPolicy", "lateArrivalPolicy", "generalPolicy"],
+  faq: ["faq"],
+};
+const ERROR_SECTION = { opensAt: "hours", closesAt: "hours", lunch: "hours" };
+const sectionOfError = (key) => ERROR_SECTION[key] ?? Object.keys(SECTION_FIELDS).find((id) => SECTION_FIELDS[id].includes(key));
 
 const filled = (value) => `${value ?? ""}`.trim().length > 0;
 function buildSalonAddress(form) {
@@ -139,7 +151,7 @@ function TimeField({ id, label, value, onChange, error, disabled }) {
   );
 }
 
-function Section({ id, icon: Icon, title, description, complete, children, index }) {
+function Section({ id, icon: Icon, title, description, complete, edited, children, index }) {
   const reduce = useReducedMotion();
   return (
     <motion.section
@@ -149,7 +161,7 @@ function Section({ id, icon: Icon, title, description, complete, children, index
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "0px 0px -8% 0px" }}
       transition={{ ...spring.soft, delay: Math.min(index, 2) * 0.05 }}
-      className="scroll-mt-[calc(var(--topbar-h)+var(--safe-top)+4.5rem)] overflow-hidden rounded-card lg:scroll-mt-[calc(var(--topbar-h)+2rem)] border border-border/60 bg-card shadow-soft"
+      className="surface-card scroll-mt-[calc(var(--topbar-h)+var(--safe-top)+4.5rem)] overflow-hidden rounded-card lg:scroll-mt-[calc(var(--topbar-h)+2rem)]"
     >
       <header className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
@@ -157,13 +169,17 @@ function Section({ id, icon: Icon, title, description, complete, children, index
             <Icon className="size-[18px]" aria-hidden />
           </span>
           <div className="min-w-0">
-            <h2 className="truncate font-display text-base font-semibold">{title}</h2>
+            <h2 className="section-title truncate">{title}</h2>
             {description ? <p className="text-caption text-ink-neutral">{description}</p> : null}
           </div>
         </div>
         <AnimatePresence initial={false}>
-          {complete ? (
-            <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={spring.bouncy} className="grid size-7 shrink-0 place-items-center rounded-full bg-success/12 text-ink-success" title="Complete">
+          {edited ? (
+            <motion.span key="edited" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }} transition={spring.snappy} className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-warning/14 px-2.5 text-caption font-semibold text-ink-warning">
+              <span className="size-1.5 rounded-full bg-warning" aria-hidden /> Edited
+            </motion.span>
+          ) : complete ? (
+            <motion.span key="complete" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={spring.bouncy} className="grid size-7 shrink-0 place-items-center rounded-full bg-success/12 text-ink-success" title="Complete">
               <Check className="size-4" weight="bold" aria-hidden />
               <span className="sr-only">Complete</span>
             </motion.span>
@@ -243,6 +259,26 @@ export default function AdminSettingsPage() {
   const guardSheet = useUnsavedGuard(dirty, { title: "Leave settings?", description: "Unsaved profile changes will be lost." });
   const errors = useMemo(() => validateProfile(profile), [profile]);
   const invalid = Object.keys(errors).length > 0;
+  const editedSections = useMemo(() => {
+    const out = new Set();
+    for (const [id, keys] of Object.entries(SECTION_FIELDS)) if (keys.some((k) => JSON.stringify(profile[k]) !== JSON.stringify(saved[k]))) out.add(id);
+    return out;
+  }, [profile, saved]);
+  const errorSections = useMemo(() => new Set(Object.keys(errors).map(sectionOfError).filter(Boolean)), [errors]);
+  const goTo = useCallback((id) => document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }), [reduce]);
+
+  // Ctrl/Cmd+S saves from anywhere on the page.
+  const saveRef = useRef(null);
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveRef.current?.();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // ?section=salons (⌘K, dashboard checklist) scrolls to that section once loaded.
   useEffect(() => {
@@ -296,6 +332,8 @@ export default function AdminSettingsPage() {
     if (!dirty) return;
     if (invalid) {
       toast.warning("Fix the highlighted fields");
+      const first = SECTIONS.find((sec) => errorSections.has(sec.id));
+      if (first) goTo(first.id);
       throw new Error("invalid");
     }
     try {
@@ -306,6 +344,10 @@ export default function AdminSettingsPage() {
       throw error;
     }
   }
+
+  saveRef.current = () => {
+    if (dirty && !saving) void saveAction.run(save);
+  };
 
   function discard() {
     setProfile(saved);
@@ -338,26 +380,33 @@ export default function AdminSettingsPage() {
             e.preventDefault();
             void saveAction.run(save);
           }}
-          className="grid gap-5 lg:grid-cols-[170px_minmax(0,1fr)] xl:grid-cols-[170px_minmax(0,1fr)_360px]"
+          className="grid gap-5 lg:grid-cols-[180px_minmax(0,1fr)] xl:grid-cols-[180px_minmax(0,1fr)_340px]"
         >
           {/* Section navigation: chips on phones, sticky list on desktop */}
-          <nav aria-label="Settings sections" className="min-w-0 sticky top-[calc(var(--topbar-h)+var(--safe-top))] z-raised -mx-[var(--gutter)] bg-background/85 px-[var(--gutter)] py-2 backdrop-blur lg:top-[calc(var(--topbar-h)+1rem)] lg:mx-0 lg:self-start lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+          <nav aria-label="Settings sections" className="min-w-0 sticky top-[calc(var(--topbar-h)+var(--safe-top))] z-raised -mx-[var(--gutter)] bg-background/90 px-[var(--gutter)] py-2 backdrop-blur pointer-coarse:backdrop-blur-none lg:top-[calc(var(--topbar-h)+1rem)] lg:mx-0 lg:self-start lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
             <ul className="no-scrollbar flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
-              {SECTIONS.map((section) => {
+              {SECTIONS.map((section, i) => {
                 const active = activeSection === section.id;
                 const Icon = section.icon;
+                const newGroup = section.group !== SECTIONS[i - 1]?.group;
+                const flag = errorSections.has(section.id) ? "error" : editedSections.has(section.id) ? "edited" : null;
                 return (
                   <li key={section.id} className="shrink-0">
+                    {newGroup ? <p className={cn("hidden px-3 pb-1 text-[11px] font-semibold text-ink-neutral lg:block", i > 0 && "pt-3")}>{section.group}</p> : null}
                     <button
                       type="button"
                       aria-current={active ? "true" : undefined}
-                      onClick={() => document.getElementById(`settings-${section.id}`)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" })}
+                      onClick={() => goTo(section.id)}
                       className={cn("relative flex h-10 w-full items-center gap-2.5 rounded-full px-3 text-sm font-semibold transition-colors lg:h-11 lg:rounded-2xl", active ? "text-portal" : "text-ink-neutral hover:bg-muted hover:text-foreground")}
                     >
                       {active ? <motion.span layoutId="settings-nav" className="absolute inset-0 rounded-full bg-portal/12 ring-1 ring-inset ring-portal/20 lg:rounded-2xl" transition={reduce ? { duration: 0 } : spring.snappy} /> : null}
                       <Icon className="relative size-4" aria-hidden />
                       <span className="relative flex-1 text-left">{section.label}</span>
-                      {sectionComplete(section) ? <Check className="relative size-3.5 text-ink-success" weight="bold" aria-label="complete" /> : null}
+                      {flag ? (
+                        <span className={cn("relative size-2 rounded-full", flag === "error" ? "bg-destructive" : "bg-warning")} aria-label={flag === "error" ? "needs fixing" : "edited"} />
+                      ) : sectionComplete(section) ? (
+                        <Check className="relative size-3.5 text-ink-success" weight="bold" aria-label="complete" />
+                      ) : null}
                     </button>
                   </li>
                 );
@@ -367,6 +416,14 @@ export default function AdminSettingsPage() {
 
           {/* Forms */}
           <div ref={contentRef} className="min-w-0 space-y-5 pb-28">
+            <p role="status" className={cn("flex items-center gap-2 text-caption", dirty ? (invalid ? "text-ink-destructive" : "text-ink-warning") : "text-ink-neutral")}>
+              {dirty ? <Warning className="size-4 shrink-0" aria-hidden /> : <CheckCircle className="size-4 shrink-0 text-ink-success" aria-hidden />}
+              {dirty
+                ? `${invalid ? "Fix before saving" : "Unsaved changes"} in ${SECTIONS.filter((sec) => editedSections.has(sec.id) || errorSections.has(sec.id)).map((sec) => sec.label).join(", ") || "this page"}`
+                : meta.updatedAt
+                  ? `All changes saved, ${dateTimeOf(meta.updatedAt)}`
+                  : "All changes saved"}
+            </p>
             <AnimatePresence initial={false}>
               {meta.missingFields.length ? (
                 <motion.p role="status" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex items-start gap-2 rounded-2xl bg-warning/14 p-3 text-sm text-ink-warning ring-1 ring-inset ring-warning/30">
@@ -378,7 +435,7 @@ export default function AdminSettingsPage() {
               ) : null}
             </AnimatePresence>
 
-            <Section index={0} id="business" icon={Store} title="Business" description="Landing page and assistant" complete={sectionComplete(SECTIONS[0])}>
+            <Section index={0} id="business" icon={Store} title="Business" description="Shown on your website and used by the assistant" edited={editedSections.has("business")} complete={sectionComplete(SECTIONS[0])}>
               <div className="grid gap-3 md:grid-cols-2">
                 {input("businessName", "Business name", { icon: Store, maxLength: 120 })}
                 {input("tagline", "Tagline", { maxLength: 200 })}
@@ -386,15 +443,15 @@ export default function AdminSettingsPage() {
               </div>
             </Section>
 
-            <Section index={1} id="contact" icon={Mail} title="Contact" complete={sectionComplete(SECTIONS[1])}>
+            <Section index={1} id="contact" icon={Mail} title="Contact" description="How customers reach you" edited={editedSections.has("contact")} complete={sectionComplete(SECTIONS[1])}>
               <div className="grid gap-3 md:grid-cols-3">
-                {input("phone", "Phone (+91…)", { type: "tel", icon: Phone, maxLength: 24 })}
+                {input("phone", "Phone", { hint: "With +91", type: "tel", icon: Phone, maxLength: 24 })}
                 {input("whatsapp", "WhatsApp", { type: "tel", icon: MessageCircle, maxLength: 24 })}
                 {input("supportEmail", "Support email", { type: "email", icon: Mail, maxLength: 254 })}
               </div>
             </Section>
 
-            <Section index={2} id="location" icon={MapPin} title="Location" complete={sectionComplete(SECTIONS[2])}>
+            <Section index={2} id="location" icon={MapPin} title="Location" description="Your address and map link" edited={editedSections.has("location")} complete={sectionComplete(SECTIONS[2])}>
               <div className="grid gap-3 md:grid-cols-2">
                 {input("addressLine1", "Address line 1", { icon: MapPin, maxLength: 200 })}
                 {input("addressLine2", "Address line 2", { maxLength: 200 })}
@@ -406,7 +463,7 @@ export default function AdminSettingsPage() {
               </div>
             </Section>
 
-            <Section index={3} id="hours" icon={Clock} title="Opening hours" description="Booking slots, the footer and the assistant all use these" complete={sectionComplete(SECTIONS[3])}>
+            <Section index={3} id="hours" icon={Clock} title="Opening hours" description="Booking slots, footer and assistant use these" edited={editedSections.has("hours")} complete={sectionComplete(SECTIONS[3])}>
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
                   <TimeField id="bp-opens" label="Opens" value={profile.hours.opensAt} error={errors.opensAt} onChange={setHours("opensAt")} />
@@ -444,7 +501,7 @@ export default function AdminSettingsPage() {
               </div>
             </Section>
 
-            <Section index={4} id="salons" icon={Building2} title={`Salons · ${salons.length}`} complete={salons.length > 0}>
+            <Section index={4} id="salons" icon={Building2} title={`Salons (${salons.length})`} description="Saved on its own, with Create salon" complete={salons.length > 0}>
               <div className="space-y-5" onKeyDown={(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") e.preventDefault(); }}>
                 {salons.length ? (
                   <ul className="grid gap-3 sm:grid-cols-2">
@@ -501,7 +558,7 @@ export default function AdminSettingsPage() {
               </div>
             </Section>
 
-            <Section index={5} id="online" icon={Globe} title="Online" description="Only filled links show. https:// only." complete={sectionComplete(SECTIONS[5])}>
+            <Section index={5} id="online" icon={Globe} title="Online" description="Only filled links show, each starting https://" edited={editedSections.has("online")} complete={sectionComplete(SECTIONS[5])}>
               <div className="grid gap-3 md:grid-cols-2">
                 {input("website", "Website", { type: "url", icon: Globe })}
                 {input("instagram", "Instagram", { type: "url", icon: Instagram })}
@@ -511,7 +568,7 @@ export default function AdminSettingsPage() {
               </div>
             </Section>
 
-            <Section index={6} id="policies" icon={ScrollText} title="Policies" description="Refund rules come from booking. The assistant quotes these." complete={sectionComplete(SECTIONS[6])}>
+            <Section index={6} id="policies" icon={ScrollText} title="Policies" description="The assistant quotes these. Refunds follow booking rules." edited={editedSections.has("policies")} complete={sectionComplete(SECTIONS[6])}>
               <div className="grid gap-3">
                 {area("paymentPolicy", "Payments", 1500)}
                 {area("lateArrivalPolicy", "Late arrival", 1500)}
@@ -519,7 +576,7 @@ export default function AdminSettingsPage() {
               </div>
             </Section>
 
-            <Section index={7} id="faq" icon={HelpCircle} title={`FAQ · ${profile.faq.length}`} description="The assistant answers these word for word" complete={sectionComplete(SECTIONS[7])}>
+            <Section index={7} id="faq" icon={HelpCircle} title={`FAQ (${profile.faq.length})`} description="The assistant answers these word for word" edited={editedSections.has("faq")} complete={sectionComplete(SECTIONS[7])}>
               <div className="space-y-3">
                 <AnimatePresence initial={false}>
                   {profile.faq.map((item, index) => (
@@ -556,23 +613,23 @@ export default function AdminSettingsPage() {
               </div>
             </Section>
 
-            <Section index={8} id="legal" icon={ShieldCheck} title="Legal pages" description="Your Privacy Policy and Terms, shown at /privacy and /terms. Saved separately." complete={sectionComplete(SECTIONS[8])}>
+            <Section index={8} id="legal" icon={ShieldCheck} title="Legal pages" description="Privacy and Terms at /privacy and /terms, saved on their own" complete={sectionComplete(SECTIONS[8])}>
               <LegalDocumentsEditor />
             </Section>
           </div>
 
           {/* Right rail: completeness, live preview, AI assistants */}
           <aside className="space-y-4 lg:col-span-2 xl:sticky xl:top-[calc(var(--topbar-h)+1rem)] xl:col-span-1 xl:self-start">
-            <div className="flex items-center gap-4 rounded-card border border-border/60 bg-card p-4 shadow-soft">
+            <div className="surface-card flex items-center gap-4 rounded-card p-4">
               <ProgressRing value={completeness} size={80} label="Profile completeness" />
               <div className="min-w-0">
-                <p className="font-display text-base font-semibold">Profile</p>
+                <p className="section-title">Profile</p>
                 <p className="text-caption text-ink-neutral">{completeness === 100 ? "All filled in" : "Fuller = better answers"}</p>
                 {!dirty && meta.updatedAt ? <p className="mt-1 text-[11px] text-ink-neutral">Saved {dateTimeOf(meta.updatedAt)}</p> : null}
               </div>
             </div>
 
-            <div className="rounded-card border border-border/60 bg-card p-4 shadow-soft">
+            <div className="surface-card rounded-card p-4">
               <p className="mb-3 text-micro font-semibold text-ink-neutral">Footer preview</p>
               <div className="space-y-2 rounded-2xl bg-foreground p-4 text-sm text-background">
                 <p className="font-display text-base font-semibold">{profile.businessName || "Your salon"}</p>
@@ -618,10 +675,16 @@ export default function AdminSettingsPage() {
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: 80, opacity: 0 }}
                 transition={spring.sheet}
-                className="glass-strong fixed inset-x-3 bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.75rem)] z-sticky mx-auto flex max-w-xl items-center justify-between gap-2 rounded-sheet p-2.5 pl-4 shadow-float lg:bottom-6 lg:left-[calc(var(--sidebar-w)+1rem)]"
+                className="glass-strong fixed inset-x-3 bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.75rem)] z-sticky mx-auto flex max-w-xl items-center justify-between gap-2 rounded-sheet p-2.5 pl-4 shadow-float pointer-coarse:backdrop-blur-none lg:bottom-6 lg:left-[calc(var(--sidebar-w)+1rem)]"
               >
-                <span className="flex items-center gap-2 text-sm font-semibold">
-                  <span className={cn("size-2 rounded-full", invalid ? "bg-destructive" : "bg-warning")} aria-hidden /> {invalid ? "Fix fields" : "Unsaved"}
+                <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+                  <span className={cn("size-2 shrink-0 rounded-full", invalid ? "bg-destructive" : "bg-warning")} aria-hidden /> {invalid ? (
+                    <button type="button" className="underline-offset-2 hover:underline" onClick={() => { const first = SECTIONS.find((sec) => errorSections.has(sec.id)); if (first) goTo(first.id); }}>
+                      Fix {Object.keys(errors).length} {Object.keys(errors).length === 1 ? "field" : "fields"}
+                    </button>
+                  ) : (
+                    <span className="tabular-nums">{editedSections.size || 1} {editedSections.size === 1 || !editedSections.size ? "section" : "sections"} changed</span>
+                  )}
                 </span>
                 <div className="flex gap-2">
                   <ButtonLoadingMorph variant="ghost" icon={Undo2} disabled={saving} onClick={discard}>

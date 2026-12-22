@@ -66,25 +66,25 @@ export function BrushChart({ data, className }) {
         <div className="flex flex-wrap gap-x-8 gap-y-2">
           <div>
             <p className="text-micro font-semibold text-ink-neutral">
-              {fmt(visible[0])} – {fmt(visible[visible.length - 1])} · net
+              {fmt(visible[0])} – {fmt(visible[visible.length - 1])}, net
             </p>
-            <AnimatedCounter value={totals.net} format={inr} className="font-display text-2xl font-bold tracking-tight" />
+            <AnimatedCounter value={totals.net} format={inr} className="text-2xl font-semibold tracking-tight tabular-nums" />
           </div>
           <div>
             <p className="text-micro font-semibold text-ink-neutral">Collected</p>
-            <AnimatedCounter value={totals.collected} format={inr} className="font-display text-2xl font-bold tracking-tight text-ink-neutral" />
+            <AnimatedCounter value={totals.collected} format={inr} className="text-2xl font-semibold tracking-tight tabular-nums text-ink-neutral" />
           </div>
         </div>
         {zoomed ? (
-          <button type="button" onClick={() => setRange([0, 1])} className="h-9 rounded-full bg-muted px-3.5 text-caption font-semibold transition-colors hover:bg-portal/12 hover:text-portal">
+          <button type="button" onClick={() => setRange([0, 1])} className="h-11 rounded-full bg-muted px-4 text-caption font-semibold transition-colors hover:bg-portal/12 hover:text-portal">
             Reset zoom
           </button>
         ) : (
-          <span className="text-caption text-ink-neutral">Drag below to zoom</span>
+          <span className="flex items-center gap-3 text-caption text-ink-neutral"><span className="inline-flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-[var(--chart-1)]" /> Collected</span><span className="inline-flex items-center gap-1.5"><span aria-hidden className="h-0.5 w-3 rounded-full bg-[var(--chart-2)]" /> Net</span><span className="hidden sm:inline">Drag below to zoom</span></span>
         )}
       </div>
 
-      <ComposedChart data={visible} xDataKey="date" aspectRatio={wide ? "2.6 / 1" : "1.5 / 1"} maxBarSize={28} barGap={0} margin={{ top: 16, right: 12, bottom: 28, left: 12 }}>
+      <ComposedChart data={visible} xDataKey="date" aspectRatio={wide ? "2.6 / 1" : "1.2 / 1"} maxBarSize={28} barGap={0} margin={{ top: 16, right: 12, bottom: 28, left: 12 }}>
         <Grid horizontal />
         <Area dataKey="net" fill="var(--chart-2)" fillOpacity={0.22} />
         <SeriesBar dataKey="collected" fill="var(--chart-1)" radius={4} />

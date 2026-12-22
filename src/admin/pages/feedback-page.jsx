@@ -33,6 +33,7 @@ import { isPositiveTag, templatesFor, timeAgo } from "@/lib/feedback-tags";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { AdminLayout } from "../portal/admin-layout";
+import { FeedbackTriageHero, needsReply, urgencyOrder } from "@/components/kit-extra/admin-feedback-triage";
 
 async function authFetch(path, init) {
   const token = await getFirebaseIdToken().catch(() => null);
@@ -124,7 +125,7 @@ function RatingOverview({ summary, rating, onRating, loading }) {
   const max = Math.max(1, ...Object.values(summary.distribution ?? {}));
   const trend = summary.last30Average && summary.prev30Average ? Math.round((summary.last30Average - summary.prev30Average) * 10) / 10 : null;
   return (
-    <section className="surface-card grid gap-6 rounded-card p-5 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-10 sm:p-6" aria-label="Rating overview">
+    <section className="surface-card grid gap-5 rounded-card p-5 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-10 lg:grid-cols-1 lg:gap-5" aria-label="Rating overview">
       <div className="flex items-center gap-4 sm:flex-col sm:items-start sm:gap-2">
         <p className="font-num text-[3.25rem] leading-none font-semibold tabular-nums">{summary.averageRating > 0 ? summary.averageRating.toFixed(1) : "–"}</p>
         <div className="space-y-1">
@@ -236,6 +237,7 @@ function TagCloud({ tags, active, onPick }) {
 function ReviewCard({ item, onOpen, index }) {
   const reduce = useReducedMotion();
   const replied = Boolean(item.adminResponse);
+  const urgent = !replied && item.status !== "RESOLVED" && (item.type === "COMPLAINT" || (Number(item.rating) || 0) <= 2);
   return (
     <motion.li
       layout={!reduce}
@@ -243,7 +245,7 @@ function ReviewCard({ item, onOpen, index }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}
       transition={{ ...spring.soft, delay: Math.min(index, 10) * 0.035 }}
-      className="surface-card surface-card-hover relative flex min-w-0 flex-col gap-3 rounded-card p-4"
+      className={cn("surface-card surface-card-hover relative flex min-w-0 flex-col gap-3 rounded-card p-4", urgent && "ring-2 ring-destructive/45")}
     >
       <button type="button" onClick={() => onOpen(item.id)} aria-label={`Open review from ${item.customerName}`} className="card-hit" />
       <div className="pointer-events-none flex items-start gap-3">
@@ -414,8 +416,12 @@ export default function AdminFeedbackPage() {
         method: "PATCH",
         body: JSON.stringify({ status: nextStatus, adminResponse: responseText, internalNote: noteText }),
       });
+      const sent = Boolean(responseText.trim() && responseText.trim() !== (selected.adminResponse ?? ""));
       setFeedback((prev) => prev.map((item) => (item.id === data.feedback.id ? data.feedback : item)));
-      notify.success(responseText.trim() && responseText.trim() !== (selected.adminResponse ?? "") ? "Reply sent to the customer" : "Saved");
+      notify.success(sent ? "Reply sent to the customer" : "Saved");
+      // Inbox flow: after a reply, move straight on to the next review still waiting.
+      const next = sent ? feedback.slice(selectedIndex + 1).concat(feedback.slice(0, selectedIndex)).find(needsReply) : null;
+      if (next) setTimeout(() => openReview(next.id), 750);
       loadFeedback().catch(() => {});
     } catch (error) {
       notify.error(error.message ?? "Could not save");
@@ -434,14 +440,27 @@ export default function AdminFeedbackPage() {
   const filtered = activeChips.length > 0 || filters.status !== "ALL" || filters.type !== "ALL" || Boolean(search);
   const firstLoad = loading && !feedback.length && !loadError;
   const templates = selected ? templatesFor(Number(selected.rating) || 0) : [];
+  const nextUp = useMemo(() => feedback.filter(needsReply).sort(urgencyOrder)[0] ?? null, [feedback]);
+  const VIEW_TABS = [
+    { value: "", label: "All" },
+    { value: "no", label: "Needs reply", count: summary.unrepliedCount || undefined },
+    { value: "yes", label: "Replied" },
+  ];
 
   return (
     <AdminLayout pageTitle="Feedback" description="Ratings, replies and complaints">
       <div className="space-y-5">
-        <RatingOverview summary={summary} rating={filters.rating} onRating={(rating) => setFilter({ rating })} loading={firstLoad} />
+        <FeedbackTriageHero
+          summary={summary}
+          nextUp={nextUp}
+          onReply={openReview}
+          onShowWaiting={() => setFilter({ replied: "no", status: "ALL", sort: "lowest" })}
+          loading={firstLoad}
+          fmtHours={fmtHours}
+        />
 
         <div className="stat-strip grid-cols-2 lg:grid-cols-4">
-          <StatCard icon={Reply} label="Needs reply" value={summary.unrepliedCount} tone="primary" loading={firstLoad} onClick={() => setFilter({ replied: filters.replied === "no" ? "" : "no" })} />
+          <StatCard icon={Star} label="Last 30 days" value={summary.last30Count} tone="primary" loading={firstLoad} />
           <StatCard
             icon={Flag}
             label="Open complaints"
@@ -454,9 +473,10 @@ export default function AdminFeedbackPage() {
           <StatCard icon={Clock} label="Avg reply time" value={summary.avgResponseHours} format={fmtHours} tone="gold" loading={firstLoad} />
         </div>
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
           <div className="min-w-0 space-y-4">
             <div className="flex flex-col gap-3">
+              <FilterTabs label="Show" options={VIEW_TABS} value={filters.replied} onChange={(replied) => setFilter({ replied })} size="md" />
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <label className="relative block flex-1">
                   <span className="sr-only">Search reviews</span>
@@ -546,6 +566,7 @@ export default function AdminFeedbackPage() {
           </div>
 
           <aside className="space-y-5">
+            <RatingOverview summary={summary} rating={filters.rating} onRating={(rating) => setFilter({ rating })} loading={firstLoad} />
             <StylistScores stylists={summary.stylists ?? []} activeId={filters.stylistId} onPick={(s) => setFilter(s ? { stylistId: s.stylistId, stylistName: s.stylistName } : { stylistId: "", stylistName: "" })} />
             <TagCloud tags={summary.tags ?? []} active={filters.tag} onPick={(tag) => setFilter({ tag })} />
           </aside>
@@ -586,7 +607,7 @@ export default function AdminFeedbackPage() {
               </span>
             </div>
             <ButtonLoadingMorph className="ml-auto" icon={Send} state={save.state} loadingLabel="Saving…" successLabel="Saved" onClick={() => save.run(submitResponse)}>
-              {responseText.trim() && responseText.trim() !== (selected?.adminResponse ?? "") ? "Send reply" : "Save"}
+              {responseText.trim() && responseText.trim() !== (selected?.adminResponse ?? "") ? (feedback.some((f) => f.id !== selected?.id && needsReply(f)) ? "Send and next" : "Send reply") : "Save"}
             </ButtonLoadingMorph>
           </div>
         }

@@ -2,7 +2,7 @@
 
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { Baby, Clock, Images, Layers, Search, Sparkles, User, UserRound, Users, X } from "lucide-react";
-import { memo, useCallback, useDeferredValue, useMemo, useState } from "react";
+import { memo, useCallback, useDeferredValue, useMemo, useRef, useState } from "react";
 import { ServicePhotoViewer } from "@/components/services/service-photo-viewer";
 import { imagesForVariant, photoAudience } from "@/lib/service-details";
 import { serviceImageUrl } from "@/lib/service-image";
@@ -196,11 +196,11 @@ const ServiceRow = memo(function ServiceRow({ service, selected, priced, variant
               <select
                 value={view.variant?.name ?? ""}
                 onChange={(e) => onSelectVariant(service.id, e.target.value)}
-                className="surface-well h-8 w-full min-w-0 rounded-full px-3 text-caption font-semibold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="surface-well h-11 w-full min-w-0 rounded-full px-4 text-sm font-semibold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 {variants.map((item) => (
                   <option key={item.name} value={item.name}>
-                    {item.name} · {formatRupees(resolveServicePrice({ ...service, variants: [item] }, item.name, membershipSegment).price)}
+                    {item.name} ({formatRupees(resolveServicePrice({ ...service, variants: [item] }, item.name, membershipSegment).price)})
                   </option>
                 ))}
               </select>
@@ -226,7 +226,7 @@ const ServiceRow = memo(function ServiceRow({ service, selected, priced, variant
  * add/remove control per card. Cards share a layoutId with the details dialog (desktop) so opening
  * details expands the card in place; `expandedId` hides the source card while it is expanded.
  */
-export function CustomerServicePicker({ services, loading, selectedIds, pricedServices, variantSelections, membershipSegment, expandedId, onToggle, onSelectVariant, onOpenDetails, defaultAudience = "ALL", includeShared = false, text: customerText }) {
+export function CustomerServicePicker({ services, loading, selectedIds, pricedServices, variantSelections, membershipSegment, expandedId, onToggle, onSelectVariant, onOpenDetails, defaultAudience = "ALL", includeShared = false, stickyFilters = false, text: customerText }) {
   const text = customerText ?? ((en) => en);
   const reduce = useReducedMotion();
   const [query, setQuery] = useState("");
@@ -242,6 +242,15 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
   const closePhotos = useCallback(() => setPhotoViewer((current) => ({ ...current, open: false })), []);
   const viewerService = photoViewer.serviceId ? services.find((item) => item.id === photoViewer.serviceId) : null;
   const deferredQuery = useDeferredValue(query);
+  const chipsRef = useRef(null);
+  const listRef = useRef(null);
+  // With sticky chips, picking a category deep in the menu jumps back to the top of that list.
+  const pickCategory = (key) => {
+    setCategory(key);
+    if (!stickyFilters || !chipsRef.current || !listRef.current) return;
+    const stuck = chipsRef.current.getBoundingClientRect().top < listRef.current.getBoundingClientRect().top - chipsRef.current.offsetHeight - 24;
+    if (stuck || listRef.current.getBoundingClientRect().top < 0) listRef.current.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  };
 
   const pricedById = useMemo(() => new Map((pricedServices ?? []).map((item) => [item.serviceId, item])), [pricedServices]);
   const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
@@ -364,12 +373,20 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
 
       {categories.length > 1 ? (
         <LayoutGroup id="svc-category">
-          <div className="no-scrollbar -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] py-0.5" role="group" aria-label="Categories">
-            <FilterChip layoutGroup="svc-category" active={category === "ALL"} onClick={() => setCategory("ALL")} icon={Layers}>
+          <div
+            ref={chipsRef}
+            className={cn(
+              "no-scrollbar -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] py-0.5",
+              stickyFilters && "sticky top-[calc(var(--topbar-h)+env(safe-area-inset-top,0px))] z-10 bg-background py-2 shadow-[0_1px_0_hsl(var(--hairline))]"
+            )}
+            role="group"
+            aria-label={text("Categories", "విభాగాలు")}
+          >
+            <FilterChip layoutGroup="svc-category" active={category === "ALL"} onClick={() => pickCategory("ALL")} icon={Layers}>
               {text("All", "అన్నీ")}
             </FilterChip>
             {categories.map(([key, count]) => (
-              <FilterChip key={key} layoutGroup="svc-category" active={category === key} onClick={() => setCategory(key)} icon={iconForCategory(key)}>
+              <FilterChip key={key} layoutGroup="svc-category" active={category === key} onClick={() => pickCategory(key)} icon={iconForCategory(key)}>
                 {titleCase(key)} <span className="opacity-70">{count}</span>
               </FilterChip>
             ))}
@@ -377,7 +394,7 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
         </LayoutGroup>
       ) : null}
 
-      {!loading && (
+      {!loading && (!customerText || audience !== "ALL" || category !== "ALL" || Boolean(deferredQuery.trim())) && (
         <div role="status" aria-live="polite" className="text-sm font-medium text-ink-neutral">
           <motion.span key={JSON.stringify([audience, child, category, deferredQuery, visible.length])} className="inline-block" initial={reduce ? false : { opacity: 0, y: 3 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
             {text(`${visible.length} ${visible.length === 1 ? "service" : "services"}`, `${visible.length} సర్వీసులు`)}
@@ -400,7 +417,7 @@ export function CustomerServicePicker({ services, loading, selectedIds, pricedSe
           ))}
         </ul>
       ) : visible.length ? (
-        <div className="space-y-7">
+        <div ref={listRef} className="scroll-mt-[calc(var(--topbar-h)+4.5rem)] space-y-7">
           {groups.map((group) => (
             <section key={group.key} aria-label={group.title ?? "Services"}>
               {group.title ? (

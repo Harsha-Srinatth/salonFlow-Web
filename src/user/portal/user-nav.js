@@ -17,6 +17,6 @@ export const USER_NAV = [
 ];
 
 /** Phone tab bar (max 4); the rest live in the shell's "More" sheet. */
-export const USER_TABS = [USER_HOME, "/user-dashboard/appointments", "/user-dashboard/booking-history", "/user-dashboard/loyalty"];
+export const USER_TABS = [USER_HOME, "/user-dashboard/appointments", "/user-dashboard/booking-history", "/user-dashboard/offers"];
 
 export const userPath = (label) => USER_NAV.find((item) => item.label === label)?.href ?? USER_HOME;

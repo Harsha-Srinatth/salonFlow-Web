@@ -1,7 +1,8 @@
 "use client";
-import { IconContext, ShareNetwork as Share2, SignOut as LogOut, Moon, Sun } from "@phosphor-icons/react";
+import { CalendarPlus, IconContext, ShareNetwork as Share2, SignOut as LogOut, Moon, Sun, Translate } from "@phosphor-icons/react";
 import { Suspense, useCallback, useMemo, useState } from "react";
-import { Outlet, useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/components/auth/auth-provider";
 import { useAppThemeToggle } from "@/components/theme-provider";
 import { SupportAssistant } from "@/components/assistant/support-assistant";
@@ -35,15 +36,17 @@ function TopActions({ setSlot, notifications, isCustomer, language, onLanguageCh
   return (
     <>
       <span ref={setSlot} className="flex items-center gap-1 empty:hidden" />
-      <select
-        aria-label="Language / భాష"
-        value={language}
-        onChange={(event) => onLanguageChange(event.target.value)}
-        className="h-11 max-w-[5.5rem] cursor-pointer rounded-2xl border border-border bg-card px-1.5 text-xs font-semibold text-foreground sm:px-2 sm:text-sm"
+      {/* One pill that offers the other language, written in that language. */}
+      <button
+        type="button"
+        onClick={() => onLanguageChange(language === "te" ? "en" : "te")}
+        aria-label={language === "te" ? "Switch to English" : "తెలుగులో చూడండి (Switch to Telugu)"}
+        lang={language === "te" ? "en" : "te"}
+        className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-foreground ring-1 ring-inset ring-border transition-colors hover:bg-muted"
       >
-        <option value="en" lang="en">English</option>
-        <option value="te" lang="te">తెలుగు</option>
-      </select>
+        <Translate className="size-[18px] text-portal" aria-hidden />
+        {language === "te" ? "EN" : "తెలుగు"}
+      </button>
       <SupportAssistant variant="portal" isCustomer={isCustomer} />
       <NotificationCenter state={notifications} />
     </>
@@ -68,6 +71,9 @@ export function UserFrame() {
   const isCustomer = appUser?.role === "USER";
   const notifications = useCustomerNotifications(isCustomer ? appUser?.id : null);
   const { referralLink, referralCode } = useLoyalty({ enabled: isCustomer });
+  const hasBooking = useSelector((state) => (state.customerBookings?.bookings?.length ?? 0) > 0);
+  const { pathname } = useLocation();
+  const onBookingPage = pathname.startsWith("/user-dashboard/appointments");
 
   const signOut = useCallback(() => {
     resetLoyalty();
@@ -98,6 +104,7 @@ export function UserFrame() {
       {
         heading: text("Actions", "చేయాల్సినవి"),
         items: [
+          { id: "book", label: text("Book a visit", "బుక్ చేయండి"), icon: CalendarPlus, keywords: ["book", "appointment", "rebook", "బుక్"], onSelect: () => navigate("/user-dashboard/appointments") },
           { id: "invite", label: text("Invite a friend", "స్నేహితులకు లింక్ పంపండి"), icon: Share2, keywords: ["refer", "share"], onSelect: openInvite },
           { id: "theme", label: isDark ? text("Light mode", "లైట్ మోడ్") : text("Dark mode", "డార్క్ మోడ్"), icon: isDark ? Sun : Moon, onSelect: toggleTheme },
         ],
@@ -135,8 +142,9 @@ export function UserFrame() {
       </PortalShell>
      </IconContext.Provider>
       {referralLink ? <InviteSheet open={inviteOpen} onOpenChange={setInviteOpen} link={referralLink} code={referralCode} /> : null}
-      {/* Asks for gender, then date of birth, each only while that field is still empty. */}
-      <ProfileCompletionPrompts />
+      {/* Asks for gender, then date of birth, each only while that field is still empty. Waits until the
+          customer has booked once (so it never covers a first-time Home) and stays off the booking page. */}
+      {hasBooking && !onBookingPage ? <ProfileCompletionPrompts /> : null}
     </UserFrameContext.Provider>
   );
 }

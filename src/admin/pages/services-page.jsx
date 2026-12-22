@@ -28,6 +28,9 @@ const AUDIENCE_FILTERS = [
   { value: "KIDS", label: "Kids", icon: iconForAudience("KIDS") },
   { value: "UNISEX", label: "Unisex", icon: iconForAudience("UNISEX") },
 ];
+/** What the stat strip filters to: every service, only live ones, hidden ones, or those without a photo. */
+const SHOW_LABEL = { LIVE: "Live only", HIDDEN: "Hidden only", NOPHOTO: "Without a photo" };
+const prettyCategory = (c) => c.charAt(0) + c.slice(1).toLowerCase();
 const isKids = (g) => g === "BOY" || g === "GIRL";
 const categoryOf = (service) => `${service.category ?? "GENERAL"}`.trim().toUpperCase() || "GENERAL";
 
@@ -123,6 +126,7 @@ export default function AdminServicesPage() {
   const [searchText, setSearchText] = useState("");
   const [activeCategory, setActiveCategory] = useState("ALL");
   const [audience, setAudience] = useState("ALL");
+  const [show, setShow] = useState("ALL");
   const [aiAvailable, setAiAvailable] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -173,10 +177,24 @@ export default function AdminServicesPage() {
     return services.filter((service) => {
       if (activeCategory !== "ALL" && categoryOf(service) !== activeCategory) return false;
       if (audience === "KIDS" ? !isKids(service.gender) : audience !== "ALL" && service.gender !== audience) return false;
+      if (show === "LIVE" ? !service.isActive : show === "HIDDEN" ? service.isActive : show === "NOPHOTO" && serviceImages(service).length) return false;
       if (!query) return true;
       return `${service.name ?? ""} ${service.category ?? ""} ${service.gender ?? ""}`.toLowerCase().includes(query);
     });
-  }, [activeCategory, audience, deferredSearch, services]);
+  }, [activeCategory, audience, deferredSearch, services, show]);
+
+  // With no category or search picked, the list reads as a menu: one titled section per category.
+  const groups = useMemo(() => {
+    if (activeCategory !== "ALL" || deferredSearch.trim()) return [{ key: "flat", services: filteredServices }];
+    const map = new Map();
+    for (const service of filteredServices) {
+      const key = categoryOf(service);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(service);
+    }
+    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, list]) => ({ key, title: prettyCategory(key), services: list }));
+  }, [activeCategory, deferredSearch, filteredServices]);
+  const filtersOn = Boolean(searchText || activeCategory !== "ALL" || audience !== "ALL" || show !== "ALL");
 
   const editing = editor.serviceId ? services.find((s) => s.id === editor.serviceId) ?? null : null;
   const activeCount = services.filter((s) => s.isActive).length;
@@ -213,7 +231,9 @@ export default function AdminServicesPage() {
     setSearchText("");
     setActiveCategory("ALL");
     setAudience("ALL");
+    setShow("ALL");
   };
+  const toggleShow = (value) => setShow((current) => (current === value ? "ALL" : value));
 
   return (
     <AdminLayout
@@ -227,9 +247,9 @@ export default function AdminServicesPage() {
     >
       <div className="space-y-5">
         <div className="stat-strip grid-cols-3">
-          <StatCard icon={Scissors} label="Services" value={services.length} tone="primary" loading={!loaded && !services.length} />
-          <StatCard icon={Eye} label="Live" value={activeCount} tone="success" loading={!loaded && !services.length} />
-          <StatCard icon={Images} label="No photo" value={photoless} tone={photoless ? "warning" : "neutral"} loading={!loaded && !services.length} />
+          <StatCard icon={Scissors} label="Services" value={services.length} tone="primary" loading={!loaded && !services.length} onClick={() => setShow("ALL")} />
+          <StatCard icon={Eye} label="Live" value={activeCount} tone="success" loading={!loaded && !services.length} onClick={() => toggleShow("LIVE")} />
+          <StatCard icon={Images} label="No photo" value={photoless} tone={photoless ? "warning" : "neutral"} loading={!loaded && !services.length} onClick={photoless ? () => toggleShow("NOPHOTO") : undefined} />
         </div>
 
         <div className="space-y-3">
@@ -237,7 +257,7 @@ export default function AdminServicesPage() {
             <label className="relative block min-w-0 lg:w-80">
               <span className="sr-only">Search services</span>
               <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-ink-neutral" aria-hidden />
-              <input value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search services" className="h-11 w-full rounded-control bg-card pr-10 pl-10 text-sm shadow-soft ring-1 ring-inset ring-border/60 outline-none placeholder:text-ink-neutral focus-visible:ring-2 focus-visible:ring-portal" />
+              <input value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="Search services" className="h-11 w-full rounded-full bg-card pr-10 pl-10 text-sm shadow-soft ring-1 ring-inset ring-border/60 outline-none placeholder:text-ink-neutral focus-visible:ring-2 focus-visible:ring-portal" />
               <AnimatePresence>
                 {searchText ? (
                   <motion.button initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} type="button" aria-label="Clear search" onClick={() => setSearchText("")} className="tap absolute top-1/2 right-3 grid size-6 -translate-y-1/2 place-items-center rounded-full bg-muted">
@@ -246,15 +266,41 @@ export default function AdminServicesPage() {
                 ) : null}
               </AnimatePresence>
             </label>
-            <FilterTabs label="Who it's for" options={AUDIENCE_FILTERS} value={audience} onChange={setAudience} className="min-w-0" />
+            <div className="no-scrollbar -mx-4 min-w-0 overflow-x-auto px-4 lg:mx-0 lg:px-0">
+              <FilterTabs label="Who it's for" options={AUDIENCE_FILTERS} value={audience} onChange={setAudience} className="w-max" />
+            </div>
           </div>
           <FilterTabs
             label="Category"
-            options={[{ value: "ALL", label: "All", count: services.length }, ...Object.entries(categoryCounts).map(([value, count]) => ({ value, label: value.charAt(0) + value.slice(1).toLowerCase(), icon: iconForCategory(value), count }))]}
+            options={[{ value: "ALL", label: "All", count: services.length }, ...Object.entries(categoryCounts).map(([value, count]) => ({ value, label: prettyCategory(value), icon: iconForCategory(value), count }))]}
             value={activeCategory}
             onChange={setActiveCategory}
           />
         </div>
+
+        {services.length ? (
+          <div className="flex min-h-9 flex-wrap items-center gap-2 px-1">
+            <p className="text-caption font-semibold text-ink-neutral tabular-nums">
+              {filtersOn ? `${filteredServices.length} of ${services.length} services` : `${services.length} services`}
+            </p>
+            {show !== "ALL" ? (
+              <button type="button" onClick={() => setShow("ALL")} className="tap inline-flex h-8 items-center gap-1 rounded-full bg-portal/10 px-3 text-caption font-semibold text-ink-primary">
+                {SHOW_LABEL[show]} <X className="size-3" weight="bold" aria-hidden />
+                <span className="sr-only">, show all</span>
+              </button>
+            ) : null}
+            {show === "ALL" && services.length > activeCount ? (
+              <button type="button" onClick={() => setShow("HIDDEN")} className="tap inline-flex h-8 items-center gap-1 rounded-full px-3 text-caption font-semibold text-ink-neutral ring-1 ring-inset ring-border/70 hover:bg-muted">
+                <EyeOff className="size-3.5" aria-hidden /> {services.length - activeCount} hidden
+              </button>
+            ) : null}
+            {filtersOn ? (
+              <button type="button" onClick={resetFilters} className="tap ml-auto inline-flex h-9 items-center rounded-full px-3 text-caption font-semibold text-ink-primary hover:bg-portal/10">
+                Clear filters
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
         {loadFailed && !services.length ? (
           <ErrorState title="Couldn't load services" description={appointmentsError ?? undefined} onRetry={load} />
@@ -270,10 +316,28 @@ export default function AdminServicesPage() {
             onAction={services.length ? resetFilters : () => setEditor({ open: true, serviceId: null })}
           />
         ) : (
-          <div className="grid grid-cols-1 gap-2.5 2xl:grid-cols-2">
-            {filteredServices.map((service, index) => (
-              <ServiceCard key={service.id} service={service} index={index} onEdit={openEditor} onToggle={toggleActive} />
-            ))}
+          <div className="space-y-6">
+            {groups.map((group) => {
+              const GroupIcon = group.title ? iconForCategory(group.key) : null;
+              return (
+                <section key={group.key} aria-label={group.title ?? "Services"}>
+                  {group.title ? (
+                    <h2 className="mb-2.5 flex items-center gap-2 px-1">
+                      <span className="grid size-8 place-items-center rounded-full bg-portal/10 text-portal">
+                        <GroupIcon className="size-4" aria-hidden />
+                      </span>
+                      <span className="section-title">{group.title}</span>
+                      <span className="text-caption font-semibold text-ink-neutral tabular-nums">{group.services.length}</span>
+                    </h2>
+                  ) : null}
+                  <div className="grid grid-cols-1 gap-2.5 2xl:grid-cols-2">
+                    {group.services.map((service, index) => (
+                      <ServiceCard key={service.id} service={service} index={index} onEdit={openEditor} onToggle={toggleActive} />
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
           </div>
         )}
       </div>

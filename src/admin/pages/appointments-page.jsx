@@ -1,5 +1,5 @@
 "use client";
-import { DownloadSimple, CalendarX as CalendarX2, CaretLeft as ChevronLeft, CaretRight as ChevronRight, XCircle as CircleX, Clock, EnvelopeSimple as Mail, Phone, ArrowCounterClockwise as RotateCcw, Scissors, MagnifyingGlass as Search, UserCircle as UserRound, UserMinus as UserX, X } from "@phosphor-icons/react";
+import { DownloadSimple, CalendarX as CalendarX2, CaretLeft as ChevronLeft, CaretRight as ChevronRight, XCircle as CircleX, Clock, EnvelopeSimple as Mail, Phone, ArrowCounterClockwise as RotateCcw, Scissors, MagnifyingGlass as Search, UserCircle as UserRound, UserMinus as UserX, Warning, X } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
@@ -12,7 +12,9 @@ import { EmptyState } from "@/admin/components/empty-state";
 import { FilterTabs } from "@/admin/components/filter-tabs";
 import { SlideOver } from "@/admin/components/slide-over";
 import { selectAppointmentsList } from "@/admin/lib/selectors";
-import { dayTimeOf } from "@/admin/lib/safe-format";
+import { dayTimeOf, isValidInstant, timeOf } from "@/admin/lib/safe-format";
+import { ToneChip } from "@/admin/components/tone-chip";
+import { addDaysIso, salonDateIso, salonDateOf, salonRelativeDayLabel } from "@/lib/salon-date";
 import { formatDuration, formatMoney, formatPhone } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
@@ -21,12 +23,36 @@ import { AdminLayout } from "../portal/admin-layout";
 
 const STATUS_TABS = [
   { value: "ALL", label: "All" },
-  { value: "PENDING", label: "Pending" },
+  { value: "CONFIRMED", label: "Confirmed" },
   { value: "STARTED", label: "In service" },
   { value: "COMPLETED", label: "Completed" },
+  { value: "PENDING", label: "Pending" },
   { value: "CANCELLED", label: "Cancelled" },
   { value: "NO-SHOW", label: "No-show" },
 ];
+/** Quick date scopes; each is a { from, to } salon-date range, "all" is open ended. */
+const SCOPES = [
+  { value: "today", label: "Today", range: (t) => ({ from: t, to: t }) },
+  { value: "tomorrow", label: "Tomorrow", range: (t) => ({ from: addDaysIso(t, 1), to: addDaysIso(t, 1) }) },
+  { value: "week", label: "Next 7 days", range: (t) => ({ from: t, to: addDaysIso(t, 6) }) },
+  { value: "all", label: "All dates", range: () => ({ from: "", to: "" }) },
+];
+const scopeOf = (range, today) => SCOPES.find((s) => { const r = s.range(today); return r.from === range.from && r.to === range.to; })?.value ?? "custom";
+const dayOf = (v) => (isValidInstant(v) ? salonRelativeDayLabel(salonDateOf(v)) : "—");
+const OPEN = new Set(["PENDING", "CONFIRMED"]);
+
+/** Time stub for a booking: "10:30" over "am", with the day under it. */
+function TimeStub({ value, highlight }) {
+  const [hm, ap = ""] = timeOf(value).split(/\s+/);
+  return (
+    <span className={cn("flex w-[4.25rem] shrink-0 flex-col items-center justify-center rounded-2xl px-1 py-2 text-center", highlight ? "bg-portal text-portal-foreground" : "surface-well")}>
+      <span className="text-lg leading-none font-semibold tabular-nums">{hm}</span>
+      <span className={cn("mt-0.5 text-micro font-semibold", highlight ? "opacity-85" : "text-ink-neutral")}>{ap}</span>
+      <span className={cn("mt-1 max-w-full truncate text-[10.5px] font-semibold", highlight ? "opacity-85" : "text-ink-neutral")}>{dayOf(value)}</span>
+    </span>
+  );
+}
+
 const money = (n) => formatMoney(n, { decimals: !Number.isInteger(Math.round(Number(n || 0) * 100) / 100) });
 
 /** Paid / refund / kept for cancelled bookings; total / discount / payable otherwise. */
@@ -94,9 +120,16 @@ export default function AdminAppointmentsPage() {
   const { appointmentsFilter, appointmentsLoading, appointmentsError, appointmentsPagination } = useSelector((state) => state.adminPortal);
   const [searchText, setSearchText] = useState(() => params.get("q") ?? "");
   const [search, setSearch] = useState(() => params.get("q") ?? "");
-  const [range, setRange] = useState({ from: "", to: "" });
+  const today = useMemo(() => salonDateIso(), []);
+  // Opening the page plainly shows today in time order; a deep link (?q= / ?booking=) searches every date.
+  const deepLinked = useRef(Boolean(params.get("q") || params.get("booking"))).current;
+  const [range, setRange] = useState(() => (deepLinked ? { from: "", to: "" } : { from: today, to: today }));
   // The server orders by when the booking was made ("latest") or by appointment time.
-  const [sort, setSort] = useState("latest");
+  const [sortChoice, setSort] = useState("latest");
+  const scope = scopeOf(range, today);
+  // A single day or the next week reads best in time order; the sort control only shows for wider ranges.
+  const dayScoped = scope === "today" || scope === "tomorrow" || scope === "week";
+  const sort = dayScoped ? "time" : sortChoice;
   const [selectedId, setSelectedId] = useState(null);
   const [noShowOpen, setNoShowOpen] = useState(false);
   const [cancelTargetId, setCancelTargetId] = useState(null);
@@ -172,16 +205,42 @@ export default function AdminAppointmentsPage() {
   function resetFilters() {
     setSearchText("");
     setSearch("");
-    setRange({ from: "", to: "" });
+    setRange({ from: today, to: today });
     dispatch(setAppointmentsStatusFilter("ALL"));
   }
 
-  const filtered = Boolean(search || range.from || range.to || appointmentsFilter.status !== "ALL");
+  const filtered = Boolean(search || scope !== "today" || appointmentsFilter.status !== "ALL");
+  const onlyDayFilter = !search && appointmentsFilter.status === "ALL" && scope !== "all";
   const { offset, limit, total } = appointmentsPagination;
-  const canAct = selected && (selected.status === "PENDING" || selected.status === "CONFIRMED");
+  const canAct = selected && OPEN.has(selected.status);
+  // The next client due: the earliest open booking that hasn't started yet, among those loaded.
+  const nextId = useMemo(() => {
+    const now = Date.now();
+    let best = null;
+    for (const b of appointments) {
+      const t = new Date(b.startsAt).getTime();
+      if (OPEN.has(b.status) && t >= now - 10 * 60000 && (!best || t < best.t)) best = { id: b.id, t };
+    }
+    return best?.id ?? null;
+  }, [appointments]);
+  const unassigned = appointments.filter((b) => !b.stylistName && OPEN.has(b.status)).length;
+  const inService = appointments.filter((b) => b.status === "STARTED").length;
 
   const columns = useMemo(
     () => [
+      {
+        key: "when",
+        header: "When",
+        cell: (b) => (
+          <span className="flex flex-col whitespace-nowrap">
+            <span className="flex items-center gap-1.5 font-semibold tabular-nums">
+              {timeOf(b.startsAt)}
+              {b.id === nextId ? <ToneChip tone="primary" size="sm">Next</ToneChip> : null}
+            </span>
+            <span className="text-caption text-ink-neutral">{dayOf(b.startsAt)}</span>
+          </span>
+        ),
+      },
       {
         key: "customer",
         header: "Customer",
@@ -189,20 +248,40 @@ export default function AdminAppointmentsPage() {
         cell: (b) => (
           <span className="flex min-w-0 items-center gap-3">
             <AvatarBadge name={b.customer} size="sm" />
-            <span className="min-w-0">
-              <span className="block truncate font-semibold">{b.customer}</span>
-              <span className="block truncate text-caption text-ink-neutral md:hidden">{b.service}</span>
-            </span>
+            <span className="min-w-0 truncate font-semibold">{b.customer}</span>
           </span>
         ),
       },
-      { key: "when", header: "When", secondary: true, cell: (b) => <span className="whitespace-nowrap tabular-nums">{dayTimeOf(b.startsAt)}</span> },
       { key: "service", header: "Service", hideOnMobile: true, cell: (b) => <span className="line-clamp-1">{b.service}</span> },
       { key: "stylist", header: "Stylist", cell: (b) => <span className={cn("truncate", !b.stylistName && "font-semibold text-ink-warning")}>{b.stylistName ?? "No stylist yet"}</span> },
       { key: "amount", header: "Payable", align: "right", cell: (b) => <span className="font-semibold tabular-nums">{money(b.payableAmount)}</span> },
       { key: "status", header: "Status", trailing: true, cell: (b) => <StatusChip status={b.status} booking={b} size="sm" /> },
     ],
-    []
+    [nextId]
+  );
+
+  // Phones: a time stub on the left, who and what in the middle, status top right.
+  const mobileCard = useCallback(
+    (b) => (
+      <span className="flex min-w-0 items-stretch gap-3">
+        <TimeStub value={b.startsAt} highlight={b.id === nextId} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-start justify-between gap-2">
+            <span className="min-w-0 truncate font-semibold">{b.customer}</span>
+            <StatusChip status={b.status} booking={b} size="sm" />
+          </span>
+          <span className="mt-0.5 block truncate text-caption text-ink-neutral">{b.service}</span>
+          <span className="mt-2 flex items-center justify-between gap-2 text-caption">
+            <span className={cn("inline-flex min-w-0 items-center gap-1 truncate", b.stylistName ? "text-ink-neutral" : "font-semibold text-ink-warning")}>
+              {b.stylistName ? <UserRound className="size-3.5 shrink-0" aria-hidden /> : <Warning className="size-3.5 shrink-0" aria-hidden />}
+              <span className="truncate">{b.stylistName ?? "No stylist yet"}</span>
+            </span>
+            <span className="shrink-0 text-sm font-semibold tabular-nums">{money(b.payableAmount)}</span>
+          </span>
+        </span>
+      </span>
+    ),
+    [nextId]
   );
 
   return (
@@ -236,33 +315,53 @@ export default function AdminAppointmentsPage() {
                 ) : null}
               </AnimatePresence>
             </label>
-            <div className="flex items-center gap-2">
-              <DateRangePicker value={range} onChange={setRange} allowFuture anyLabel="Any date" label="Booking dates" className="min-w-0 flex-1 sm:flex-none" />
-              <AnimatePresence initial={false}>
-                {filtered ? (
-                  <motion.span key="reset" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}>
-                    <IconButton icon={RotateCcw} label="Reset filters" variant="soft" onClick={resetFilters} />
-                  </motion.span>
-                ) : null}
-              </AnimatePresence>
-            </div>
+            <AnimatePresence initial={false}>
+              {filtered ? (
+                <motion.span key="reset" className="hidden sm:block" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}>
+                  <IconButton icon={RotateCcw} label="Back to today" variant="soft" onClick={resetFilters} />
+                </motion.span>
+              ) : null}
+            </AnimatePresence>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-            <div className="no-scrollbar -mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0"><FilterTabs label="Booking status" options={STATUS_TABS} value={appointmentsFilter.status} onChange={(s) => dispatch(setAppointmentsStatusFilter(s))} className="w-max" /></div>
-            <div className="flex shrink-0 items-center gap-3">
-              <span className="hidden text-caption font-semibold text-ink-neutral tabular-nums lg:block">{total} total</span>
+            <div className="no-scrollbar -mx-3 min-w-0 overflow-x-auto px-3 sm:mx-0 sm:px-0">
+              <FilterTabs label="When" options={SCOPES} value={scope} onChange={(v) => setRange(SCOPES.find((s) => s.value === v).range(today))} className="w-max" />
+            </div>
+            <DateRangePicker value={range} onChange={setRange} allowFuture anyLabel="Pick dates" label="Booking dates" className="min-w-0 sm:flex-none" />
+          </div>
+          <div className="flex flex-col gap-2 border-t border-border/50 pt-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <div className="no-scrollbar -mx-3 min-w-0 overflow-x-auto px-3 sm:mx-0 sm:px-0"><FilterTabs label="Booking status" options={STATUS_TABS} value={appointmentsFilter.status} onChange={(s) => dispatch(setAppointmentsStatusFilter(s))} className="w-max" /></div>
+            {dayScoped ? null : (
               <FilterTabs
                 label="Sort bookings"
                 options={[
                   { value: "latest", label: "Recently booked" },
                   { value: "time", label: "By time" },
                 ]}
-                value={sort}
+                value={sortChoice}
                 onChange={setSort}
+                className="shrink-0"
               />
-            </div>
+            )}
           </div>
         </div>
+
+        {/* At a glance: what the list holds and what needs a hand */}
+        {appointments.length ? (
+          <div className="flex flex-wrap items-center gap-2 px-1">
+            <p className="mr-1 text-caption font-semibold text-ink-neutral tabular-nums">
+              {total === 1 ? "1 booking" : `${total} bookings`}
+              {scope !== "custom" && scope !== "all" ? `, ${SCOPES.find((s) => s.value === scope).label.toLowerCase()}` : ""}
+            </p>
+            {inService ? <ToneChip tone="info" icon={Scissors} size="sm">{inService} in service</ToneChip> : null}
+            {unassigned ? <ToneChip tone="warning" icon={Warning} size="sm">{unassigned === 1 ? "1 needs a stylist" : `${unassigned} need a stylist`}</ToneChip> : null}
+            {filtered ? (
+              <button type="button" onClick={resetFilters} className="tap ml-auto inline-flex h-9 items-center gap-1 rounded-full px-3 text-caption font-semibold text-ink-primary hover:bg-portal/10 sm:hidden">
+                <RotateCcw className="size-3.5" aria-hidden /> Back to today
+              </button>
+            ) : null}
+          </div>
+        ) : null}
 
         {appointmentsError && !appointments.length ? (
           <ErrorState title="Couldn't load bookings" description={appointmentsError} onRetry={() => refetch().unwrap()} />
@@ -273,15 +372,27 @@ export default function AdminAppointmentsPage() {
             rows={appointments}
             loading={appointmentsLoading}
             onRowClick={(b) => setSelectedId(b.id)}
+            mobileCard={mobileCard}
             empty={
-              <EmptyState
-                illustration={filtered ? "search" : "calendar"}
-                title={filtered ? "No matches" : "No bookings yet"}
-                description={filtered ? "Try another filter." : "New bookings land here live."}
-                actionLabel={filtered ? "Clear filters" : undefined}
-                actionIcon={RotateCcw}
-                onAction={resetFilters}
-              />
+              onlyDayFilter ? (
+                <EmptyState
+                  illustration="calendar"
+                  title={scope === "today" ? "No bookings today" : scope === "tomorrow" ? "Nothing tomorrow yet" : "No bookings then"}
+                  description="New bookings land here live."
+                  actionLabel="See all bookings"
+                  actionIcon={CalendarX2}
+                  onAction={() => setRange({ from: "", to: "" })}
+                />
+              ) : (
+                <EmptyState
+                  illustration={filtered ? "search" : "calendar"}
+                  title={filtered ? "No matches" : "No bookings yet"}
+                  description={filtered ? "Try another search or filter." : "New bookings land here live."}
+                  actionLabel={filtered ? "Back to today" : undefined}
+                  actionIcon={RotateCcw}
+                  onAction={resetFilters}
+                />
+              )
             }
           />
         )}
@@ -332,10 +443,16 @@ export default function AdminAppointmentsPage() {
           <div className="space-y-5">
             <div className="flex flex-wrap items-center gap-2">
               <StatusChip status={selected.status} booking={selected} />
+              {selected.id === nextId ? <ToneChip tone="primary">Next up</ToneChip> : null}
               <span className="inline-flex h-7 items-center gap-1.5 rounded-full bg-muted px-2.5 text-xs font-semibold text-ink-neutral">
                 <Clock className="size-3.5" aria-hidden /> {formatDuration(selected.durationMinutes)}
               </span>
             </div>
+            {selected.customerPhone ? (
+              <a href={`tel:${selected.customerPhone}`} className="tap inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-portal px-5 text-sm font-semibold text-portal-foreground shadow-soft sm:w-auto">
+                <Phone className="size-4" aria-hidden /> Call {selected.customer?.split(" ")[0] ?? "customer"}
+              </a>
+            ) : null}
             <BookingTimeline status={selected.status} times={selected.actualStartAt ? { STARTED: selected.actualStartAt } : {}} audience="staff" />
 
             <ul className="grid gap-2 sm:grid-cols-2">

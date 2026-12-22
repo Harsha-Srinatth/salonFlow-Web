@@ -1,7 +1,7 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Warning as AlertTriangle, CaretLeft as ChevronLeft, CaretRight as ChevronRight, CreditCard, Crown, ArrowSquareOut as ExternalLink, Plus, ArrowsClockwise as RefreshCw, ArrowCounterClockwise as RotateCcw, FloppyDisk as Save, MagnifyingGlass as Search, ShieldCheck, Sparkle as Sparkles, Star, Tag, Trash as Trash2, UsersThree as Users } from "@phosphor-icons/react";
+import { AnimatePresence, motion } from "motion/react";
+import { Warning as AlertTriangle, CaretLeft as ChevronLeft, CaretRight as ChevronRight, CreditCard, Crown, ArrowSquareOut as ExternalLink, Plus, ArrowsClockwise as RefreshCw, ArrowCounterClockwise as RotateCcw, FloppyDisk as Save, Hourglass, MagnifyingGlass as Search, ShieldCheck, Sparkle as Sparkles, Star, Tag, Trash as Trash2, UsersThree as Users } from "@phosphor-icons/react";
 import { Webhook } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { notify as toast } from "@/lib/notify";
@@ -15,6 +15,8 @@ import { AvatarBadge } from "@/admin/components/avatar-badge";
 import { EmptyState } from "@/admin/components/empty-state";
 import { ErrorBanner } from "@/admin/components/error-banner";
 import { Switch } from "@/admin/components/switch";
+import { SlideOver } from "@/admin/components/slide-over";
+import { AdminExpiringMembers, AdminPlanTierCard } from "@/components/kit-extra/admin-membership-tiers";
 import { getFirebaseIdToken } from "@/lib/auth/auth-client";
 import { toApiUrl } from "@/lib/api-base";
 import { cn } from "@/lib/utils";
@@ -68,37 +70,50 @@ function planToForm(plan) {
   };
 }
 
-function PlanEditor({ segment, icon: Icon, saved, form, onChange, onSave }) {
-  const reduce = useReducedMotion();
+const PLAN_NAME = { BASIC: "Basic", PREMIUM: "Premium" };
+
+/** Plan editor in a SlideOver: price first, then period, name, benefits. Drafts survive closing. */
+function PlanEditorSheet({ segment, icon: Icon, saved, form, onChange, onSave, onClose }) {
   const save = useAsyncAction({ successMs: 900 });
   const dirty = JSON.stringify(form) !== JSON.stringify(planToForm(saved));
   const price = Number(form.priceAmount);
   const priceChanged = saved && Number(saved.priceAmount) !== price;
   const setBenefit = (i, value) => onChange({ ...form, benefits: form.benefits.map((b, idx) => (idx === i ? value : b)) });
   return (
-    <motion.section initial={reduce ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={spring.soft} className="flex flex-col overflow-hidden rounded-card border border-border/60 bg-card shadow-soft">
-      <header className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3 sm:px-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-gold/16 text-ink-warning ring-1 ring-inset ring-gold/35">
-            <Icon className="size-5" aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <h2 className="truncate font-display text-headline font-semibold">{segment === "BASIC" ? "Basic" : "Premium"}</h2>
-            <p className="text-caption text-ink-neutral">{form.isActive ? "On sale" : "Hidden"}</p>
-          </div>
+    <SlideOver
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={`${PLAN_NAME[segment]} plan`}
+      description={dirty ? "Unsaved changes" : "Customers see this on the plans page"}
+      icon={Icon}
+      size="md"
+      footer={
+        <div className="flex w-full items-center gap-2">
+          <label className="mr-auto flex min-h-11 items-center gap-2.5 text-sm font-semibold">
+            <Switch checked={form.isActive} onChange={(isActive) => onChange({ ...form, isActive })} label={`${PLAN_NAME[segment]} plan on sale`} />
+            {form.isActive ? "On sale" : "Hidden"}
+          </label>
+          {dirty ? (
+            <ButtonLoadingMorph variant="ghost" icon={RotateCcw} onClick={() => onChange(planToForm(saved))}>
+              Reset
+            </ButtonLoadingMorph>
+          ) : null}
+          <ButtonLoadingMorph icon={Save} state={save.state} disabled={!dirty && save.state === "idle"} loadingLabel="Saving…" successLabel="Saved" onClick={() => save.run(onSave)}>
+            Save
+          </ButtonLoadingMorph>
         </div>
-        <Switch checked={form.isActive} onChange={(isActive) => onChange({ ...form, isActive })} label={`${segment} plan on sale`} />
-      </header>
-
-      <div className="flex-1 space-y-5 p-4 sm:p-5">
-        <div className="rounded-2xl bg-portal/8 p-4 ring-1 ring-inset ring-portal/20 focus-within:ring-2 focus-within:ring-portal">
-          <label htmlFor={`price-${segment}`} className="text-micro font-semibold text-ink-neutral">
-            Price · Razorpay charge
+      }
+    >
+      <div className="space-y-5">
+        <div className="surface-well rounded-2xl p-4 focus-within:ring-2 focus-within:ring-portal">
+          <label htmlFor={`price-${segment}`} className="text-caption font-semibold text-ink-neutral">
+            Price, charged through Razorpay
           </label>
           <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-display text-2xl font-bold text-ink-neutral">₹</span>
-            <input id={`price-${segment}`} inputMode="numeric" type="number" min="1" value={form.priceAmount} onChange={(e) => onChange({ ...form, priceAmount: e.target.value })} className="w-full min-w-0 bg-transparent font-display text-4xl font-bold tracking-tight tabular-nums outline-none" />
+            <span className="font-num text-2xl font-semibold text-ink-neutral">₹</span>
+            <input id={`price-${segment}`} inputMode="numeric" type="number" min="1" value={form.priceAmount} onChange={(e) => onChange({ ...form, priceAmount: e.target.value })} className="w-full min-w-0 bg-transparent font-num text-4xl font-semibold tracking-tight tabular-nums outline-none" />
           </div>
+          {Number(form.durationMonths) > 1 && price ? <p className="pt-1 text-caption text-ink-neutral tabular-nums">{inr(Math.round(price / Number(form.durationMonths)))} a month</p> : null}
           <AnimatePresence initial={false}>
             {priceChanged ? (
               <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="pt-2 text-caption text-ink-neutral">
@@ -117,7 +132,7 @@ function PlanEditor({ segment, icon: Icon, saved, form, onChange, onSave }) {
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <p className="text-caption font-semibold text-ink-neutral">Benefits · {form.benefits.filter((b) => b.trim()).length}</p>
+            <p className="text-caption font-semibold text-ink-neutral">Benefits ({form.benefits.filter((b) => b.trim()).length})</p>
             <ButtonLoadingMorph size="sm" variant="outline" icon={Plus} onClick={() => onChange({ ...form, benefits: [...form.benefits, ""] })}>
               Add
             </ButtonLoadingMorph>
@@ -132,21 +147,7 @@ function PlanEditor({ segment, icon: Icon, saved, form, onChange, onSave }) {
           </AnimatePresence>
         </div>
       </div>
-
-      <footer className="flex items-center justify-between gap-3 border-t border-border/60 px-4 py-3 sm:px-5">
-        <span className={cn("text-caption font-semibold", dirty ? "text-ink-warning" : "text-ink-neutral")}>{dirty ? "Unsaved" : "Saved"}</span>
-        <div className="flex gap-2">
-          {dirty ? (
-            <ButtonLoadingMorph variant="ghost" icon={RotateCcw} onClick={() => onChange(planToForm(saved))}>
-              Reset
-            </ButtonLoadingMorph>
-          ) : null}
-          <ButtonLoadingMorph icon={Save} state={save.state} disabled={!dirty && save.state === "idle"} loadingLabel="Saving…" successLabel="Saved" onClick={() => save.run(onSave)}>
-            Save
-          </ButtonLoadingMorph>
-        </div>
-      </footer>
-    </motion.section>
+    </SlideOver>
   );
 }
 
@@ -319,6 +320,8 @@ export default function AdminMembershipPage() {
   const [center, setCenter] = useState(null);
   const [tab, setTab] = useState("plans");
   const [forms, setForms] = useState({ BASIC: planToForm(null), PREMIUM: planToForm(null) });
+  const [editing, setEditing] = useState(null); // "BASIC" | "PREMIUM" while the editor is open
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const loadCenter = useCallback(async () => {
     try {
@@ -326,6 +329,7 @@ export default function AdminMembershipPage() {
       setCenter(data);
       const byId = (segment) => (data.paidPlans ?? []).find((plan) => plan.segment === segment);
       setForms({ BASIC: planToForm(byId("BASIC")), PREMIUM: planToForm(byId("PREMIUM")) });
+      setRefreshKey((k) => k + 1);
       setLoadError("");
     } catch (error) {
       setLoadError(error.message ?? "Could not load membership plans");
@@ -355,7 +359,7 @@ export default function AdminMembershipPage() {
           isActive: form.isActive,
         }),
       });
-      toast.success(`${segment === "BASIC" ? "Basic" : "Premium"} plan saved`);
+      toast.success(`${PLAN_NAME[segment]} plan saved`);
       await loadCenter();
     } catch (error) {
       toast.error(error.message ?? "Could not save plan");
@@ -368,6 +372,7 @@ export default function AdminMembershipPage() {
   const razorpay = center?.razorpay;
 
   const firstLoad = loading && !center;
+  const isDraft = (segment) => JSON.stringify(forms[segment]) !== JSON.stringify(planToForm(saved[segment]));
 
   return (
     <AdminLayout
@@ -413,10 +418,10 @@ export default function AdminMembershipPage() {
         </AnimatePresence>
 
         <div className="stat-strip grid-cols-2 xl:grid-cols-4">
-          <StatCard icon={Users} label="Free" value={counts.FREE ?? 0} tone="neutral" loading={firstLoad} />
-          <StatCard icon={Star} label="Basic" value={counts.BASIC ?? 0} tone="gold" loading={firstLoad} />
-          <StatCard icon={Crown} label="Premium" value={counts.PREMIUM ?? 0} tone="gold" loading={firstLoad} />
-          <StatCard icon={CreditCard} label="Revenue · 30d" value={Number(stats?.revenue30d ?? 0)} format={inr} tone="success" loading={firstLoad} />
+          <StatCard icon={Crown} label="Paid members" value={(counts.BASIC ?? 0) + (counts.PREMIUM ?? 0)} tone="gold" loading={firstLoad} />
+          <StatCard icon={CreditCard} label="Revenue, last 30 days" value={Number(stats?.revenue30d ?? 0)} format={inr} tone="success" loading={firstLoad} />
+          <StatCard icon={Hourglass} label="Ending in 7 days" value={stats?.expiringSoon ?? 0} tone={stats?.expiringSoon ? "warning" : "neutral"} loading={firstLoad} onClick={() => { setTab("plans"); document.getElementById("expiring-title")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
+          <StatCard icon={Users} label="Free customers" value={counts.FREE ?? 0} tone="neutral" loading={firstLoad} />
         </div>
 
         <AnimatedTabBar
@@ -435,22 +440,28 @@ export default function AdminMembershipPage() {
               loadError && !center ? (
                 <ErrorState title="Couldn't load plans" description={loadError} onRetry={loadCenter} />
               ) : firstLoad ? (
-                <div className="grid gap-4 lg:grid-cols-2">
+                <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
                   <SkeletonCard />
                   <SkeletonCard />
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <div className="grid gap-4 lg:grid-cols-2">
-                    <PlanEditor segment="BASIC" icon={Star} saved={saved.BASIC} form={forms.BASIC} onChange={(f) => setForms((c) => ({ ...c, BASIC: f }))} onSave={() => savePlan("BASIC")} />
-                    <PlanEditor segment="PREMIUM" icon={Crown} saved={saved.PREMIUM} form={forms.PREMIUM} onChange={(f) => setForms((c) => ({ ...c, PREMIUM: f }))} onSave={() => savePlan("PREMIUM")} />
+                  <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+                    <AdminPlanTierCard name="Basic" icon={Star} plan={saved.BASIC} members={counts.BASIC ?? 0} draft={isDraft("BASIC")} index={0} onEdit={() => setEditing("BASIC")} />
+                    <AdminPlanTierCard name="Premium" icon={Crown} plan={saved.PREMIUM} members={counts.PREMIUM ?? 0} lowerName={saved.BASIC?.name || "Basic"} draft={isDraft("PREMIUM")} featured index={1} onEdit={() => setEditing("PREMIUM")} />
                   </div>
-                  <div className="flex items-start gap-3 rounded-card border border-dashed border-border bg-card/60 p-4 text-sm">
-                    <Users className="mt-0.5 size-4 shrink-0 text-portal" aria-hidden />
-                    <div>
-                      <p className="font-semibold">{center?.freePlan?.name ?? "Free"} · default</p>
-                      <p className="text-caption text-ink-neutral">{center?.freePlan?.tagline} Always on, no price.</p>
+                  <div className="grid gap-4 lg:grid-cols-[1fr_2fr] [&>*]:min-w-0">
+                    <div className="surface-well flex items-start gap-3 rounded-card p-4 text-sm">
+                      <Users className="mt-0.5 size-5 shrink-0 text-portal" aria-hidden />
+                      <div className="min-w-0">
+                        <p className="font-semibold">{center?.freePlan?.name ?? "Free"}, the default</p>
+                        <p className="text-caption text-ink-neutral">{center?.freePlan?.tagline} Always on, no price.</p>
+                        <p className="mt-2 text-caption text-ink-neutral">
+                          <span className="font-semibold text-foreground tabular-nums">{counts.FREE ?? 0}</span> customers
+                        </p>
+                      </div>
                     </div>
+                    <AdminExpiringMembers days={14} refreshKey={refreshKey} />
                   </div>
                 </div>
               )
@@ -460,6 +471,18 @@ export default function AdminMembershipPage() {
           </motion.div>
         </AnimatePresence>
       </div>
+
+      {editing ? (
+        <PlanEditorSheet
+          segment={editing}
+          icon={editing === "BASIC" ? Star : Crown}
+          saved={saved[editing]}
+          form={forms[editing]}
+          onChange={(f) => setForms((c) => ({ ...c, [editing]: f }))}
+          onSave={() => savePlan(editing)}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </AdminLayout>
   );
 }

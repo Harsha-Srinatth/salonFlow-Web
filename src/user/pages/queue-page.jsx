@@ -1,16 +1,17 @@
 "use client";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { Warning as AlertTriangle, BellRinging as BellRing, CalendarPlus, Clock as Clock3, HourglassMedium as Hourglass, Info, ArrowsClockwise as RefreshCw, Scissors, Ticket, UserCircle as UserRound, UsersThree as Users, WifiHigh as Wifi, WifiSlash as WifiOff, Lightning as Zap } from "@phosphor-icons/react";
+import { Warning as AlertTriangle, CalendarPlus, HourglassMedium as Hourglass, ArrowsClockwise as RefreshCw, Scissors, UsersThree as Users, WifiHigh as Wifi, WifiSlash as WifiOff, Lightning as Zap } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/components/auth/auth-provider";
-import { EmptyState, ErrorState, IconButton, PullToRefresh, QueuePosition, StatusChip } from "@/components/kit";
+import { EmptyState, ErrorState, IconButton, PullToRefresh } from "@/components/kit";
+import { UserVisitsQueueHero } from "@/components/kit-extra/user-visits-queue-hero";
 import { SkeletonList, SkeletonShimmer } from "@/components/motion/skeleton-shimmer";
 import { haptic, spring } from "@/components/motion/presets";
 import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notify";
-import { QUEUE_CONFIDENCE_LABEL, formatClockTime, formatWaitLabel } from "@/lib/queue-utils";
+import { formatClockTime, formatWaitLabel } from "@/lib/queue-utils";
 import { connectQueueRealtime, disconnectQueueRealtime, fetchMyQueueStatus, fetchQueueBoard } from "@/store/queue-slice";
 import { useCustomerText } from "../portal/user-frame-context";
 import { UserLayout } from "../portal/user-layout";
@@ -22,34 +23,6 @@ const OFFLINE_POLL_MS = 30000;
 const STALE_TICKET_POLL_MS = 60000;
 /** "Your turn soon" once this close (one person ahead or fewer, or within this many minutes). */
 const SOON_MINUTES = 10;
-
-const waitFmt = (n) => formatWaitLabel(n);
-const avgFmt = (n) => (Math.round(n) > 0 ? formatWaitLabel(n) : "None");
-
-function TurnSoonBanner({ entry }) {
-  const reduce = useReducedMotion();
-  return (
-    <motion.div
-      role="status"
-      initial={reduce ? { opacity: 0 } : { opacity: 0, y: -12, scale: 0.97 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={spring.bouncy}
-      className="relative flex items-center gap-3 overflow-hidden rounded-card bg-success/12 p-4 shadow-[inset_0_0_0_1px_hsl(var(--success)/0.3)]"
-    >
-      <span className="relative grid size-11 shrink-0 place-items-center rounded-full bg-success text-success-foreground">
-        <span aria-hidden className="kit-live-ping absolute inset-0 rounded-full bg-success/50" />
-        <BellRing className="relative size-5" aria-hidden />
-      </span>
-      <span className="min-w-0">
-        <span className="block font-display text-[1.25rem] text-ink-success">Your turn soon</span>
-        <span className="block text-caption text-ink-neutral">
-          Head to the salon, {entry.peopleAhead ? `${entry.peopleAhead} ahead of you` : "you're next"}
-        </span>
-      </span>
-    </motion.div>
-  );
-}
 
 /** Not in the queue: the salon's state now, as this page's one lacquer surface. */
 function SalonNowHero({ next, summary }) {
@@ -88,11 +61,13 @@ function SalonNowHero({ next, summary }) {
 
 /** Queue numbers as one divided strip (2 x 2 on phones, 4 across wider). */
 function QueueStats({ summary, next }) {
+  const text = useCustomerText();
+  const avg = Math.round(Number(summary.averageWaitMinutes ?? 0));
   const cells = [
-    { icon: Users, label: "Waiting", value: String(summary.waitingCount ?? 0) },
-    { icon: Scissors, label: "In a chair", value: String(summary.inServiceCount ?? 0) },
-    { icon: Hourglass, label: "Average wait", value: avgFmt(Number(summary.averageWaitMinutes ?? 0)) },
-    { icon: Zap, label: "Next free", value: waitFmt(Number(next ?? 0)) },
+    { icon: Users, label: text("Waiting", "వెయిటింగ్"), value: String(summary.waitingCount ?? 0) },
+    { icon: Scissors, label: text("In a chair", "సర్వీస్‌లో"), value: String(summary.inServiceCount ?? 0) },
+    { icon: Hourglass, label: text("Average wait", "సగటు వెయిటింగ్"), value: avg > 0 ? formatWaitLabel(avg) : text("None", "లేదు") },
+    { icon: Zap, label: text("Next free", "తర్వాత ఖాళీ"), value: next == null ? "—" : formatWaitLabel(Number(next)) },
   ];
   return (
     <section aria-label="Queue numbers" className="surface-card grid grid-cols-2 overflow-hidden rounded-card sm:grid-cols-4">
@@ -108,19 +83,9 @@ function QueueStats({ summary, next }) {
   );
 }
 
-function Fact({ icon: Icon, label, value }) {
-  return (
-    <div className="surface-card min-w-0 rounded-2xl p-3">
-      <p className="flex items-center gap-1.5 text-caption text-ink-neutral">
-        <Icon className="size-3.5" aria-hidden /> {label}
-      </p>
-      <p className="mt-0.5 truncate text-sm font-semibold tabular-nums">{value}</p>
-    </div>
-  );
-}
-
 function BoardRow({ entry, isMine }) {
   const reduce = useReducedMotion();
+  const text = useCustomerText();
   const inService = entry.status === "STARTED";
   return (
     <motion.li
@@ -137,7 +102,7 @@ function BoardRow({ entry, isMine }) {
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2 truncate text-sm font-semibold">
           <span className="tabular-nums">#{entry.ticket}</span>
-          {isMine ? <span className="rounded-full bg-portal px-2 py-0.5 text-micro font-bold text-portal-foreground">You</span> : null}
+          {isMine ? <span className="rounded-full bg-portal px-2 py-0.5 text-micro font-bold text-portal-foreground">{text("You", "మీరు")}</span> : null}
         </p>
         <p className="truncate text-caption text-ink-neutral">
           {entry.serviceName}
@@ -146,10 +111,24 @@ function BoardRow({ entry, isMine }) {
       </div>
       <div className="text-right">
         <p className="text-sm font-semibold tabular-nums">{formatWaitLabel(inService ? entry.remainingMinutes : entry.waitMinutes)}</p>
-        <p className="text-micro text-ink-neutral">{inService ? "left" : formatClockTime(entry.expectedStartAt)}</p>
+        <p className="text-micro text-ink-neutral">{inService ? text("left", "మిగిలింది") : formatClockTime(entry.expectedStartAt)}</p>
       </div>
-      <StatusChip status={entry.status} audience="customer" size="sm" iconOnly />
     </motion.li>
+  );
+}
+
+function BoardGroup({ title, note, entries, myTickets }) {
+  return (
+    <div>
+      <SectionHeading title={title} note={note} />
+      <ol className="space-y-2">
+        <AnimatePresence initial={false}>
+          {entries.map((entry) => (
+            <BoardRow key={entry.ticket} entry={entry} isMine={myTickets.has(entry.ticket)} />
+          ))}
+        </AnimatePresence>
+      </ol>
+    </div>
   );
 }
 
@@ -201,9 +180,13 @@ export default function UserQueuePage() {
       nudged.current = true;
       // Vibration needs a prior user gesture; skip it (and the console warning) on a cold load.
       if (navigator.userActivation?.hasBeenActive) haptic("warning");
-      notify.info("Your turn is close", { description: "Head to the salon" });
+      notify.info(text("Your turn is close", "మీ వంతు దగ్గరలో ఉంది"), { description: text("Head to the salon", "సెలూన్‌కి బయలుదేరండి") });
     }
-  }, [soon]);
+  }, [soon, text]);
+
+  const entries = board?.entries ?? [];
+  const inChairs = entries.filter((entry) => entry.status === "STARTED");
+  const waiting = entries.filter((entry) => entry.status !== "STARTED");
 
   return (
     <UserLayout
@@ -215,7 +198,7 @@ export default function UserQueuePage() {
             className={cn("hidden h-8 items-center gap-1.5 rounded-full px-3 text-caption font-semibold sm:inline-flex", realtimeConnected ? "bg-success/12 text-ink-success" : "bg-muted text-ink-neutral")}
           >
             {realtimeConnected ? <Wifi className="size-3.5" aria-hidden /> : <WifiOff className="size-3.5" aria-hidden />}
-            {realtimeConnected ? "Live" : "Offline"}
+            {realtimeConnected ? text("Live", "లైవ్") : text("Offline", "ఆఫ్‌లైన్")}
           </span>
           <IconButton icon={RefreshCw} label="Refresh" disabled={refreshing} onClick={() => void refresh()} className={cn("hidden sm:inline-grid", refreshing && "[&_svg]:animate-spin")} />
         </>
@@ -230,61 +213,24 @@ export default function UserQueuePage() {
               </p>
             ) : null}
 
-            <AnimatePresence>{soon ? <TurnSoonBanner key="soon" entry={active} /> : null}</AnimatePresence>
-
             {isFirstLoad ? (
               <SkeletonShimmer className="h-56 rounded-card" />
             ) : (boardError || mineError) && !board && !mine ? (
-              <ErrorState title="Queue unavailable" onRetry={refresh} offline={typeof navigator !== "undefined" && navigator.onLine === false} />
+              <ErrorState title={text("Queue unavailable", "క్యూ అందుబాటులో లేదు")} onRetry={refresh} offline={typeof navigator !== "undefined" && navigator.onLine === false} />
             ) : active ? (
-              <>
-                <QueuePosition
-                  position={active.positionInLane ?? active.salonPosition ?? 1}
-                  peopleAhead={active.peopleAhead ?? 0}
-                  waitMinutes={inService ? active.remainingMinutes : active.waitMinutes}
-                  status={active.status}
-                  ticket={active.ticket}
-                />
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  <Fact icon={Clock3} label={inService ? "Done by" : "Starts"} value={formatClockTime(inService ? active.expectedEndAt : active.expectedStartAt)} />
-                  <Fact icon={Ticket} label="Salon spot" value={inService ? "In chair" : (active.salonPosition ?? "–")} />
-                  <Fact icon={Scissors} label="Service" value={active.serviceName} />
-                  <Fact icon={UserRound} label="Stylist" value={active.stylistName ?? "Pending"} />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {active.delayMinutes > 0 ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-warning/14 px-3 py-1.5 text-caption font-semibold text-ink-warning">
-                      <Clock3 className="size-3.5" aria-hidden /> Running {formatWaitLabel(active.delayMinutes)} late
-                    </span>
-                  ) : null}
-                  {active.needsAssignment ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-destructive/12 px-3 py-1.5 text-caption font-semibold text-ink-destructive">
-                      <AlertTriangle className="size-3.5" aria-hidden /> Stylist pending
-                    </span>
-                  ) : null}
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-caption font-semibold text-ink-neutral">
-                    <Info className="size-3.5" aria-hidden /> {QUEUE_CONFIDENCE_LABEL[summary?.confidence] ?? QUEUE_CONFIDENCE_LABEL.LOW}
-                  </span>
-                </div>
-              </>
+              <UserVisitsQueueHero entry={active} text={text} />
             ) : (
               <SalonNowHero next={next} summary={summary} />
             )}
 
-            {summary ? <QueueStats summary={summary} next={next} /> : null}
+            {summary && !active ? <QueueStats summary={summary} next={next} /> : null}
           </div>
 
-          <section className="lg:col-span-5" aria-label="Live board">
-            <SectionHeading title={text("People waiting", "వెయిట్ చేస్తున్నవాళ్లు")} note={board?.entries?.length ? text(`${board.entries.length} in line`, `${board.entries.length} మంది`) : undefined} />
-            {board?.entries?.length ? (
+          <section className="space-y-5 lg:col-span-5" aria-label={text("Live board", "లైవ్ బోర్డు")}>
+            {entries.length ? (
               <LayoutGroup>
-                <ol className="space-y-2">
-                  <AnimatePresence initial={false}>
-                    {board.entries.map((entry) => (
-                      <BoardRow key={entry.ticket} entry={entry} isMine={myTickets.has(entry.ticket)} />
-                    ))}
-                  </AnimatePresence>
-                </ol>
+                {inChairs.length ? <BoardGroup title={text("In a chair now", "ఇప్పుడు సర్వీస్‌లో")} note={String(inChairs.length)} entries={inChairs} myTickets={myTickets} /> : null}
+                {waiting.length ? <BoardGroup title={text("Waiting", "వెయిటింగ్‌లో")} note={text(`${waiting.length} in line`, `${waiting.length} మంది`)} entries={waiting} myTickets={myTickets} /> : null}
               </LayoutGroup>
             ) : isFirstLoad ? (
               <SkeletonList rows={4} label="Loading queue" />
@@ -293,7 +239,7 @@ export default function UserQueuePage() {
             )}
             {board?.truncated ? (
               <p className="mt-3 text-caption text-ink-neutral">
-                Showing {board.entries.length} of {board.totalEntries}
+                {text(`Showing ${board.entries.length} of ${board.totalEntries}`, `${board.totalEntries}లో ${board.entries.length} చూపిస్తున్నాం`)}
               </p>
             ) : null}
           </section>

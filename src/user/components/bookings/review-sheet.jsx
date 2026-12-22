@@ -6,9 +6,10 @@ import { Avatar } from "@/components/kit";
 import { NEGATIVE_TAGS, POSITIVE_TAGS, isPositiveTag, timeAgo } from "@/lib/feedback-tags";
 import { formatIsoDate, salonDateOf } from "@/lib/salon-date";
 import { cn } from "@/lib/utils";
+import { useCustomerText } from "../../portal/user-frame-context";
 
-const MOOD = ["Tap a star to rate", "Very poor", "Poor", "Okay", "Good", "Excellent"];
-const PROMPT = ["", "What went wrong?", "What could we do better?", "What could be better?", "What did you like?", "What stood out?"];
+const MOOD = [["Tap a star to rate", "స్టార్ నొక్కి రేటింగ్ ఇవ్వండి"], ["Very poor", "చాలా బాలేదు"], ["Poor", "బాలేదు"], ["Okay", "పర్వాలేదు"], ["Good", "బాగుంది"], ["Excellent", "అద్భుతం"]];
+const PROMPT = [["", ""], ["What went wrong?", "ఏం తప్పు జరిగింది?"], ["What could we do better?", "ఇంకా ఏం బాగా చేయొచ్చు?"], ["What could be better?", "ఏది ఇంకా బాగుండొచ్చు?"], ["What did you like?", "మీకు ఏం నచ్చింది?"], ["What stood out?", "ఏది బాగా నచ్చింది?"]];
 
 function visitLine(booking) {
   if (!booking) return "";
@@ -45,6 +46,7 @@ function Chip({ label, selected, onClick, positive }) {
  */
 export function ReviewSheet({ open, onOpenChange, booking, rating, onRating, comment, onComment, complaint, onComplaint, tags = [], onTags, onSubmit }) {
   const reduce = useReducedMotion();
+  const text = useCustomerText();
   const { state, run } = useAsyncAction({ successMs: 700 });
   const positive = rating >= 4;
   const options = rating === 0 ? [] : positive ? POSITIVE_TAGS : NEGATIVE_TAGS;
@@ -70,15 +72,15 @@ export function ReviewSheet({ open, onOpenChange, booking, rating, onRating, com
       icon={MessageSquareHeart}
       size="sm"
       footer={
-        <ButtonLoadingMorph state={state} icon={Send} fullWidth disabled={rating < 1} onClick={() => run(onSubmit)} successLabel="Thank you!">
-          {rating < 1 ? "Pick a rating first" : "Post review"}
+        <ButtonLoadingMorph state={state} icon={Send} fullWidth disabled={rating < 1} onClick={() => run(onSubmit)} successLabel={text("Thank you!", "ధన్యవాదాలు!")}>
+          {rating < 1 ? text("Pick a rating first", "ముందు రేటింగ్ ఇవ్వండి") : text("Post review", "రివ్యూ పంపండి")}
         </ButtonLoadingMorph>
       }
     >
       <div className="space-y-5">
         <div className="flex flex-col items-center gap-2 rounded-2xl surface-well px-4 pt-5 pb-4">
           {booking?.stylistName ? <Avatar name={booking.stylistName} size="lg" /> : null}
-          <p className="text-sm text-ink-neutral">{booking?.stylistName ? `How was your visit with ${booking.stylistName.split(" ")[0]}?` : "How was your visit?"}</p>
+          <p className="text-sm text-ink-neutral">{booking?.stylistName ? text(`How was your visit with ${booking.stylistName.split(" ")[0]}?`, `${booking.stylistName.split(" ")[0]}తో మీ విజిట్ ఎలా ఉంది?`) : text("How was your visit?", "మీ విజిట్ ఎలా ఉంది?")}</p>
           <Rating value={rating} onChange={pickRating} size="lg" label="Your rating" />
           <AnimatePresence mode="wait" initial={false}>
             <motion.p
@@ -89,7 +91,7 @@ export function ReviewSheet({ open, onOpenChange, booking, rating, onRating, com
               className={cn("h-5 text-sm font-semibold", rating === 0 ? "text-ink-neutral" : positive ? "text-ink-success" : rating === 3 ? "text-ink-warning" : "text-ink-destructive")}
               aria-live="polite"
             >
-              {MOOD[rating]}
+              {text(...MOOD[rating])}
             </motion.p>
           </AnimatePresence>
         </div>
@@ -98,7 +100,7 @@ export function ReviewSheet({ open, onOpenChange, booking, rating, onRating, com
           {rating > 0 ? (
             <motion.div key="details" initial={reduce ? { opacity: 0 } : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={spring.soft} className="space-y-5 overflow-hidden">
               <div>
-                <p className="mb-2.5 text-sm font-semibold">{PROMPT[rating]}</p>
+                <p className="mb-2.5 text-sm font-semibold">{text(...PROMPT[rating])}</p>
                 <motion.div layout className="flex flex-wrap gap-2">
                   {options.map((tag) => (
                     <Chip key={tag} label={tag} positive={positive} selected={tags.includes(tag)} onClick={() => toggleTag(tag)} />
@@ -107,7 +109,7 @@ export function ReviewSheet({ open, onOpenChange, booking, rating, onRating, com
               </div>
               <FloatingLabelInput
                 as="textarea"
-                label={positive ? "Tell us more (optional)" : "What happened? (optional)"}
+                label={positive ? text("Tell us more (optional)", "ఇంకా చెప్పండి (ఐచ్ఛికం)") : text("What happened? (optional)", "ఏం జరిగింది? (ఐచ్ఛికం)")}
                 rows={3}
                 maxLength={2000}
                 value={comment}
@@ -127,15 +129,15 @@ export function ReviewSheet({ open, onOpenChange, booking, rating, onRating, com
                 >
                   <Flag className={cn("size-5 shrink-0", complaint ? "text-ink-destructive" : "text-ink-neutral")} aria-hidden />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold">Ask the manager to contact me</span>
-                    <span className="block text-caption text-ink-neutral">Flags this as a complaint so it's handled first</span>
+                    <span className="block text-sm font-semibold">{text("Ask the manager to contact me", "మేనేజర్ నాకు ఫోన్ చేయాలి")}</span>
+                    <span className="block text-caption text-ink-neutral">{text("Flags this as a complaint so it's handled first", "ఫిర్యాదుగా గుర్తించి ముందుగా చూస్తారు")}</span>
                   </span>
                   <span className={cn("flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors", complaint ? "bg-destructive" : "bg-muted-foreground/30")}>
                     <motion.span layout={!reduce} transition={spring.snappy} className={cn("size-6 rounded-full bg-white shadow-soft", complaint && "ml-auto")} />
                   </span>
                 </button>
               ) : null}
-              <p className="text-center text-caption text-ink-neutral">Your review is shared with the salon team.</p>
+              <p className="text-center text-caption text-ink-neutral">{text("Your review is shared with the salon team.", "మీ రివ్యూ సెలూన్ టీమ్‌కి చేరుతుంది.")}</p>
             </motion.div>
           ) : null}
         </AnimatePresence>

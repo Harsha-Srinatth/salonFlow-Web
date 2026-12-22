@@ -1,15 +1,20 @@
-import { CalendarDots as CalendarClock, DownloadSimple as Download, Receipt as ReceiptText, UserCircle as UserRound } from "@phosphor-icons/react";
+import { CalendarDots as CalendarClock, DownloadSimple as Download, Receipt as ReceiptText, Trash, UserCircle as UserRound } from "@phosphor-icons/react";
 import { ResponsiveModal, StatusChip } from "@/components/kit";
+import { normalizeBookingStatus } from "@/lib/booking-pending-status";
 import { formatMoney } from "@/lib/format";
 import { formatSalonDateTime } from "@/lib/salon-date";
 import { toApiUrl } from "@/lib/api-base";
+import { useCustomerText } from "../../portal/user-frame-context";
+import { UPCOMING_STATUSES } from "../../lib/bookings";
 
 /**
- * Invoice view: the booking's billed figures at a glance plus the server-generated PDF
- * (GET /api/customer/bookings/:id/invoice.pdf, same link the old History page used).
+ * Visit details / bill: the booking's billed figures at a glance plus the server-generated PDF
+ * (GET /api/customer/bookings/:id/invoice.pdf). Past visits can be removed from history here.
  */
-export function InvoiceSheet({ open, onOpenChange, booking }) {
+export function InvoiceSheet({ open, onOpenChange, booking, onRemove }) {
+  const text = useCustomerText();
   if (!booking) return null;
+  const upcoming = UPCOMING_STATUSES.has(normalizeBookingStatus(booking.status));
   const paid = Number(booking.payableAmount ?? 0);
   const discount = Number(booking.discountAmount ?? 0);
   const services = `${booking.service ?? ""}`.split(/,\s*/).filter(Boolean);
@@ -17,18 +22,25 @@ export function InvoiceSheet({ open, onOpenChange, booking }) {
     <ResponsiveModal
       open={open}
       onOpenChange={onOpenChange}
-      title="Invoice"
-      icon={ReceiptText}
+      title={upcoming ? text("Visit details", "విజిట్ వివరాలు") : text("Bill", "బిల్లు")}
+      icon={upcoming ? CalendarClock : ReceiptText}
       size="sm"
       footer={
-        <a
-          href={toApiUrl(`/api/customer/bookings/${booking.id}/invoice.pdf`)}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-portal text-sm font-semibold text-portal-foreground shadow-soft hover:shadow-glow"
-        >
-          <Download className="size-4" aria-hidden /> Download PDF
-        </a>
+        <div className="w-full space-y-2">
+          <a
+            href={toApiUrl(`/api/customer/bookings/${booking.id}/invoice.pdf`)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-portal text-sm font-semibold text-portal-foreground shadow-soft hover:shadow-glow"
+          >
+            <Download className="size-4" aria-hidden /> {text("Download PDF", "PDF డౌన్‌లోడ్")}
+          </a>
+          {onRemove ? (
+            <button type="button" onClick={() => onRemove(booking)} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-ink-neutral hover:bg-muted">
+              <Trash className="size-4" aria-hidden /> {text("Remove from history", "హిస్టరీ నుంచి తీసేయండి")}
+            </button>
+          ) : null}
+        </div>
       }
     >
       <div className="surface-well relative overflow-hidden rounded-[22px] p-5">
@@ -55,12 +67,12 @@ export function InvoiceSheet({ open, onOpenChange, booking }) {
         <dl className="mt-4 space-y-1.5 border-t border-dashed border-border pt-3 text-sm">
           {discount > 0 ? (
             <div className="flex justify-between text-ink-success">
-              <dt>Discount</dt>
+              <dt>{text("Discount", "డిస్కౌంట్")}</dt>
               <dd className="font-semibold tabular-nums">−{formatMoney(discount)}</dd>
             </div>
           ) : null}
           <div className="flex items-end justify-between">
-            <dt className="font-semibold">Amount</dt>
+            <dt className="font-semibold">{text("Amount", "మొత్తం")}</dt>
             <dd className="text-title font-semibold tabular-nums">{formatMoney(paid)}</dd>
           </div>
         </dl>

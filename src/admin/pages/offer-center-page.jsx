@@ -69,7 +69,7 @@ const STATUS = {
   live: { label: "Live", tone: "success", icon: CircleCheck },
   scheduled: { label: "Soon", tone: "info", icon: Hourglass },
   ended: { label: "Ended", tone: "neutral", icon: TimerOff },
-  off: { label: "Off", tone: "neutral", icon: CircleDashed },
+  off: { label: "Paused", tone: "neutral", icon: CircleDashed },
 }
 
 function statusOf(item, now) {
@@ -84,6 +84,43 @@ function whenLabel(item, status) {
   if (status === "scheduled") return `From ${dayLabel(item.startAt)}`
   if (item.endAt) return `Until ${dayLabel(item.endAt)}`
   return "Always on"
+}
+
+// Status pills: the default hides paused and ended offers so the list is "what customers can get".
+const STATUS_FILTERS = [
+  { value: "ACTIVE", label: "Live and soon", match: (s) => s === "live" || s === "scheduled" },
+  { value: "LIVE", label: "Live", match: (s) => s === "live" },
+  { value: "SCHEDULED", label: "Soon", match: (s) => s === "scheduled" },
+  { value: "INACTIVE", label: "Paused or ended", match: (s) => s === "off" || s === "ended" },
+  { value: "ALL", label: "All", match: () => true },
+]
+
+/** What the offer is worth to a customer, in rupees, in one line. */
+function OfferValue({ offer }) {
+  if (offer.type === "COMBO") {
+    return (
+      <p className="text-caption text-ink-neutral">
+        {offer.savings ? (
+          <>
+            Saves <span className="font-semibold text-ink-success tabular-nums">{inr(offer.savings)}</span> on {offer.serviceCount} services
+          </>
+        ) : (
+          `${offer.serviceCount} services in one price`
+        )}
+      </p>
+    )
+  }
+  if (offer.type === "GLOBAL") return <p className="text-caption text-ink-neutral">On every service without a bigger offer</p>
+  if (!offer.basePrice) return <p className="text-caption text-ink-neutral">Service no longer on the menu</p>
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-1.5 text-caption text-ink-neutral">
+      <span className="text-sm font-semibold text-foreground tabular-nums">{inr(offer.finalPrice)}</span>
+      <span className="line-through tabular-nums">{inr(offer.basePrice)}</span>
+      <span>
+        saves <span className="font-semibold text-ink-success tabular-nums">{inr(offer.basePrice - offer.finalPrice)}</span> a visit
+      </span>
+    </p>
+  )
 }
 
 const TYPE_FILTERS = [{ value: "ALL", label: "All", icon: Layers }, ...Object.entries(TYPE_META).map(([value, m]) => ({ value, label: m.label, icon: m.icon }))]
@@ -120,21 +157,19 @@ function OfferCard({ offer, index, busy, onOpen, onToggle, onEdit, onDelete }) {
         </span>
         <div className="text-right">
           <p className="font-num text-3xl leading-none font-semibold tracking-tight tabular-nums">{offer.type === "COMBO" ? inr(offer.offerPrice) : `${offer.discountPercent}%`}</p>
-          {offer.type === "COMBO" && offer.savings ? <p className="mt-1 text-caption font-semibold text-ink-success">Saves {inr(offer.savings)}</p> : offer.type !== "COMBO" ? <p className="mt-1 text-micro font-semibold text-ink-neutral">off</p> : null}
+          <p className="mt-1 text-micro font-semibold text-ink-neutral">{offer.type === "COMBO" ? "bundle" : "off"}</p>
         </div>
       </div>
 
       <div className="pointer-events-none min-w-0">
         <h3 className="truncate font-display text-headline">{offer.title}</h3>
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <div className="mt-1">
+          <OfferValue offer={offer} />
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {seg ? (
             <ToneChip tone="plum" icon={seg.icon} size="sm">
               {seg.label}
-            </ToneChip>
-          ) : null}
-          {offer.type === "COMBO" ? (
-            <ToneChip icon={Layers} size="sm">
-              {offer.serviceCount} services
             </ToneChip>
           ) : null}
           {offer.type === "COMBO"
@@ -161,7 +196,7 @@ function OfferCard({ offer, index, busy, onOpen, onToggle, onEdit, onDelete }) {
           </p>
         </div>
         <div className="card-above flex items-center gap-1">
-          <Switch checked={offer.isEnabled} onChange={() => onToggle(offer)} disabled={busy} label={offer.isEnabled ? `Turn off ${offer.title}` : `Turn on ${offer.title}`} />
+          <Switch checked={offer.isEnabled} onChange={() => onToggle(offer)} disabled={busy} label={offer.isEnabled ? `Pause ${offer.title}` : `Resume ${offer.title}`} />
           <IconButton icon={Pencil} label={`Edit ${offer.title}`} disabled={busy} onClick={() => onEdit(offer)} />
           <IconButton icon={Trash2} label={`Delete ${offer.title}`} disabled={busy} className="text-ink-destructive" onClick={() => onDelete(offer)} />
         </div>
@@ -205,7 +240,7 @@ function ScheduleBar({ offer, now }) {
   const end = offer.endAt ? new Date(offer.endAt).getTime() : null
   let pct = null
   let note = "Runs until you turn it off"
-  if (offer.status === "off") note = "Turned off. Customers don't see it."
+  if (offer.status === "off") note = "Paused. Customers don't see it."
   else if (offer.status === "scheduled" && start) note = `Starts in ${Math.max(1, Math.ceil((start - now) / DAY_MS))} days`
   else if (offer.status === "ended") note = "This offer has ended"
   else if (end) {
@@ -291,8 +326,8 @@ function OfferDetail({ offer, now, services, servicesById, busy, onClose, onTogg
       footer={
         <div className="flex w-full flex-wrap items-center gap-2">
           <label className="mr-auto flex items-center gap-2.5 text-sm font-semibold">
-            <Switch checked={offer.isEnabled} onChange={() => onToggle(offer)} disabled={busy} label={offer.isEnabled ? "Turn off" : "Turn on"} />
-            {offer.isEnabled ? "On" : "Off"}
+            <Switch checked={offer.isEnabled} onChange={() => onToggle(offer)} disabled={busy} label={offer.isEnabled ? "Pause offer" : "Resume offer"} />
+            {offer.isEnabled ? "On" : "Paused"}
           </label>
           <IconButton icon={Trash2} label="Delete" disabled={busy} className="text-ink-destructive" onClick={() => onDelete(offer)} />
           {offer.type === "COMBO" ? (
@@ -365,7 +400,7 @@ export default function OfferCenterPage() {
   const [loadError, setLoadError] = useState("")
   const [tab, setTab] = useState("offers")
   const [typeFilter, setTypeFilter] = useState("ALL")
-  const [showEnded, setShowEnded] = useState(false)
+  const [statusFilter, setStatusFilter] = useState("ACTIVE")
   const [editor, setEditor] = useState({ open: false, form: null })
   const [busy, setBusy] = useState(false)
   const [detailKey, setDetailKey] = useState(null) // "TYPE-id" of the offer open in the detail panel
@@ -434,8 +469,14 @@ export default function OfferCenterPage() {
     const out = []
     const g = center.globalDiscount
     if (g) out.push({ ...g, type: "GLOBAL", title: "All services" })
-    for (const d of center.serviceDiscounts ?? []) out.push({ ...d, type: "SERVICE", title: servicesById.get(d.serviceId)?.name ?? "Service" })
-    for (const d of center.membershipDiscounts ?? []) out.push({ ...d, type: "MEMBERSHIP", title: servicesById.get(d.serviceId)?.name ?? "Service" })
+    // Per-service offers carry the price before and after, so cards can say what a visit saves.
+    const priced = (d, type) => {
+      const basePrice = Number(servicesById.get(d.serviceId)?.basePrice ?? 0)
+      const finalPrice = Math.round(basePrice * (1 - Number(d.discountPercent ?? 0) / 100))
+      return { ...d, type, title: servicesById.get(d.serviceId)?.name ?? "Service", basePrice, finalPrice }
+    }
+    for (const d of center.serviceDiscounts ?? []) out.push(priced(d, "SERVICE"))
+    for (const d of center.membershipDiscounts ?? []) out.push(priced(d, "MEMBERSHIP"))
     for (const c of center.combos ?? []) {
       const actual = (c.serviceIds ?? []).reduce((sum, id) => sum + Number(servicesById.get(id)?.basePrice ?? 0), 0)
       out.push({ ...c, type: "COMBO", title: c.name, serviceCount: (c.serviceIds ?? []).length, savings: Math.max(0, actual - Number(c.offerPrice ?? 0)) })
@@ -443,12 +484,27 @@ export default function OfferCenterPage() {
     return out.map((o) => ({ ...o, status: statusOf(o, now) }))
   }, [center, servicesById, now])
 
+  const statusCounts = useMemo(() => {
+    const c = { live: 0, scheduled: 0, off: 0, ended: 0 }
+    for (const o of offers) c[o.status] += 1
+    return c
+  }, [offers])
+
+  const statusOptions = useMemo(() => {
+    const ofType = offers.filter((o) => typeFilter === "ALL" || o.type === typeFilter)
+    return STATUS_FILTERS.map((f) => ({ value: f.value, label: f.label, count: ofType.filter((o) => f.match(o.status)).length || undefined }))
+  }, [offers, typeFilter])
+
   const visibleOffers = useMemo(() => {
     const rank = { live: 0, scheduled: 1, off: 2, ended: 3 }
-    return offers.filter((o) => (typeFilter === "ALL" || o.type === typeFilter) && (showEnded || (o.status !== "ended" && o.status !== "off"))).sort((a, b) => rank[a.status] - rank[b.status])
-  }, [offers, typeFilter, showEnded])
+    const match = (STATUS_FILTERS.find((f) => f.value === statusFilter) ?? STATUS_FILTERS[0]).match
+    return offers.filter((o) => (typeFilter === "ALL" || o.type === typeFilter) && match(o.status)).sort((a, b) => rank[a.status] - rank[b.status])
+  }, [offers, typeFilter, statusFilter])
 
-  const hiddenCount = offers.filter((o) => (typeFilter === "ALL" || o.type === typeFilter) && (o.status === "ended" || o.status === "off")).length
+  const showStatus = (value) => {
+    setTab("offers")
+    setStatusFilter(value)
+  }
 
   /* ---- actions ---- */
   async function saveOffer(form) {
@@ -465,12 +521,18 @@ export default function OfferCenterPage() {
     await reloadAll().catch(() => {})
   }
 
-  async function toggleOffer(offer) {
+  // Pausing is one tap and always comes with Undo; deleting needs a slide.
+  async function toggleOffer(offer, { undoable = true } = {}) {
     setBusy(true)
     try {
       const form = { ...formFromOffer(offer.type, offer), isEnabled: !offer.isEnabled }
       await authFetch(`/api/admin/offers/${offer.type}/${offer.id}`, { method: "PATCH", body: JSON.stringify(payloadFromForm(form)) })
-      notify.success(form.isEnabled ? "Offer is live" : "Offer turned off")
+      if (form.isEnabled) notify.success(`${offer.title} is on`)
+      else
+        notify.success(`${offer.title} paused`, {
+          description: "Customers stop seeing it right away.",
+          action: undoable ? { label: "Undo", onClick: () => void toggleOffer({ ...offer, isEnabled: false }, { undoable: false }) } : undefined,
+        })
       await reloadAll().catch(() => {})
     } catch (error) {
       notify.error(error.message ?? "Could not update offer")
@@ -550,11 +612,12 @@ export default function OfferCenterPage() {
       <div className="space-y-5">
         <ErrorBanner message={offers.length ? loadError : ""} onRetry={() => reloadAll()} />
 
+        {/* Tap a number to see those offers. */}
         <div className="stat-strip grid-cols-2 lg:grid-cols-4">
-          <StatCard icon={Percent} label="Live discounts" value={d.activeDiscounts ?? 0} tone="primary" loading={firstLoad && !loadError} />
-          <StatCard icon={Gift} label="Live combos" value={d.activeCombos ?? 0} tone="info" loading={firstLoad && !loadError} />
-          <StatCard icon={Crown} label="Member offers" value={(d.premiumOffers ?? 0) + (d.basicOffers ?? 0) + (d.freeOffers ?? 0)} tone="plum" loading={firstLoad && !loadError} />
-          <StatCard icon={CalendarClock} label="Ending ≤ 3 days" value={d.expiringSoon ?? 0} tone={d.expiringSoon ? "warning" : "neutral"} loading={firstLoad && !loadError} />
+          <StatCard icon={CircleCheck} label="Live now" value={statusCounts.live} tone="success" loading={firstLoad && !loadError} onClick={() => showStatus("LIVE")} />
+          <StatCard icon={Hourglass} label="Starting soon" value={statusCounts.scheduled} tone="info" loading={firstLoad && !loadError} onClick={() => showStatus("SCHEDULED")} />
+          <StatCard icon={CalendarClock} label="Ending in 3 days" value={d.expiringSoon ?? 0} tone={d.expiringSoon ? "warning" : "neutral"} loading={firstLoad && !loadError} onClick={() => showStatus("LIVE")} />
+          <StatCard icon={TimerOff} label="Paused or ended" value={statusCounts.off + statusCounts.ended} tone="neutral" loading={firstLoad && !loadError} onClick={() => showStatus("INACTIVE")} />
         </div>
 
         <AnimatedTabBar
@@ -571,12 +634,9 @@ export default function OfferCenterPage() {
           <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={spring.soft} className="space-y-4">
             {tab === "offers" ? (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+                  <FilterTabs label="Offer status" options={statusOptions} value={statusFilter} onChange={setStatusFilter} className="min-w-0" />
                   <FilterTabs label="Offer type" options={TYPE_FILTERS} value={typeFilter} onChange={setTypeFilter} className="min-w-0" />
-                  <label className="flex items-center gap-2.5 text-sm font-semibold">
-                    <Switch checked={showEnded} onChange={setShowEnded} label="Show ended and off offers" />
-                    Ended / off{hiddenCount ? <span className="rounded-full bg-muted px-2 text-caption font-bold tabular-nums">{hiddenCount}</span> : null}
-                  </label>
                 </div>
 
                 {loadError && !offers.length ? (
@@ -584,7 +644,7 @@ export default function OfferCenterPage() {
                 ) : firstLoad ? (
                   <SkeletonCards count={3} />
                 ) : !visibleOffers.length ? (
-                  <EmptyState illustration="gift" title="No offers here" description={offers.length ? "Try another type or show ended." : "Create a discount or combo."} actionLabel="New offer" actionIcon={Plus} onAction={() => openNew(null)} />
+                  <EmptyState illustration="gift" title="No offers here" description={offers.length ? "Try another status or type." : "Create a discount or combo."} actionLabel="New offer" actionIcon={Plus} onAction={() => openNew(null)} />
                 ) : (
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     <AnimatePresence mode="popLayout">

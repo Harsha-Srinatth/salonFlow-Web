@@ -9,7 +9,8 @@ import { AdminLayout } from "../portal/admin-layout";
 import { ErrorState, IconButton, StatCard, TONE_CLASSES } from "@/components/kit";
 import { SkeletonList, spring } from "@/components/motion";
 import { BrushChart } from "@/admin/components/brush-chart";
-import { dayEndIso, dayStartIso, DateRangePicker } from "@/admin/components/date-range-picker";
+import { dayEndIso, dayStartIso, DateRangePicker, PAST_PRESETS, parseYmd } from "@/admin/components/date-range-picker";
+import { computeHighlights, PeriodPills, previousPeriod, ReportsAnswerHero, resolvePeriod, usePreviousPeriodTotal } from "@/components/kit-extra/admin-reports-answer";
 import { EmptyState } from "@/admin/components/empty-state";
 import { ErrorBanner } from "@/admin/components/error-banner";
 import { FilterTabs } from "@/admin/components/filter-tabs";
@@ -40,6 +41,8 @@ const CARDS = [
 
 // Whole rupees stay "₹1,250"; an amount with paise (a 10% offer on ₹5) shows "₹4.50" instead of
 // being rounded to "₹5", so the figures match what Razorpay actually collected.
+const ISO_PAIR = { start: dayStartIso, end: dayEndIso };
+const QUICK_PERIODS = PAST_PRESETS.filter((p) => ["today", "7d", "month", "lastmonth"].includes(p.key));
 const hasPaise = (n) => Math.round(Math.abs(Number(n) || 0) * 100) % 100 !== 0;
 const inr = (n) => formatMoney(n, { decimals: hasPaise(n) });
 
@@ -77,7 +80,7 @@ function PaymentRow({ payment, index }) {
         <p className="truncate text-caption text-ink-neutral">{payment.services ?? kind.title}</p>
         {payment.discountAmount > 0 && payment.listAmount > 0 ? (
           <p className="truncate text-[11px] text-ink-neutral" title="Menu price minus the offer the customer received">
-            Price {inr(payment.listAmount)} · offer −{inr(payment.discountAmount)}
+            Price {inr(payment.listAmount)}, offer −{inr(payment.discountAmount)}
           </p>
         ) : null}
       </div>
@@ -153,6 +156,20 @@ export default function AdminReportsPage() {
 
   const runOrNotify = (offset) => runReportFetch(params(offset)).catch(() => {});
 
+  // The answer: period total, change on the previous period, best day/service/mode. Built from the
+  // first page of receipts (kept while paging so the headline doesn't jump).
+  const today = salonDateIso();
+  const period = useMemo(() => resolvePeriod({ from, to, month }, today), [from, to, month, today]);
+  const previous = useMemo(() => previousPeriod(period), [period]);
+  const prevTotal = usePreviousPeriodTotal(previous, paymentMode, ISO_PAIR);
+  const [firstPage, setFirstPage] = useState([]);
+  useEffect(() => {
+    if (offset === 0) setFirstPage(latestPayments);
+  }, [offset, latestPayments]);
+  const highlights = useMemo(() => computeHighlights(firstPage), [firstPage]);
+  const todayDate = useMemo(() => parseYmd(today), [today]);
+  const setRange = ({ from: f, to: t }) => dispatch(setReportsFilter({ from: f, to: t, ...(f ? { month: f.slice(0, 7) } : {}) }));
+
   return (
     <AdminLayout
       pageTitle="Revenue"
@@ -173,11 +190,10 @@ export default function AdminReportsPage() {
 
         {/* Filters */}
         <div className="flex flex-wrap items-center gap-2">
-          <DateRangePicker
-            value={{ from, to }}
-            anyLabel="This month"
-            onChange={({ from: f, to: t }) => dispatch(setReportsFilter({ from: f, to: t, ...(f ? { month: f.slice(0, 7) } : {}) }))}
-          />
+          <PeriodPills presets={QUICK_PERIODS} today={todayDate} value={from || to ? { from, to } : period} onPick={setRange} />
+          <DateRangePicker value={{ from, to }} anyLabel="Custom" label="Custom period" onChange={setRange} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <FilterTabs label="Payment mode" options={MODES} value={paymentMode} onChange={(value) => dispatch(setReportsFilter({ paymentMode: value }))} className="min-w-0" />
           <AnimatePresence initial={false}>
             {filtered ? (
@@ -188,6 +204,17 @@ export default function AdminReportsPage() {
           </AnimatePresence>
         </div>
 
+        <ReportsAnswerHero
+          period={period}
+          previous={previous}
+          prevTotal={prevTotal}
+          highlights={highlights}
+          receiptCount={firstPage.length}
+          totalReceipts={total}
+          loading={reportsLoading && !firstPage.length}
+        />
+
+        <h2 className="section-title">At a glance</h2>
         <div className="stat-strip grid-cols-2 lg:grid-cols-5">
           {CARDS.map((card, i) => (
             <StatCard

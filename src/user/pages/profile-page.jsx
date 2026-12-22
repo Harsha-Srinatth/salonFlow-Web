@@ -1,6 +1,6 @@
 "use client";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { BellRinging as BellRing, Cake, CalendarCheck, Check, CaretRight as ChevronRight, Crown, Gift, SignOut as LogOut, EnvelopeSimple as Mail, Moon, PencilSimple as Pencil, Phone, Sun, User, UserCircle as UserRound, X } from "@phosphor-icons/react";
+import { BellRinging as BellRing, Cake, CalendarCheck, Check, CaretRight as ChevronRight, Crown, Gift, Medal, SignOut as LogOut, UsersThree, Wallet, EnvelopeSimple as Mail, Moon, PencilSimple as Pencil, Phone, Sun, User, UserCircle as UserRound, X } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -14,7 +14,8 @@ import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { UserLayout } from "../portal/user-layout";
 import { useCustomerText, useInvite } from "../portal/user-frame-context";
-import { resetLoyalty } from "../lib/use-loyalty";
+import { resetLoyalty, useLoyalty } from "../lib/use-loyalty";
+import { UserNumber } from "@/components/kit-extra/user-number";
 
 const GENDERS = [
   { value: "FEMALE", label: "Female" },
@@ -93,7 +94,7 @@ function InfoRow({ icon: Icon, label, children, onClick }) {
         <p className="text-caption text-ink-neutral">{label}</p>
         <div className="truncate text-[15px] font-semibold">{children}</div>
       </div>
-      {onClick ? <Pencil className="size-4 shrink-0 text-ink-neutral opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-60" aria-hidden /> : null}
+      {onClick ? <Pencil className="size-4 shrink-0 text-ink-neutral opacity-70 transition-opacity group-hover:opacity-100" aria-hidden /> : null}
     </Comp>
   );
 }
@@ -108,6 +109,7 @@ function Switch({ on, reduce }) {
 
 /** Offers and booking updates are separate choices. Offers stay off until the customer turns them on. */
 function EmailPreferences({ reduce }) {
+  const text = useCustomerText();
   const [preferences, setPreferences] = useState(null);
 
   useEffect(() => {
@@ -131,14 +133,14 @@ function EmailPreferences({ reduce }) {
       setPreferences(await updateEmailPreferences({ [key]: !previous[key] }));
     } catch (error) {
       setPreferences(previous);
-      notify.error(error instanceof Error ? error.message : "Could not update your email preferences");
+      notify.error(error instanceof Error ? error.message : text("Could not update your email preferences", "ఈమెయిల్ ఎంపికలు మారలేదు"));
     }
   }
 
   return (
-    <section className="surface-card rounded-card p-2" aria-label="Email preferences">
-      <SettingRow icon={BellRing} label="Offers by email" onClick={() => toggle("marketingEmails")} trailing={<Switch on={preferences.marketingEmails} reduce={reduce} />} />
-      <SettingRow icon={CalendarCheck} label="Booking updates by email" onClick={() => toggle("bookingEmails")} trailing={<Switch on={preferences.bookingEmails} reduce={reduce} />} />
+    <section className="surface-card rounded-card p-2" aria-label={text("Email preferences", "ఈమెయిల్ ఎంపికలు")}>
+      <SettingRow icon={BellRing} label={text("Offers by email", "ఆఫర్లు ఈమెయిల్‌లో")} onClick={() => toggle("marketingEmails")} trailing={<Switch on={preferences.marketingEmails} reduce={reduce} />} />
+      <SettingRow icon={CalendarCheck} label={text("Booking updates by email", "బుకింగ్ అప్‌డేట్లు ఈమెయిల్‌లో")} onClick={() => toggle("bookingEmails")} trailing={<Switch on={preferences.bookingEmails} reduce={reduce} />} />
     </section>
   );
 }
@@ -176,6 +178,7 @@ export default function UserProfilePage() {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ name: "", gender: "", dateOfBirth: "" });
   const save = useAsyncAction({ successMs: 700 });
+  const { overview, loading: loyaltyLoading } = useLoyalty({ enabled: appUser?.role === "USER" });
 
   // Re-seed the draft whenever the editor opens or the saved profile changes.
   useEffect(() => {
@@ -200,10 +203,10 @@ export default function UserProfilePage() {
         dateOfBirth: form.dateOfBirth,
       });
       await refresh();
-      notify.success("Profile saved");
+      notify.success(text("Profile saved", "వివరాలు సేవ్ అయ్యాయి"));
       setTimeout(() => setEditing(false), 600);
     } catch (error) {
-      notify.error("Couldn't save your profile", { description: error.message });
+      notify.error(text("Couldn't save your profile", "వివరాలు సేవ్ కాలేదు"), { description: error.message });
       throw error;
     }
   }
@@ -239,9 +242,30 @@ export default function UserProfilePage() {
             className={cn("inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold", member ? "bg-white text-[hsl(var(--lacquer-base))]" : "bg-white/12 text-white ring-1 ring-inset ring-white/20 hover:bg-white/18")}
           >
             <Crown className="size-4" aria-hidden />
-            {member ? segment.charAt(0) + segment.slice(1).toLowerCase() : "Free"}
+            {member ? segment.charAt(0) + segment.slice(1).toLowerCase() : text("Free", "ఫ్రీ")}
           </Link>
         </motion.section>
+
+        <nav aria-label={text("Your rewards", "మీ గిఫ్ట్‌లు")} className="surface-card grid grid-cols-3 divide-x divide-border/60 rounded-card">
+          {[
+            { key: "wallet", icon: Wallet, label: text("Wallet", "వాలెట్"), to: "/user-dashboard/loyalty", value: Number(overview?.walletBalance ?? 0), money: true },
+            { key: "friends", icon: UsersThree, label: text("Friends invited", "పిలిచిన వారు"), to: "/user-dashboard/loyalty#referrals", value: Number(overview?.totalReferred ?? 0) },
+            { key: "plan", icon: Crown, label: text("Plan", "ప్లాన్"), to: "/user-dashboard/membership", word: member ? segment.charAt(0) + segment.slice(1).toLowerCase() : text("Free", "ఫ్రీ") },
+          ].map(({ key, icon: Icon, label, to, value, money, word }) => (
+            <Link key={key} to={to} className="min-w-0 px-2 py-3.5 text-center transition-colors first:rounded-l-card last:rounded-r-card hover:bg-muted/60">
+              {word ? (
+                <span className="block truncate font-display text-[1.25rem] leading-tight">{word}</span>
+              ) : loyaltyLoading ? (
+                <span className="mx-auto block h-6 w-12 animate-pulse rounded-full bg-muted" aria-hidden />
+              ) : (
+                <UserNumber value={value} money={money} className="block font-display text-[1.25rem] leading-tight" />
+              )}
+              <span className="mt-0.5 inline-flex items-center gap-1 text-micro font-semibold text-ink-neutral">
+                <Icon className={cn("size-3.5 shrink-0", key === "plan" && member && "text-gold")} aria-hidden /> <span className="truncate">{label}</span>
+              </span>
+            </Link>
+          ))}
+        </nav>
 
         <section className="surface-card rounded-card p-5 sm:p-6">
           <div className="mb-2 flex items-center justify-between">
@@ -287,7 +311,7 @@ export default function UserProfilePage() {
                 </div>
                 <div>
                   <BirthdayField value={form.dateOfBirth} onChange={(v) => setForm((prev) => ({ ...prev, dateOfBirth: v }))} />
-                  <p className={cn("mt-1.5 h-4 text-caption", dobValid ? "text-ink-neutral" : "text-ink-destructive")}>{!dobValid ? "Pick a full, past date" : age !== null ? `${age} yrs` : ""}</p>
+                  <p className={cn("mt-1.5 h-4 text-caption", dobValid ? "text-ink-neutral" : "text-ink-destructive")}>{!dobValid ? text("Pick a full, past date", "పూర్తి తేదీ ఎంచుకోండి") : age !== null ? text(`${age} yrs`, `${age} ఏళ్లు`) : ""}</p>
                 </div>
                 <div className="flex gap-2 pt-1">
                   <ButtonLoadingMorph state={save.state} icon={Check} className="flex-1" disabled={!canSave} onClick={() => save.run(handleSave)} successLabel="Saved">
@@ -309,40 +333,46 @@ export default function UserProfilePage() {
                   </InfoRow>
                 ) : null}
                 <InfoRow icon={UserRound} label={text("Gender", "మీరు")} onClick={() => setEditing(true)}>
-                  {GENDER_LABELS[appUser.gender] ?? <Unset>Add gender</Unset>}
+                  {GENDER_LABELS[appUser.gender] ?? <Unset>{text("Add gender", "జెండర్ చేర్చండి")}</Unset>}
                 </InfoRow>
                 <InfoRow icon={Cake} label={text("Birthday", "పుట్టిన రోజు")} onClick={() => setEditing(true)}>
-                  {appUser.dateOfBirth ? formatIsoDate(appUser.dateOfBirth, { day: "numeric", month: "long", year: "numeric" }) : <Unset>Add birthday</Unset>}
+                  {appUser.dateOfBirth ? formatIsoDate(appUser.dateOfBirth, { day: "numeric", month: "long", year: "numeric" }) : <Unset>{text("Add birthday", "పుట్టిన రోజు చేర్చండి")}</Unset>}
                 </InfoRow>
               </motion.div>
             )}
           </AnimatePresence>
         </section>
 
-        <h2 className="section-title px-1 pt-3">{text("Emails", "ఈమెయిల్స్")}</h2>
+        <h2 className="section-title px-1 pt-3">{text("Notifications", "నోటిఫికేషన్లు")}</h2>
         <EmailPreferences reduce={reduce} />
 
-        <h2 className="section-title px-1 pt-3">{text("App settings", "యాప్ సెట్టింగ్స్")}</h2>
-        <section className="surface-card rounded-card p-2" aria-label="Settings">
+        <h2 className="section-title px-1 pt-3">{text("Rewards and plan", "గిఫ్ట్‌లు, ప్లాన్")}</h2>
+        <section className="surface-card rounded-card p-2" aria-label={text("Rewards and plan", "గిఫ్ట్‌లు, ప్లాన్")}>
+          <SettingRow icon={Medal} label={text("My rewards and wallet", "నా గిఫ్ట్‌లు, వాలెట్")} to="/user-dashboard/loyalty" />
+          <SettingRow icon={Gift} label={text("Invite a friend", "స్నేహితులకు లింక్ పంపండి")} onClick={openInvite} />
+          <SettingRow icon={Crown} label={text("Membership", "మెంబర్‌షిప్")} to="/user-dashboard/membership" />
+        </section>
+
+        <h2 className="section-title px-1 pt-3">{text("App", "యాప్")}</h2>
+        <section className="surface-card rounded-card p-2" aria-label={text("App settings", "యాప్ సెట్టింగ్స్")}>
           <SettingRow
             icon={isDark ? Sun : Moon}
             label={isDark ? text("Light mode", "లైట్ మోడ్") : text("Dark mode", "డార్క్ మోడ్")}
             onClick={toggleTheme}
             trailing={<Switch on={isDark} reduce={reduce} />}
           />
-          <SettingRow icon={Gift} label={text("Invite a friend", "స్నేహితులకు లింక్ పంపండి")} onClick={openInvite} />
-          <SettingRow icon={Crown} label={text("Membership", "మెంబర్‌షిప్")} to="/user-dashboard/membership" />
-          <SettingRow
-            icon={LogOut}
-            label={text("Sign out", "లాగ్ అవుట్")}
-            tone="danger"
-            trailing={false}
-            onClick={() => {
-              resetLoyalty();
-              void logout();
-            }}
-          />
         </section>
+
+        <button
+          type="button"
+          onClick={() => {
+            resetLoyalty();
+            void logout();
+          }}
+          className="surface-card mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold text-ink-destructive transition-colors hover:bg-destructive/10"
+        >
+          <LogOut className="size-[18px]" aria-hidden /> {text("Sign out", "లాగ్ అవుట్")}
+        </button>
       </div>
     </UserLayout>
   );

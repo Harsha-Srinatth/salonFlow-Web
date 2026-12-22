@@ -1,5 +1,5 @@
 "use client";
-import { ChatsCircle, Phone } from "@phosphor-icons/react";
+import { ChatsCircle, Clock, Phone } from "@phosphor-icons/react";
 import { useCallback } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { ChatLoadError, ChatThread } from "@/components/support/chat-thread";
@@ -11,7 +11,12 @@ import { customerSupport, useSupportSocket } from "@/lib/support-chat";
 import { useCustomerText } from "../portal/user-frame-context";
 import { UserLayout } from "../portal/user-layout";
 
-const TOPICS = ["I'd like to change my booking", "Question about a service", "Help with my membership", "Payment or refund"];
+const TOPICS = [
+  ["I'd like to change my booking", "నా బుకింగ్ మార్చాలి"],
+  ["Question about a service", "సర్వీస్ గురించి ప్రశ్న"],
+  ["Help with my membership", "మెంబర్‌షిప్‌లో సహాయం కావాలి"],
+  ["Payment or refund", "పేమెంట్ లేదా రీఫండ్"],
+];
 
 /** One conversation with the salon. The customer never sees a list: the other side is always Sahasra. */
 export default function UserMessagesPage() {
@@ -46,11 +51,11 @@ export default function UserMessagesPage() {
           <div className="min-w-0 flex-1">
             <p className="font-semibold leading-tight">Sahasra Family Salon</p>
             <p className="flex items-center gap-1.5 text-caption text-ink-neutral">
-              <span className="size-2 rounded-full bg-success" aria-hidden /> {text("We reply during salon hours", "సెలూన్ తెరిచి ఉన్నప్పుడు జవాబు ఇస్తాం")}
+              <Clock className="size-3.5 shrink-0" aria-hidden /> {text("We reply during salon hours", "సెలూన్ తెరిచి ఉన్నప్పుడు జవాబు ఇస్తాం")}
             </p>
           </div>
           {phone ? (
-            <a href={telHref(phone)} aria-label="Call the salon" className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-ink-primary hover:bg-muted/70">
+            <a href={telHref(phone)} aria-label={text("Call the salon", "సెలూన్‌కి కాల్ చేయండి")} className="grid size-11 shrink-0 place-items-center rounded-full bg-muted text-ink-primary hover:bg-muted/70">
               <Phone className="size-5" aria-hidden />
             </a>
           ) : null}
@@ -74,7 +79,7 @@ export default function UserMessagesPage() {
             onLoadOlder={thread.loadOlder}
             onSend={thread.send}
             onRetry={thread.retry}
-            quickReplies={thread.messages.length ? [] : TOPICS}
+            quickReplies={thread.messages.length ? [] : TOPICS.map((topic) => text(...topic))}
             placeholder={text("Type your message", "మీ మెసేజ్ రాయండి")}
             empty={
               <div className="max-w-xs px-4 text-center">
@@ -82,7 +87,7 @@ export default function UserMessagesPage() {
                   <ChatsCircle className="size-8" weight="duotone" aria-hidden />
                 </span>
                 <p className="mt-4 font-display text-[1.375rem]">{text("How can we help?", "మీకు ఏం సహాయం కావాలి?")}</p>
-                <p className="mt-1 text-sm text-ink-neutral">{text("Pick a topic below or send us a message.", "కింద ఒకటి ఎంచుకోండి లేదా మీ మెసేజ్ రాయండి.")}</p>
+                <p className="mt-1 text-sm text-ink-neutral">{text("Tap a topic below to send it, or type your own message.", "కింద ఒక టాపిక్ నొక్కితే పంపబడుతుంది, లేదా మీ మెసేజ్ రాయండి.")}</p>
               </div>
             }
           />
