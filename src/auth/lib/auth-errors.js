@@ -30,6 +30,9 @@ export function getFirebaseAuthErrorMessage(error) {
     if (error.message === "EMAIL_NOT_VERIFIED") {
       return "Open the link we emailed you to confirm your address, then sign in."
     }
+    if (error.message === "EMAIL_IN_USE" || error.message === "ACCOUNT_EXISTS") {
+      return "An account already exists with these details. Sign in instead, or use \"Forgot password?\"."
+    }
     if (error.message === "PHONE_IN_USE") {
       return "This phone number is already linked to an account. Sign in instead, or call the salon and we'll help."
     }
