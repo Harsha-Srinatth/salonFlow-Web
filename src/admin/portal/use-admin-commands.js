@@ -35,7 +35,7 @@ export function useAdminCommands() {
       heading: "Quick actions",
       items: [
         { id: "act:service", label: "Add a service", icon: Plus, keywords: ["new", "create", "menu"], onSelect: go("/admin-dashboard/services?new=1") },
-        { id: "act:staff", label: "Create staff account", icon: UserPlus, keywords: ["new", "employee", "receptionist"], onSelect: go("/admin-dashboard/staff/new") },
+        { id: "act:staff", label: "Assign team role", icon: UserPlus, keywords: ["new", "employee", "receptionist"], onSelect: go("/admin-dashboard/staff") },
         { id: "act:offer", label: "Create an offer", icon: Gift, keywords: ["new", "discount", "combo"], onSelect: go("/admin-dashboard/offers?new=1") },
         { id: "act:salon", label: "Add a salon location", icon: Store, keywords: ["branch", "address"], onSelect: go("/admin-dashboard/settings?section=salons") },
         { id: "act:theme", label: isDark ? "Switch to light mode" : "Switch to dark mode", icon: isDark ? Sun : Moon, keywords: ["theme", "dark", "light"], onSelect: toggleTheme },

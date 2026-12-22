@@ -12,7 +12,6 @@ const PENDING_SIGNUP_REFERRAL_KEY = "pending_signup_referral";
 const PENDING_VERIFIED_PHONE_KEY = "pending_verified_phone";
 const SIGNUP_IN_PROGRESS_KEY = "signup_in_progress";
 let phoneConfirmationResult = null;
-let staffPhoneConfirmationResult = null;
 let signupPhoneConfirmationResult = null;
 /**
  * Whether a signup is mid-verification in this tab.
@@ -422,20 +421,7 @@ export function setPendingSignupReferralCode(code) {
 export async function sendPhoneOtp(phone) {
     phoneConfirmationResult = await withFreshRecaptcha(verifier => signInWithPhoneNumber(firebaseAuth, phone, verifier));
 }
-/** Firebase SMS for staff onboarding. */
-export async function sendStaffFirebasePhoneOtp(phone) {
-    staffPhoneConfirmationResult = await withFreshRecaptcha(verifier => signInWithPhoneNumber(firebaseAuth, phone, verifier));
-}
-export async function confirmStaffFirebasePhoneOtp(code) {
-    if (!staffPhoneConfirmationResult) {
-        throw new Error("SMS code not requested yet");
-    }
-    const credential = await staffPhoneConfirmationResult.confirm(code);
-    const idToken = await credential.user.getIdToken(true);
-    staffPhoneConfirmationResult = null;
-    await signOut(firebaseAuth);
-    return idToken;
-}
+
 export async function verifyPhoneOtp(code) {
     if (!phoneConfirmationResult) {
         throw new Error("OTP not requested yet");

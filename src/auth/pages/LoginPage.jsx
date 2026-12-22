@@ -1,6 +1,6 @@
 import { GOOGLE_RATING } from "@/lib/public-claims";
 import { useEffect, useRef, useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import { AnimatePresence, motion } from "motion/react"
 import { ArrowRight, CalendarCheck, ChatCircleText, DeviceMobile, EnvelopeSimple, Gift, LockSimple, PencilSimple, Phone, Star } from "@phosphor-icons/react"
 import { toast } from "@/lib/notify";
@@ -27,7 +27,6 @@ import {
   syncSessionWithBackend,
   verifyPhoneOtp,
 } from "@/lib/auth/auth-client"
-import { staffLogin } from "@/lib/staff-auth-client"
 import { variants } from "@/components/motion/presets"
 import { AnimatedTabBar } from "@/components/kit/animated-tab-bar"
 import { ButtonLoadingMorph } from "@/components/kit/button-loading-morph"
@@ -85,19 +84,7 @@ export default function LoginPage() {
 
     setSubmitting(true)
     try {
-      let user = null
-      try {
-        user = await staffLogin(email, password)
-      } catch (staffError) {
-        const staffMessage = staffError instanceof Error ? staffError.message : ""
-        if (staffMessage === "VERIFY_PHONE_FIRST" || staffMessage === "NEEDS_PASSWORD") {
-          toast.error("Verify phone first, then set your password to continue.")
-          navigate("/staff/verify-otp", { replace: true })
-          return
-        }
-        if (staffMessage === "TOO_MANY_ATTEMPTS") throw staffError
-        user = await signInWithAppPassword(email, password)
-      }
+      const user = await signInWithAppPassword(email, password)
 
       // The password was accepted, but the session cookie must also come back on the next request.
       // Browsers that block third-party cookies drop it when the API is on another site; telling
@@ -272,14 +259,7 @@ export default function LoginPage() {
         { icon: CalendarCheck, text: "Book online" },
         { icon: Gift, text: "Refer and earn" },
       ]}
-      footer={
-        <>
-          Staff signing in for the first time?{" "}
-          <Link to="/staff/verify-otp" className="tap font-semibold text-ink-primary underline-offset-4 hover:underline">
-            Set your password
-          </Link>
-        </>
-      }
+
     >
       <GoogleButton onClick={handleGoogleLogin} disabled={submitting && !googleBusy} busy={googleBusy} />
       <p className="mt-2.5 text-center text-caption text-ink-neutral">Fastest way in, no password to remember</p>

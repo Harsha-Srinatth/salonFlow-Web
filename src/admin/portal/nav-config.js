@@ -28,7 +28,7 @@ export const adminNavGroups = [
     label: "Team",
     items: [
       { label: "Team", href: "/admin-dashboard/staff", icon: UsersFour, description: "Staff and receptionists" },
-      { label: "Add staff", href: "/admin-dashboard/staff/new", icon: IdentificationCard, description: "Onboard a teammate" },
+      { label: "Add staff", href: "/admin-dashboard/staff", icon: IdentificationCard, description: "Find a registered account" },
       { label: "Permissions", href: "/admin-dashboard/staff/permissions", icon: ShieldCheck, description: "Who can do which service" },
       { label: "Payroll", href: "/admin-dashboard/staff/payroll", icon: Money, description: "Deductions" },
     ],

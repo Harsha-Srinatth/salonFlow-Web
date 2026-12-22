@@ -75,7 +75,7 @@ function QuickActions() {
       actions={[
         { id: "booking", label: "Bookings", icon: CalendarCheck, onClick: () => navigate("/admin-dashboard/appointments") },
         { id: "service", label: "Add service", icon: Plus, onClick: () => navigate("/admin-dashboard/services?new=1") },
-        { id: "staff", label: "Add staff", icon: UserPlus, onClick: () => navigate("/admin-dashboard/staff/new") },
+        { id: "staff", label: "Add staff", icon: UserPlus, onClick: () => navigate("/admin-dashboard/staff") },
         { id: "offer", label: "New offer", icon: Gift, onClick: () => navigate("/admin-dashboard/offers?new=1") },
       ]}
     />

@@ -1,11 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CalendarDots, Check, HourglassMedium as Hourglass, Star, EnvelopeSimple as Mail, PencilSimple as Pencil, Phone, Scissors, MagnifyingGlass as Search, Trash as Trash2, UserPlus, UserCircle as UserRound, UsersThree as Users } from "@phosphor-icons/react";
+import { CalendarDots, Check, HourglassMedium as Hourglass, Star, EnvelopeSimple as Mail, PencilSimple as Pencil, Phone, Scissors, MagnifyingGlass as Search, Trash as Trash2, UserCircle as UserRound, UsersThree as Users } from "@phosphor-icons/react";
 import { ConciergeBell } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { AnimatedTabBar, ButtonLoadingMorph, ErrorState, FloatingLabelInput, IconButton, StatCard, StatusChip, useAsyncAction } from "@/components/kit";
 import { interaction, spring } from "@/components/motion";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -22,16 +22,17 @@ import { formatPhone } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { iconForAudience } from "@/lib/service-icons";
 import { clearEditStaff, deleteStaffAsync, fetchAdminDashboardData, setEditFormField, startEditStaff, updateStaffAsync } from "@/store/admin-dashboard-slice";
+import { AssignTeamRole } from "./create-staff-page";
 import { AdminLayout } from "../portal/admin-layout";
 
 const ROLE_FILTERS = [
   { value: "ALL", label: "Everyone", icon: Users },
-  { value: "STAFF", label: "Stylists", icon: Scissors },
+  { value: "STAFF", label: "Employees", icon: Scissors },
   { value: "RECEPTIONIST", label: "Reception", icon: ConciergeBell },
 ];
 const ROLE_OPTIONS = ROLE_FILTERS.filter((r) => r.value !== "ALL");
 const GENDER_TYPES = ["UNISEX", "WOMEN", "MEN"].map((value) => ({ value, label: value.charAt(0) + value.slice(1).toLowerCase(), icon: iconForAudience(value) }));
-const roleLabel = (role) => (role === "STAFF" ? "Stylist" : role === "RECEPTIONIST" ? "Reception" : role);
+const roleLabel = (role) => (role === "STAFF" ? "Employee" : role === "RECEPTIONIST" ? "Reception" : role);
 
 export default function AdminTeamPage() {
   const [scores, setScores] = useState({});
@@ -43,7 +44,6 @@ export default function AdminTeamPage() {
   const reduce = useReducedMotion();
   const { appUser } = useAuth();
   const dispatch = useDispatch();
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { ask, confirmSheet } = useConfirm();
   const { staff, servicesCatalog, editId, editForm, loading, error } = useSelector((state) => state.adminDashboard);
@@ -77,14 +77,14 @@ export default function AdminTeamPage() {
 
   function removeStaff(member) {
     ask({
-      title: `Remove ${member.name}?`,
-      description: "Their account is deleted and they can't sign in.",
+      title: `Remove team access for ${member.name}?`,
+      description: "They lose team access and can still sign in as a customer.",
       confirmLabel: "Slide to remove",
       action: async () => {
         const result = await dispatch(deleteStaffAsync(member.id));
         if (deleteStaffAsync.rejected.match(result)) {
-          notify.error(result.payload ?? "Delete failed");
-          throw new Error("delete failed");
+          notify.error(result.payload ?? "Could not remove team access");
+          throw new Error("Could not remove team access");
         }
         notify.success(`${member.name} removed`);
         dispatch(clearEditStaff());
@@ -99,7 +99,7 @@ export default function AdminTeamPage() {
       notify.error(result.payload ?? "Update failed");
       throw new Error("update failed");
     }
-    notify.success("Saved", { description: "Re-verify the phone if it changed." });
+    notify.success("Saved");
     setTimeout(() => dispatch(clearEditStaff()), 600);
     void dispatch(fetchAdminDashboardData());
   }
@@ -117,14 +117,10 @@ export default function AdminTeamPage() {
   return (
     <AdminLayout
       pageTitle="Team"
-      description="Stylists and reception"
-      actions={
-        <Link to="/admin-dashboard/staff/new" className="inline-flex h-11 items-center gap-2 rounded-control bg-portal px-5 text-sm font-semibold text-portal-foreground shadow-soft transition-shadow hover:shadow-glow">
-          <UserPlus className="size-4" aria-hidden /> Add staff
-        </Link>
-      }
+      description="Employees and receptionists"
     >
       <div className="space-y-5">
+        <AssignTeamRole onAssigned={() => dispatch(fetchAdminDashboardData()).unwrap()} />
         <div className="stat-strip grid-cols-3">
           <StatCard icon={Users} label="Team" value={staff.length} tone="primary" loading={loading && !staff.length} />
           <StatCard icon={Scissors} label="Stylists" value={staff.filter((s) => s.role === "STAFF").length} tone="info" loading={loading && !staff.length} />
@@ -149,9 +145,6 @@ export default function AdminTeamPage() {
             illustration={staff.length ? "search" : "sparkle"}
             title={staff.length ? "No one matches" : "No team yet"}
             description={staff.length ? "Try another search." : "Add your first stylist or receptionist."}
-            actionLabel={staff.length ? undefined : "Add staff"}
-            actionIcon={UserPlus}
-            onAction={() => navigate("/admin-dashboard/staff/new")}
           />
         ) : (
           <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">

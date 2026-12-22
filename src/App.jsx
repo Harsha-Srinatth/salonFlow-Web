@@ -5,7 +5,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { KitProvider } from "@/components/kit/kit-provider"
 import { RouteLoader } from "@/components/kit/route-loader"
 import { lazy, Suspense } from "react"
-import { Route, Routes, useLocation } from "react-router-dom"
+import { Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { Provider } from "react-redux"
 import { store } from "@/store"
 import { LoadingOrb } from "@/components/shared/loading-orb";
@@ -15,7 +15,6 @@ import { PublicErrorBoundary } from "@/landing/components/public-error-boundary"
 // reception and stylist portals (and a customer never downloads the other three).
 const AdminAppointmentsPage = lazy(() => import("@/admin/pages/appointments-page"))
 const AdminCustomersPage = lazy(() => import("@/admin/pages/customers-page"))
-const CreateStaffPage = lazy(() => import("@/admin/pages/create-staff-page"))
 const AdminDashboardPage = lazy(() => import("@/admin/pages/dashboard-page"))
 const AdminReportsPage = lazy(() => import("@/admin/pages/reports-page"))
 const AdminSettingsPage = lazy(() => import("@/admin/pages/settings-page"))
@@ -39,8 +38,6 @@ const LoginPage = lazy(() => import("@/auth/pages/LoginPage"))
 const SignupPage = lazy(() => import("@/auth/pages/SignupPage"))
 const AuthEmailVerifiedPage = lazy(() => import("@/auth/pages/auth-email-verified-page"))
 const AuthResetPasswordPage = lazy(() => import("@/auth/pages/auth-reset-password-page"))
-const StaffSetPasswordPage = lazy(() => import("@/auth/pages/staff-set-password-page"))
-const StaffVerifyOtpPage = lazy(() => import("@/auth/pages/staff-verify-otp-page"))
 const LandingPage = lazy(() => import("@/landing/pages/LandingPage"))
 const NotFoundPage = lazy(() => import("@/landing/pages/NotFoundPage"))
 const LegalPage = lazy(() => import("@/landing/pages/LegalPage"))
@@ -127,8 +124,8 @@ function App() {
             {/* Public for everyone, signed in or not (linked from the footer and signup). */}
             <Route path="/privacy" element={<LegalPage slug="privacy" />} />
             <Route path="/terms" element={<LegalPage slug="terms" />} />
-            <Route path="/staff/verify-otp" element={<StaffVerifyOtpPage />} />
-            <Route path="/staff/set-password" element={<StaffSetPasswordPage />} />
+            <Route path="/staff/verify-otp" element={<Navigate to="/auth/signup" replace />} />
+            <Route path="/staff/set-password" element={<Navigate to="/auth/signup" replace />} />
 
             <Route element={<RequireRole roles={["ADMIN"]} fallback={adminFallback} />}>
              {/* One persistent shell for every admin page: the sidebar is never remounted while navigating. */}
@@ -140,7 +137,7 @@ function App() {
               <Route path="/admin-dashboard/reports" element={<AdminReportsPage />} />
               <Route path="/admin-dashboard/settings" element={<AdminSettingsPage />} />
               <Route path="/admin-dashboard/staff" element={<AdminTeamPage />} />
-              <Route path="/admin-dashboard/staff/new" element={<CreateStaffPage />} />
+              <Route path="/admin-dashboard/staff/new" element={<Navigate to="/admin-dashboard/staff" replace />} />
               <Route path="/admin-dashboard/staff/permissions" element={<AdminStaffPermissionsPage />} />
               <Route path="/admin-dashboard/staff/payroll" element={<AdminStaffPayrollPage />} />
               <Route path="/admin-dashboard/staff/live-monitor" element={<AdminStylistLiveMonitorPage />} />

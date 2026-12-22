@@ -30,7 +30,7 @@ import { AdminLayout } from "../portal/admin-layout";
 
 const QUICK_LINKS = [
   { href: "/admin-dashboard/services?new=1", label: "Add service", icon: Plus },
-  { href: "/admin-dashboard/staff/new", label: "Add staff", icon: UserPlus },
+  { href: "/admin-dashboard/staff", label: "Add staff", icon: UserPlus },
   { href: "/admin-dashboard/offers?new=1", label: "New offer", icon: Gift },
   { href: "/admin-dashboard/reports", label: "Revenue", icon: BarChart3 },
   { href: "/admin-dashboard/membership", label: "Plans", icon: Crown },
