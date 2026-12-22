@@ -1,9 +1,12 @@
 "use client";
-import { ArrowSquareOut as ExternalLink, FileText, ArrowCounterClockwise as RotateCcw, FloppyDisk as Save, ShieldCheck } from "@phosphor-icons/react";
-import { useCallback, useEffect, useState } from "react";
+import { CheckCircle, ArrowSquareOut as ExternalLink, FileText, ArrowCounterClockwise as RotateCcw, FloppyDisk as Save, ShieldCheck, Warning } from "@phosphor-icons/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { spring } from "@/components/motion";
 import { ButtonLoadingMorph, ErrorState, FloatingLabelInput, useAsyncAction } from "@/components/kit";
 import { SkeletonText } from "@/components/motion";
 import { useConfirm } from "@/admin/components/confirm-dialog";
+import { useUnsavedGuard } from "@/admin/lib/use-unsaved-guard";
 import { apiJson } from "@/lib/api-json";
 import { formatLegalDate, LEGAL_PAGES } from "@/lib/legal";
 import { notify as toast } from "@/lib/notify";
@@ -16,6 +19,17 @@ const TABS = [
 ];
 
 const draftOf = (doc) => ({ body: doc.body, effectiveDate: doc.effectiveDate });
+const isChanged = (doc, draft) => Boolean(doc && draft && (draft.body !== doc.body || draft.effectiveDate !== doc.effectiveDate));
+const shortName = (slug) => (slug === "privacy" ? "Privacy" : "Terms");
+const savedAt = (iso) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+
+/** Plain-language problems that would stop a save; empty when the draft is fine. */
+function problemsOf(draft) {
+  const out = [];
+  if (!draft?.effectiveDate) out.push("Add an effective date");
+  if (!draft?.body?.trim()) out.push("The text can't be empty");
+  return out;
+}
 
 /**
  * Edits the salon's own Privacy Policy and Terms & Conditions (shown at /privacy and /terms).
@@ -53,23 +67,45 @@ export function LegalDocumentsEditor() {
     void load();
   }, [load]);
 
+  // Hooks stay above the early returns below.
+  const changedSlugs = useMemo(() => TABS.map((t) => t.slug).filter((slug) => isChanged(docs[slug], drafts[slug])), [docs, drafts]);
+  const anyDirty = changedSlugs.length > 0;
+  const saving = saveAction.state === "loading";
+  const guardSheet = useUnsavedGuard(anyDirty, { title: "Leave without saving?", description: `Your edits to ${changedSlugs.map((slug) => LEGAL_PAGES[slug].title).join(" and ") || "the legal pages"} will be lost.` });
+
   if (status === "loading") return <SkeletonText lines={6} />;
   if (status === "error") return <ErrorState compact title="Couldn't load the legal pages" description={loadError} onRetry={load} />;
 
   const doc = docs[tab];
   const draft = drafts[tab] ?? { body: "", effectiveDate: "" };
-  const dirty = doc && (draft.body !== doc.body || draft.effectiveDate !== doc.effectiveDate);
+  const dirty = isChanged(doc, draft);
+  const blocked = changedSlugs.some((slug) => problemsOf(drafts[slug]).length);
   const setDraft = (field) => (value) => setDrafts((current) => ({ ...current, [tab]: { ...current[tab], [field]: value } }));
 
+  /** Saves every page with changes (one request each), so nothing is left behind on the other tab. */
   async function save() {
-    try {
-      const data = await apiJson(`/api/admin/legal/${tab}`, { method: "PUT", auth: true, body: draft });
-      apply([data.document]);
-      toast.success(`${LEGAL_PAGES[tab].title} saved`, { description: `Live at ${LEGAL_PAGES[tab].path}` });
-    } catch (error) {
-      toast.error(error.message);
-      throw error;
+    const bad = changedSlugs.find((slug) => problemsOf(drafts[slug]).length);
+    if (bad) {
+      setTab(bad);
+      const message = problemsOf(drafts[bad])[0];
+      toast.error(`${LEGAL_PAGES[bad].title}: ${message}`);
+      throw new Error(message);
     }
+    for (const slug of changedSlugs) {
+      try {
+        const data = await apiJson(`/api/admin/legal/${slug}`, { method: "PUT", auth: true, body: drafts[slug] });
+        apply([data.document]);
+      } catch (error) {
+        setTab(slug);
+        toast.error(`${LEGAL_PAGES[slug].title} not saved`, { description: error.message });
+        throw error;
+      }
+    }
+    toast.success(changedSlugs.length > 1 ? "Legal pages saved" : `${LEGAL_PAGES[changedSlugs[0]].title} saved`, { description: changedSlugs.map((slug) => LEGAL_PAGES[slug].path).join(", ") });
+  }
+
+  function discard() {
+    setDrafts((current) => ({ ...current, ...Object.fromEntries(changedSlugs.map((slug) => [slug, draftOf(docs[slug])])) }));
   }
 
   function restore() {
@@ -97,7 +133,7 @@ export function LegalDocumentsEditor() {
     <div className="space-y-4">
       <div role="tablist" aria-label="Legal page" className="flex flex-wrap gap-2">
         {TABS.map(({ slug, label, icon: Icon }) => {
-          const changed = docs[slug] && drafts[slug] && (drafts[slug].body !== docs[slug].body || drafts[slug].effectiveDate !== docs[slug].effectiveDate);
+          const changed = changedSlugs.includes(slug);
           return (
             <button
               key={slug}
@@ -106,20 +142,28 @@ export function LegalDocumentsEditor() {
               aria-selected={tab === slug}
               onClick={() => setTab(slug)}
               className={cn(
-                "inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors",
+                "inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors",
                 tab === slug ? "bg-portal text-portal-foreground shadow-glow" : "bg-muted text-foreground hover:bg-muted/70"
               )}
             >
               <Icon className="size-4" aria-hidden /> {label}
-              {changed ? <span className="size-2 rounded-full bg-warning" aria-label="unsaved changes" /> : null}
+              {changed ? <span className="size-2 rounded-full bg-warning" aria-hidden /> : null}
+              {changed ? <span className="sr-only">, unsaved changes</span> : null}
             </button>
           );
         })}
       </div>
 
       <div role="tabpanel" aria-label={LEGAL_PAGES[tab].title} className="space-y-3">
+        <p role="status" className={cn("flex items-center gap-2 text-caption", dirty ? "text-ink-warning" : "text-ink-neutral")}>
+          {dirty ? <Warning className="size-4 shrink-0" aria-hidden /> : <CheckCircle className="size-4 shrink-0 text-ink-success" aria-hidden />}
+          {dirty
+            ? "Unsaved changes, customers still see the saved version"
+            : doc?.isDefault
+              ? "Saved, showing the built-in text"
+              : `Saved${doc?.updatedAt ? ` ${savedAt(doc.updatedAt)}` : ""}, your edited version is live`}
+        </p>
         <p className="text-caption text-ink-neutral">
-          {doc?.isDefault ? "Showing the built-in text." : `Edited version${doc?.updatedAt ? `, saved ${new Date(doc.updatedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}` : ""}.`}{" "}
           Start sections with <code className="rounded bg-muted px-1">## </code>, sub-headings with <code className="rounded bg-muted px-1">### </code> and bullets with <code className="rounded bg-muted px-1">- </code>.
         </p>
         <div className="grid gap-3 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-start">
@@ -128,7 +172,8 @@ export function LegalDocumentsEditor() {
             type="date"
             label="Effective date"
             value={draft.effectiveDate}
-            hint={draft.effectiveDate ? formatLegalDate(draft.effectiveDate) : "Required"}
+            hint={draft.effectiveDate ? formatLegalDate(draft.effectiveDate) : undefined}
+            error={dirty && !draft.effectiveDate ? "Add an effective date" : undefined}
             onChange={(e) => setDraft("effectiveDate")(e.target.value)}
           />
           <p className="text-caption text-ink-neutral sm:pt-3">Change the date whenever you change the content, so customers can see the policy was updated.</p>
@@ -145,23 +190,22 @@ export function LegalDocumentsEditor() {
             spellCheck
             onChange={(e) => setDraft("body")(e.target.value)}
             aria-describedby={`legal-${tab}-count`}
-            className="block min-h-[22rem] w-full resize-y rounded-control bg-card px-3.5 py-3 font-mono text-[13px] leading-6 ring-1 ring-inset ring-border outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-portal/60"
+            aria-invalid={dirty && !draft.body.trim() ? true : undefined}
+            className={cn(
+              "surface-well block min-h-[22rem] w-full resize-y rounded-control px-3.5 py-3 text-[13px] leading-6 outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-portal/60",
+              dirty && !draft.body.trim() && "ring-2 ring-destructive/60"
+            )}
           />
-          <p id={`legal-${tab}-count`} className="text-right text-caption text-ink-neutral tabular-nums">
-            {draft.body.length.toLocaleString("en-IN")}/{MAX_BODY.toLocaleString("en-IN")}
-          </p>
+          <div className="flex items-center justify-between gap-3 text-caption">
+            <span className="text-ink-destructive" role={dirty && !draft.body.trim() ? "alert" : undefined}>{dirty && !draft.body.trim() ? "The text can't be empty" : ""}</span>
+            <span id={`legal-${tab}-count`} className={cn("tabular-nums", draft.body.length > MAX_BODY * 0.95 ? "text-ink-warning" : "text-ink-neutral")}>
+              {draft.body.length.toLocaleString("en-IN")}/{MAX_BODY.toLocaleString("en-IN")}
+            </span>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <ButtonLoadingMorph type="button" icon={Save} disabled={!dirty} state={saveAction.state} loadingLabel="Saving…" successLabel="Saved" onClick={() => saveAction.run(save)}>
-            Save {tab === "privacy" ? "policy" : "terms"}
-          </ButtonLoadingMorph>
-          {dirty ? (
-            <ButtonLoadingMorph type="button" variant="ghost" onClick={() => setDrafts((current) => ({ ...current, [tab]: draftOf(doc) }))}>
-              Discard changes
-            </ButtonLoadingMorph>
-          ) : null}
           {!doc?.isDefault ? (
-            <ButtonLoadingMorph type="button" variant="ghost" icon={RotateCcw} onClick={restore}>
+            <ButtonLoadingMorph type="button" variant="ghost" icon={RotateCcw} disabled={saving} onClick={restore}>
               Restore built-in
             </ButtonLoadingMorph>
           ) : null}
@@ -169,13 +213,44 @@ export function LegalDocumentsEditor() {
             href={LEGAL_PAGES[tab].path}
             target="_blank"
             rel="noopener"
-            className="ml-auto inline-flex h-11 items-center gap-2 rounded-control px-3 text-sm font-semibold text-portal hover:bg-portal/10"
+            className="ml-auto inline-flex h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold text-portal hover:bg-portal/10"
           >
             View page <ExternalLink className="size-4" aria-hidden />
           </a>
         </div>
       </div>
+
+      {/* Save bar: sticks to the bottom of the screen while this editor is in view and there is
+          something to save. Sticky (not fixed) so it never covers the profile's own save bar
+          once the legal section has scrolled away. */}
+      <AnimatePresence initial={false}>
+        {anyDirty || saving ? (
+          <motion.div
+            initial={{ y: 24, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 24, opacity: 0 }}
+            transition={spring.sheet}
+            className="glass-strong sticky bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.75rem)] z-raised flex flex-wrap items-center justify-between gap-2 rounded-sheet p-2.5 pl-4 shadow-float pointer-coarse:backdrop-blur-none lg:bottom-6"
+          >
+            <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+              <span className={cn("size-2 shrink-0 rounded-full", blocked ? "bg-destructive" : "bg-warning")} aria-hidden />
+              <span className="min-w-0 truncate">
+                {saving ? "Saving legal pages…" : blocked ? `Fix ${changedSlugs.filter((slug) => problemsOf(drafts[slug]).length).map(shortName).join(" and ")} first` : `${changedSlugs.map(shortName).join(" and ")} not saved`}
+              </span>
+            </span>
+            <div className="flex gap-2">
+              <ButtonLoadingMorph type="button" variant="ghost" icon={RotateCcw} disabled={saving} onClick={discard}>
+                Discard
+              </ButtonLoadingMorph>
+              <ButtonLoadingMorph type="button" icon={Save} state={saveAction.state} loadingLabel="Saving…" successLabel="Saved" errorLabel="Check and retry" onClick={() => saveAction.run(save)}>
+                {changedSlugs.length > 1 ? "Save both" : "Save"}
+              </ButtonLoadingMorph>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
       {confirmSheet}
+      {guardSheet}
     </div>
   );
 }

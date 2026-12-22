@@ -1,5 +1,5 @@
 import { selectAppointmentsList } from "@/admin/lib/selectors";
-import { CalendarDots as CalendarClock, Gift, Moon, Plus, Scissors, Storefront as Store, Sun, UserPlus, UserCircle as UserRound, UsersThree as Users } from "@phosphor-icons/react";
+import { CalendarDots as CalendarClock, Clock, FileText, Gift, Moon, Plus, Scissors, Storefront as Store, Sun, UserPlus, UserCircle as UserRound, UsersThree as Users } from "@phosphor-icons/react";
 import { useMemo } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -31,13 +31,18 @@ export function useAdminCommands() {
       items: group.items.map((item) => ({ id: `nav:${item.href}`, label: item.label, icon: item.icon, hint: item.description, keywords: [item.description, group.label], onSelect: go(item.href) })),
     }));
 
+    // Only actions a page already understands: ?new=1 opens the service / offer editor, the Team
+    // page holds the "Assign a role" form, and ?section= scrolls Settings to that section.
+    // There is no admin "new booking" or "new message" deep link, so neither is offered here.
     groups.unshift({
       heading: "Quick actions",
       items: [
-        { id: "act:service", label: "Add a service", icon: Plus, keywords: ["new", "create", "menu"], onSelect: go("/admin-dashboard/services?new=1") },
-        { id: "act:staff", label: "Assign team role", icon: UserPlus, keywords: ["new", "employee", "receptionist"], onSelect: go("/admin-dashboard/staff") },
-        { id: "act:offer", label: "Create an offer", icon: Gift, keywords: ["new", "discount", "combo"], onSelect: go("/admin-dashboard/offers?new=1") },
-        { id: "act:salon", label: "Add a salon location", icon: Store, keywords: ["branch", "address"], onSelect: go("/admin-dashboard/settings?section=salons") },
+        { id: "act:offer", label: "New offer", icon: Gift, hint: "Discount or combo", keywords: ["create", "discount", "combo", "sale"], onSelect: go("/admin-dashboard/offers?new=1") },
+        { id: "act:service", label: "Add a service", icon: Plus, hint: "Menu item", keywords: ["new", "create", "menu", "price"], onSelect: go("/admin-dashboard/services?new=1") },
+        { id: "act:staff", label: "Add staff", icon: UserPlus, hint: "Give a registered account a role", keywords: ["new", "employee", "stylist", "receptionist", "team", "assign"], onSelect: go("/admin-dashboard/staff") },
+        { id: "act:hours", label: "Change opening hours", icon: Clock, hint: "Settings", keywords: ["timings", "open", "close", "holiday"], onSelect: go("/admin-dashboard/settings?section=hours") },
+        { id: "act:salon", label: "Add a salon location", icon: Store, hint: "Settings", keywords: ["branch", "address"], onSelect: go("/admin-dashboard/settings?section=salons") },
+        { id: "act:legal", label: "Edit privacy and terms", icon: FileText, hint: "Settings", keywords: ["legal", "policy", "privacy", "terms"], onSelect: go("/admin-dashboard/settings?section=legal") },
         { id: "act:theme", label: isDark ? "Switch to light mode" : "Switch to dark mode", icon: isDark ? Sun : Moon, keywords: ["theme", "dark", "light"], onSelect: toggleTheme },
       ],
     });
@@ -47,7 +52,7 @@ export function useAdminCommands() {
         heading: "Bookings",
         items: appointments.slice(0, MAX_PER_GROUP).map((b) => ({
           id: `booking:${b.id}`,
-          label: `${b.customer ?? "Customer"} · ${b.service ?? "Service"}`,
+          label: `${b.customer ?? "Customer"}, ${b.service ?? "Service"}`,
           icon: CalendarClock,
           hint: b.startsAt ? `${salonRelativeDayLabel(salonDateOf(b.startsAt))} ${salonTimeLabel(b.startsAt)}` : undefined,
           keywords: [b.customerPhone, b.customerEmail, b.stylistName, b.status].filter(Boolean),

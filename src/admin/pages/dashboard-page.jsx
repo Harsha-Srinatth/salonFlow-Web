@@ -1,17 +1,18 @@
 "use client";
 import { selectAppointmentsList } from "@/admin/lib/selectors";
 import { motion, useReducedMotion } from "motion/react";
-import { Pulse as Activity, ArrowRight, ChartBar as BarChart3, CalendarCheck, CalendarDots as CalendarClock, Clock, Crown, Gift, CurrencyInr as IndianRupee, ListChecks, ChatCircleText as MessageSquareHeart, Plus, Broadcast as Radio, Scissors, UserPlus, UsersThree as Users } from "@phosphor-icons/react";
+import { Pulse as Activity, ArrowRight, ChartBar as BarChart3, CalendarCheck, CalendarDots as CalendarClock, Clock, Crown, Gift, CurrencyInr as IndianRupee, ListChecks, ChatCircleText as MessageSquareHeart, Plus, Broadcast as Radio, Scissors, TrendDown, TrendUp, UserPlus, UsersThree as Users } from "@phosphor-icons/react";
 import { CheckCircle2, Circle } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/components/auth/auth-provider";
-import { AvatarGroup, ProgressRing, StatCard, StatusChip } from "@/components/kit";
-import { SkeletonList, interaction, spring, stagger } from "@/components/motion";
+import { AvatarGroup, ProgressRing, StatCard } from "@/components/kit";
+import { SkeletonList, interaction, spring } from "@/components/motion";
 import { AdminBarChart } from "@/components/kit-extra/admin-bar-chart";
+import { AdminDashboardFloor } from "@/components/kit-extra/admin-dashboard-floor";
+import { AdminDashboardNeedsYou } from "@/components/kit-extra/admin-dashboard-needs-you";
 import { ActivityFeed } from "@/admin/components/activity-feed";
-import { AvatarBadge } from "@/admin/components/avatar-badge";
 import { EmptyState } from "@/admin/components/empty-state";
 import { ErrorBanner } from "@/admin/components/error-banner";
 import { LiveRevenueCard } from "@/admin/components/live-revenue-card";
@@ -47,6 +48,25 @@ function greeting(hour) {
 const validInstant = (b) => b?.startsAt && !Number.isNaN(new Date(b.startsAt).getTime());
 const hourLabel = (h) => `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`;
 const hourTick = (h) => `${h % 12 || 12}${h < 12 ? "a" : "p"}`;
+
+const OPEN = new Set(["PENDING", "CONFIRMED"]);
+
+/**
+ * What a usual day has taken by this minute, from the live feed's per-hour averages (net / day over
+ * `feed.days`): every earlier hour in full plus the current hour pro rata. Null when there's no history.
+ */
+function usualByNow(hourly, now) {
+  if (!hourly?.length) return null;
+  const hour = salonHour(now.toISOString());
+  const part = now.getMinutes() / 60;
+  let sum = 0;
+  for (const h of hourly) {
+    const avg = Number(h.avgNet) || 0;
+    if (h.hour < hour) sum += avg;
+    else if (h.hour === hour) sum += avg * part;
+  }
+  return sum > 0 ? sum : null;
+}
 
 /** Cumulative series (for sparklines): running total at each step. */
 const cumulative = (values) => values.reduce((acc, v) => [...acc, (acc[acc.length - 1] ?? 0) + v], []);
@@ -112,6 +132,21 @@ export default function AdminDashboardPage() {
   const peakCount = Math.max(0, ...byHour.map((d) => d.value));
   const byHourData = byHour.map((d) => ({ ...d, highlight: d.value > 0 && d.value === peakCount }));
 
+  const inChair = useMemo(() => today.filter((b) => b.status === "STARTED").sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt)), [today]);
+  const unassigned = useMemo(
+    () => appointments.filter((b) => validInstant(b) && OPEN.has(b.status) && !b.stylistName && salonDateOf(b.startsAt) >= todayIso).length,
+    [appointments, todayIso]
+  );
+  const revenueToday = Number(live.feed?.todayTotal ?? 0);
+  const usual = usualByNow(live.feed?.hourly, now);
+  const revenueDelta = usual ? Math.round(((revenueToday - usual) / usual) * 100) : null;
+  const revenueLine =
+    revenueDelta == null
+      ? null
+      : Math.abs(revenueDelta) < 5
+        ? "About usual for this time of day"
+        : `${Math.abs(revenueDelta)}% ${revenueDelta > 0 ? "above" : "below"} a usual day by now`;
+
   const revenueTrend = useMemo(() => (live.feed?.today ?? []).map((p) => Number(p.value) || 0), [live.feed]);
   const bookingTrend = useMemo(() => cumulative(byHour.map((d) => d.value)), [byHour]);
 
@@ -155,16 +190,28 @@ export default function AdminDashboardPage() {
           <div className="relative flex items-center justify-between gap-4">
             <div className="min-w-0">
               <p className="text-caption font-semibold text-white/70">Today at the salon</p>
-              <h2 className="mt-1 font-display text-[1.75rem] leading-tight sm:text-[2.125rem]">
-                {today.length ? `${today.length} booking${today.length === 1 ? "" : "s"} today` : "No bookings yet today"}
-              </h2>
-              <ul className="mt-3 flex flex-wrap gap-2 text-caption font-semibold">
-                <li className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3">
-                  <CalendarCheck className="size-3.5" aria-hidden /> {completed} done
+              <Link to="/admin-dashboard/reports" className="mt-1 block rounded-2xl outline-offset-4 hover:opacity-90">
+                <span className="block font-num text-[2rem] leading-none font-semibold tracking-tight tabular-nums sm:text-[2.5rem]">
+                  {live.feed ? formatMoney(revenueToday) : live.error ? "Revenue unavailable" : "…"}
+                  {live.feed ? <span className="ml-2 font-sans text-sm font-semibold text-white/70">net so far</span> : null}
+                </span>
+                {revenueLine ? (
+                  <span className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-white/85">
+                    {revenueDelta >= 0 ? <TrendUp weight="bold" className="size-4" aria-hidden /> : <TrendDown weight="bold" className="size-4" aria-hidden />}
+                    {revenueLine}
+                  </span>
+                ) : null}
+              </Link>
+              <ul className="mt-4 flex flex-wrap gap-2 text-caption font-semibold">
+                <li className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3 tabular-nums">
+                  <CalendarCheck className="size-3.5" aria-hidden /> {today.length ? `${today.length} booking${today.length === 1 ? "" : "s"}` : "No bookings yet"}
+                </li>
+                <li className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3 tabular-nums">
+                  {completed} done
                 </li>
                 {inService ? (
                   <li className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/15 px-3">
-                    <Scissors className="size-3.5" aria-hidden /> {inService} in service
+                    <Scissors className="size-3.5" aria-hidden /> {inService} in the chair
                   </li>
                 ) : null}
                 {upNext[0] ? (
@@ -195,6 +242,9 @@ export default function AdminDashboardPage() {
           </div>
         </motion.section>
 
+        {/* What's waiting on the owner; every tile opens the page that clears it */}
+        <AdminDashboardNeedsYou unassigned={unassigned} unassignedLoading={loadingToday} />
+
         {/* KPIs */}
         <div className="stat-strip grid-cols-2 xl:grid-cols-4">
           <StatCard icon={CalendarCheck} label="Bookings today" value={today.length} trend={bookingTrend} tone="primary" loading={loadingToday} onClick={() => navigate("/admin-dashboard/appointments")} />
@@ -203,7 +253,9 @@ export default function AdminDashboardPage() {
           <StatCard
             icon={IndianRupee}
             label="Net revenue today"
-            value={Number(live.feed?.todayTotal ?? 0)}
+            value={revenueToday}
+            delta={revenueDelta}
+            deltaLabel="vs usual by now"
             format={(n) => formatMoney(n)}
             trend={revenueTrend}
             tone="primary"
@@ -214,6 +266,8 @@ export default function AdminDashboardPage() {
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
           <div className="min-w-0 space-y-5">
+            <AdminDashboardFloor inChair={inChair} upNext={upNext} hasBookings={today.length > 0} loading={loadingToday} now={now} />
+
             <LiveRevenueCard feed={live.feed} error={live.error} skew={live.skew} onRetry={live.reload} />
 
             <Panel title="Bookings by hour" icon={BarChart3} subtitle="Today, salon time">
@@ -228,55 +282,6 @@ export default function AdminDashboardPage() {
           </div>
 
           <div className="min-w-0 space-y-5">
-            <Panel
-              title="Up next"
-              icon={ListChecks}
-              subtitle={inService ? `${inService} in service now` : "Today's queue"}
-              bodyClassName="p-2 sm:p-3"
-              action={
-                <Link to="/admin-dashboard/appointments" className="tap inline-flex items-center gap-1 text-caption font-semibold text-portal hover:underline">
-                  All <ArrowRight className="size-3.5" aria-hidden />
-                </Link>
-              }
-            >
-              {loadingToday ? (
-                <SkeletonList rows={3} className="p-2" />
-              ) : !upNext.length ? (
-                <EmptyState compact illustration="queue" title={today.length ? "All caught up" : "No bookings today"} className="bg-transparent" />
-              ) : (
-                <ul className="space-y-1">
-                  {upNext.map((booking, index) => {
-                    const late = new Date(booking.startsAt).getTime() < now.getTime() - 5 * 60_000;
-                    return (
-                      <motion.li
-                        key={booking.id}
-                        initial={reduce ? false : { opacity: 0, x: -12 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ ...spring.soft, delay: index * stagger.base }}
-                      >
-                        <Link to={`/admin-dashboard/appointments?q=${encodeURIComponent(booking.customer ?? "")}&booking=${encodeURIComponent(booking.id)}`} className="flex min-h-14 items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-muted/60">
-                          <span className={cn("w-16 shrink-0 text-center font-display text-sm font-bold tabular-nums", late ? "text-ink-warning" : "text-foreground")}>
-                            {timeOf(booking.startsAt)}
-                            {late ? <span className="block text-[10px] font-semibold">Late</span> : null}
-                          </span>
-                          <AvatarBadge name={booking.customer} size="sm" />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold">{booking.customer}</span>
-                            <span className="block truncate text-caption text-ink-neutral">
-                              {booking.service}
-                              {booking.stylistName ? ` · ${booking.stylistName}` : ""}
-                            </span>
-                          </span>
-                          <StatusChip status={booking.status} booking={booking} size="sm" iconOnly className="sm:hidden" />
-                          <StatusChip status={booking.status} booking={booking} size="sm" className="hidden sm:inline-flex" />
-                        </Link>
-                      </motion.li>
-                    );
-                  })}
-                </ul>
-              )}
-            </Panel>
-
             <ReviewsSnapshot />
 
             <Panel title="Live activity" icon={Radio} bodyClassName="px-3 py-2 sm:px-4">

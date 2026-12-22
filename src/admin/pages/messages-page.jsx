@@ -14,6 +14,7 @@ import {
   ArrowCounterClockwise,
 } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import { Avatar, ButtonLoadingMorph, EmptyState, ErrorState } from "@/components/kit";
 import { SkeletonList, spring } from "@/components/motion";
@@ -21,17 +22,19 @@ import { ChatLoadError, ChatThread } from "@/components/support/chat-thread";
 import { useThread } from "@/components/support/use-thread";
 import { FilterTabs } from "@/admin/components/filter-tabs";
 import { SlideOver } from "@/admin/components/slide-over";
-import { timeAgo } from "@/lib/feedback-tags";
 import { notify } from "@/lib/notify";
 import { adminSupport, useSupportSocket } from "@/lib/support-chat";
-import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/use-media-query";
+import { AdminInboxRow, AdminInboxWaitingBar } from "@/components/kit-extra/admin-inbox-row";
 import { AdminLayout } from "../portal/admin-layout";
 
 const SALON_REPLIES = [
   "Thanks for reaching out! Let me check that for you.",
   "Could you share the date and time that suits you?",
   "Done, your booking is updated.",
+  "You can book any time from the app's Book tab.",
   "Sorry about that. We'll make it right.",
+  "Is there anything else I can help with?",
 ];
 const SEGMENT_LABEL = { BASIC: "Basic member", PREMIUM: "Premium member" };
 /** Same key the Customers page uses (base64url of "e:<email>", else "p:<last 10 digits>"). */
@@ -41,39 +44,6 @@ function customerKey(c) {
   const raw = email ? `e:${email}` : digits.length === 10 ? `p:${digits}` : "";
   if (!raw) return "";
   return btoa(unescape(encodeURIComponent(raw))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function ConversationRow({ c, active, onOpen }) {
-  const unread = c.unread > 0;
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={() => onOpen(c.id)}
-        aria-current={active ? "true" : undefined}
-        className={cn("flex w-full items-start gap-3 rounded-2xl px-3 py-3 text-left transition-colors", active ? "bg-portal/10" : "hover:bg-muted/70")}
-      >
-        <Avatar name={c.customer?.name} size="md" />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-2">
-            <span className={cn("truncate", unread ? "font-bold" : "font-semibold")}>{c.customer?.name ?? "Customer"}</span>
-            <span className={cn("shrink-0 text-micro tabular-nums", unread ? "font-semibold text-ink-primary" : "text-ink-neutral")}>{c.lastMessageAt ? timeAgo(c.lastMessageAt) : ""}</span>
-          </span>
-          <span className="mt-0.5 flex items-center gap-2">
-            <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "text-foreground" : "text-ink-neutral")}>
-              {c.lastSender === "SALON" ? "You: " : ""}
-              {c.lastMessagePreview || "No messages yet"}
-            </span>
-            {unread ? (
-              <span className="grid min-w-5 shrink-0 place-items-center rounded-full bg-portal px-1.5 text-[11px] font-bold leading-5 text-portal-foreground tabular-nums">{c.unread}</span>
-            ) : c.status === "RESOLVED" ? (
-              <CheckCircle className="size-4 shrink-0 text-ink-success" weight="fill" aria-label="Resolved" />
-            ) : null}
-          </span>
-        </span>
-      </button>
-    </li>
-  );
 }
 
 function ThreadPane({ id, onBack, onConversation, live }) {
@@ -249,6 +219,7 @@ export default function AdminMessagesPage() {
   const [selected, setSelected] = useState(() => params.get("c"));
   const [composeOpen, setComposeOpen] = useState(false);
   const live = useRef({});
+  const desktop = useMediaQuery("(min-width: 1024px)");
 
   useEffect(() => {
     const t = setTimeout(() => setSearch(q.trim()), 250);
@@ -271,6 +242,8 @@ export default function AdminMessagesPage() {
   useEffect(() => {
     const c = params.get("c");
     if (c && c !== selected) setSelected(c);
+    // Browser / hardware back removes ?c, which closes the thread on phones.
+    else if (!c && selected) setSelected(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
   const open = (id) => {
@@ -308,6 +281,7 @@ export default function AdminMessagesPage() {
   });
 
   const list = data?.conversations ?? [];
+  const waiting = list.filter((c) => c.lastSender === "CUSTOMER" && c.status !== "RESOLVED");
   const counts = data?.counts ?? {};
   const tabs = useMemo(
     () => [
@@ -330,7 +304,7 @@ export default function AdminMessagesPage() {
       }
     >
       <div className="surface-card grid h-[calc(100dvh-13rem)] min-h-[30rem] grid-cols-1 overflow-hidden rounded-card lg:h-[calc(100dvh-13.5rem)] lg:grid-cols-[22rem_minmax(0,1fr)]">
-        <aside className={cn("flex min-h-0 min-w-0 flex-col border-border/60 lg:border-r", selected && "max-lg:hidden")} aria-label="Conversations">
+        <aside className="flex min-h-0 min-w-0 flex-col border-border/60 lg:border-r" aria-label="Conversations">
           <div className="space-y-3 border-b border-border/60 p-3">
             <div className="flex items-center gap-2">
             <label className="relative block min-w-0 flex-1">
@@ -358,18 +332,21 @@ export default function AdminMessagesPage() {
                 description={search || filter !== "all" ? "Try another filter." : "When a customer writes from their app, the chat shows up here."}
               />
             ) : (
-              <ul className="space-y-0.5">
-                {list.map((c) => (
-                  <ConversationRow key={c.id} c={c} active={c.id === selected} onOpen={open} />
-                ))}
-              </ul>
+              <>
+                <AdminInboxWaitingBar count={waiting.length} oldest={waiting[waiting.length - 1]} onOpen={open} />
+                <ul className="space-y-0.5">
+                  {list.map((c) => (
+                    <AdminInboxRow key={c.id} c={c} active={c.id === selected} onOpen={open} />
+                  ))}
+                </ul>
+              </>
             )}
           </div>
         </aside>
 
-        <section className={cn("min-h-0 min-w-0", !selected && "max-lg:hidden")} aria-label="Conversation">
+        <section className="hidden min-h-0 min-w-0 lg:block" aria-label="Conversation">
           <AnimatePresence mode="wait" initial={false}>
-            {selected ? (
+            {selected && desktop ? (
               <motion.div key={selected} className="h-full" initial={reduce ? { opacity: 0 } : { opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={spring.soft}>
                 <ThreadPane
                   id={selected}
@@ -392,6 +369,32 @@ export default function AdminMessagesPage() {
           </AnimatePresence>
         </section>
       </div>
+      {!desktop && typeof document !== "undefined"
+        ? createPortal(
+            <AnimatePresence>
+              {selected ? (
+                <motion.section
+                  key="phone-thread"
+                  aria-label="Conversation"
+                  className="fixed inset-0 z-modal flex flex-col bg-background pt-safe pb-safe"
+                  initial={reduce ? { opacity: 0 } : { x: "100%" }}
+                  animate={reduce ? { opacity: 1 } : { x: 0 }}
+                  exit={reduce ? { opacity: 0 } : { x: "100%" }}
+                  transition={spring.soft}
+                >
+                  <ThreadPane
+                    key={selected}
+                    id={selected}
+                    onBack={back}
+                    live={live}
+                    onConversation={(c) => setData((d) => (d ? { ...d, conversations: d.conversations.map((x) => (x.id === c.id ? { ...x, status: c.status, unread: 0 } : x)) } : d))}
+                  />
+                </motion.section>
+              ) : null}
+            </AnimatePresence>,
+            document.body
+          )
+        : null}
       <NewMessageSheet
         open={composeOpen}
         onOpenChange={setComposeOpen}

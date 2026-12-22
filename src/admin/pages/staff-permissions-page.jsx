@@ -5,7 +5,7 @@ import { Check, CaretRight as ChevronRight, Key as KeyRound, Scissors, Magnifyin
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { AnimatedTabBar, ButtonLoadingMorph, ErrorState, ProgressRing, StatCard, StatusChip, useAsyncAction } from "@/components/kit";
-import { interaction, spring } from "@/components/motion";
+import { spring } from "@/components/motion";
 import { useAuth } from "@/components/auth/auth-provider";
 import { AllowedServicesPicker } from "@/admin/components/allowed-services-picker";
 import { AvatarBadge } from "@/admin/components/avatar-badge";
@@ -15,6 +15,7 @@ import { SkeletonCards } from "@/admin/components/skeleton";
 import { SlideOver } from "@/admin/components/slide-over";
 import { Switch } from "@/admin/components/switch";
 import { notify } from "@/lib/notify";
+import { cn } from "@/lib/utils";
 import { iconForAudience } from "@/lib/service-icons";
 import { clearEditStaff, fetchAdminDashboardData, setEditFormField, startEditStaff, updateStaffAsync } from "@/store/admin-dashboard-slice";
 import { AdminLayout } from "../portal/admin-layout";
@@ -43,6 +44,16 @@ export default function AdminStaffPermissionsPage() {
   }, [activeOnly, searchText, segment, stylists]);
 
   const totalServices = servicesCatalog.length;
+  const [busyId, setBusyId] = useState(null);
+  // Service groups (category → ids): each one is a toggle per stylist.
+  const categories = useMemo(() => {
+    const map = new Map();
+    for (const svc of servicesCatalog) {
+      const c = `${svc.category ?? ""}`.trim() || "General";
+      map.set(c, [...(map.get(c) ?? []), svc.id]);
+    }
+    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [servicesCatalog]);
   const unassigned = stylists.filter((s) => s.isActive && !(s.allowedServiceIds ?? []).length).length;
 
   useEffect(() => {
@@ -65,6 +76,40 @@ export default function AdminStaffPermissionsPage() {
     void dispatch(fetchAdminDashboardData());
   }
 
+  // Same payload the editor sends (see startEditStaff), with one group added or removed.
+  async function saveServices(s, ids) {
+    const payload = {
+      name: s.name ?? "",
+      email: s.email ?? "",
+      phone: s.phone ?? "",
+      role: s.role === "RECEPTIONIST" ? "RECEPTIONIST" : "STAFF",
+      genderType: s.genderType ?? "UNISEX",
+      allowedServiceIds: ids,
+      workingHours: s.workingHours ?? {},
+      isActive: s.isActive ?? true,
+    };
+    const result = await dispatch(updateStaffAsync({ id: s.id, payload }));
+    if (updateStaffAsync.rejected.match(result)) throw new Error(result.payload ?? "Update failed");
+    await dispatch(fetchAdminDashboardData());
+  }
+
+  async function toggleCategory(s, category, ids, all) {
+    if (busyId) return;
+    const before = Array.isArray(s.allowedServiceIds) ? s.allowedServiceIds : [];
+    const next = all ? before.filter((id) => !ids.includes(id)) : Array.from(new Set([...before, ...ids]));
+    setBusyId(s.id);
+    try {
+      await saveServices(s, next);
+      notify.message(all ? `${category} removed for ${s.name}` : `${s.name} can do all ${category}`, {
+        action: { label: "Undo", onClick: () => void saveServices(s, before).catch((e) => notify.error(e)) },
+      });
+    } catch (e) {
+      notify.error(e);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   if (!appUser || appUser.role !== "ADMIN") {
     return (
       <AdminLayout pageTitle="Permissions">
@@ -74,7 +119,7 @@ export default function AdminStaffPermissionsPage() {
   }
 
   return (
-    <AdminLayout pageTitle="Permissions" description="Which services each stylist can do">
+    <AdminLayout pageTitle="Permissions" description="Tap a service group to allow or remove it">
       <div className="space-y-5">
         <div className="stat-strip grid-cols-3">
           <StatCard icon={Users} label="Stylists" value={stylists.length} tone="primary" loading={loading && !staff.length} />
@@ -102,34 +147,62 @@ export default function AdminStaffPermissionsPage() {
         ) : !filteredStylists.length ? (
           <EmptyState illustration="search" icon={KeyRound} title="No stylists here" description="Try another filter." />
         ) : (
-          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <ul className="space-y-3">
             <AnimatePresence mode="popLayout">
               {filteredStylists.map((s, index) => {
-                const count = (s.allowedServiceIds ?? []).length;
+                const allowed = new Set(s.allowedServiceIds ?? []);
+                const count = allowed.size;
+                const type = `${s.genderType ?? "UNISEX"}`;
                 return (
-                  <motion.li key={s.id} layout={!reduce} initial={reduce ? { opacity: 0 } : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ ...spring.soft, delay: Math.min(index, 10) * 0.04 }}>
-                    <motion.button
+                  <motion.li key={s.id} layout={!reduce} initial={reduce ? { opacity: 0 } : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ ...spring.soft, delay: Math.min(index, 10) * 0.04 }} className="surface-card rounded-card p-4">
+                    <button
                       type="button"
-                      whileHover={reduce ? undefined : interaction.cardHover}
-                      whileTap={reduce ? undefined : interaction.press}
                       onClick={() => dispatch(startEditStaff(s))}
-                      className="group flex w-full items-center gap-4 rounded-card border border-border/60 bg-card p-4 text-left shadow-soft outline-none transition-shadow hover:shadow-lift focus-visible:ring-2 focus-visible:ring-portal"
+                      className="group -m-2 flex w-[calc(100%+1rem)] min-h-11 items-center gap-3 rounded-2xl p-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-portal"
                     >
-                      <ProgressRing value={count} max={Math.max(1, totalServices)} size={64} stroke={6} tone={s.isActive && !count ? "warning" : "portal"} label={`${s.name}: ${count} of ${totalServices} services`} showValue={false}>
-                        <AvatarBadge name={s.name} size="md" />
+                      <ProgressRing value={count} max={Math.max(1, totalServices)} size={52} stroke={5} tone={s.isActive && !count ? "warning" : "portal"} label={`${s.name}: ${count} of ${totalServices} services`} showValue={false}>
+                        <AvatarBadge name={s.name} size="sm" />
                       </ProgressRing>
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-2">
                           <span className="truncate font-semibold">{s.name}</span>
                           <StatusChip status={s.isActive ? "ACTIVE" : "INACTIVE"} size="sm" iconOnly />
                         </span>
-                        <span className="block text-caption text-ink-neutral tabular-nums">
-                          {count}/{totalServices} services · {`${s.genderType ?? "UNISEX"}`.charAt(0) + `${s.genderType ?? "UNISEX"}`.slice(1).toLowerCase()}
+                        <span className="block text-caption text-ink-neutral">
+                          <span className="tabular-nums">{count}</span> of <span className="tabular-nums">{totalServices}</span> services, {type.charAt(0) + type.slice(1).toLowerCase()}
                         </span>
-                        {s.isActive && !count ? <span className="mt-1 block text-[11px] font-semibold text-ink-warning">Can't be booked yet</span> : null}
+                        {s.isActive && !count ? <span className="mt-0.5 block text-[11px] font-semibold text-ink-warning">Can't be booked yet</span> : null}
                       </span>
+                      <span className="hidden text-caption font-semibold text-portal sm:inline">Edit</span>
                       <ChevronRight className="size-4 shrink-0 text-ink-neutral transition-transform group-hover:translate-x-0.5" aria-hidden />
-                    </motion.button>
+                    </button>
+                    {categories.length ? (
+                      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={`${s.name}'s service groups`}>
+                        {categories.map(([category, ids]) => {
+                          const have = ids.filter((id) => allowed.has(id)).length;
+                          const all = have === ids.length;
+                          const some = have > 0 && !all;
+                          return (
+                            <button
+                              key={category}
+                              type="button"
+                              aria-pressed={all ? "true" : some ? "mixed" : "false"}
+                              disabled={busyId === s.id}
+                              onClick={() => void toggleCategory(s, category, ids, all)}
+                              title={all ? `Remove all ${category}` : `Allow all ${category}`}
+                              className={cn(
+                                "inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-caption font-semibold ring-1 ring-inset transition-colors disabled:opacity-60 sm:min-h-9",
+                                all ? "bg-portal text-portal-foreground ring-portal" : some ? "bg-portal/12 text-portal ring-portal/30" : "bg-card text-ink-neutral ring-border/70 hover:bg-muted"
+                              )}
+                            >
+                              {all ? <Check className="size-3.5" weight="bold" aria-hidden /> : null}
+                              {category}
+                              <span className="tabular-nums opacity-80">{have}/{ids.length}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
                   </motion.li>
                 );
               })}

@@ -1,12 +1,12 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CaretLeft as ChevronLeft, CaretRight as ChevronRight, Clock, FloppyDisk as Save, Timer, TrendDown as TrendingDown, ArrowUUpLeft as Undo2, Wallet } from "@phosphor-icons/react";
+import { CaretLeft as ChevronLeft, CaretRight as ChevronRight, FloppyDisk as Save, Timer, ArrowUUpLeft as Undo2, Wallet } from "@phosphor-icons/react";
 import { AlertOctagon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { notify as toast } from "@/lib/notify";
 import { useAuth } from "@/components/auth/auth-provider";
-import { ButtonLoadingMorph, ErrorState, IconButton, StatCard, useAsyncAction } from "@/components/kit";
+import { ButtonLoadingMorph, ErrorState, IconButton, useAsyncAction } from "@/components/kit";
 import { SkeletonList, spring } from "@/components/motion";
 import { AvatarBadge } from "@/admin/components/avatar-badge";
 import { Panel } from "@/admin/components/panel";
@@ -50,6 +50,7 @@ export default function AdminStaffPayrollPage() {
 
   const totalCut = useMemo(() => items.reduce((sum, item) => sum + Number(item.totalPenalty ?? 0), 0), [items]);
   const totalOvertimeMinutes = useMemo(() => items.reduce((sum, item) => sum + Number(item.overtimeMinutes ?? 0), 0), [items]);
+  const totalDone = useMemo(() => items.reduce((sum, item) => sum + Number(item.bookingsCount ?? 0), 0), [items]);
   const maxPenalty = Math.max(1, ...items.map((i) => Number(i.totalPenalty ?? 0)));
   const ranked = useMemo(() => [...items].sort((a, b) => Number(b.totalPenalty ?? 0) - Number(a.totalPenalty ?? 0)), [items]);
   const dirty = Number(policy.graceMinutes) !== Number(savedPolicy.graceMinutes) || Number(policy.penaltyPerMinute) !== Number(savedPolicy.penaltyPerMinute);
@@ -128,16 +129,56 @@ export default function AdminStaffPayrollPage() {
   const isCurrent = month === currentMonth();
 
   return (
-    <AdminLayout pageTitle="Payroll" description="Overrun penalties per stylist">
+    <AdminLayout pageTitle="Payroll" description="Services done and overrun deductions, by month">
       <div className="space-y-5">
-        <div className="stat-strip grid-cols-3">
-          <StatCard icon={Wallet} label="Total cut" value={totalCut} format={inr} tone="destructive" loading={loading && !items.length && !loadError} />
-          <StatCard icon={Clock} label="Overtime min" value={totalOvertimeMinutes} tone="warning" loading={loading && !items.length && !loadError} />
-          <StatCard icon={TrendingDown} label="Stylists this month" value={items.length} tone="neutral" loading={loading && !items.length && !loadError} />
-        </div>
+        <section aria-labelledby="payroll-total" className="surface-lacquer space-y-4 rounded-card p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-caption text-white/75">Pay period</p>
+            <div className="flex items-center gap-1 rounded-full bg-white/12 p-1 ring-1 ring-inset ring-white/20">
+              <IconButton icon={ChevronLeft} label="Previous month" size="sm" className="text-white hover:bg-white/15" onClick={() => go(-1)} />
+              <div className="relative h-9 w-32 overflow-hidden text-center sm:w-40">
+                <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+                  <motion.span
+                    key={month}
+                    custom={direction}
+                    variants={{ enter: (d) => ({ opacity: 0, x: reduce ? 0 : 24 * d }), center: { opacity: 1, x: 0 }, exit: (d) => ({ opacity: 0, x: reduce ? 0 : -24 * d }) }}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={spring.snappy}
+                    className="absolute inset-0 flex items-center justify-center text-sm font-semibold text-white"
+                  >
+                    {monthLabel(month)}
+                  </motion.span>
+                </AnimatePresence>
+              </div>
+              <IconButton icon={ChevronRight} label="Next month" size="sm" className="text-white hover:bg-white/15" disabled={isCurrent} onClick={() => go(1)} />
+            </div>
+          </div>
+          <div>
+            <p className="text-sm text-white/80">Total overrun deductions</p>
+            <h2 id="payroll-total" className="text-4xl font-semibold tracking-tight text-white tabular-nums sm:text-5xl">
+              {loading && !items.length ? "…" : totalCut > 0 ? `−${inr(totalCut)}` : inr(0)}
+            </h2>
+          </div>
+          <dl className="grid grid-cols-3 divide-x divide-white/20 rounded-2xl bg-white/10 text-white ring-1 ring-inset ring-white/15">
+            <div className="p-3">
+              <dt className="text-[11px] text-white/75">Stylists</dt>
+              <dd className="text-lg font-semibold tabular-nums">{items.length}</dd>
+            </div>
+            <div className="p-3">
+              <dt className="text-[11px] text-white/75">Services done</dt>
+              <dd className="text-lg font-semibold tabular-nums">{totalDone}</dd>
+            </div>
+            <div className="p-3">
+              <dt className="text-[11px] text-white/75">Minutes over</dt>
+              <dd className="text-lg font-semibold tabular-nums">{totalOvertimeMinutes}</dd>
+            </div>
+          </dl>
+        </section>
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
-          <Panel title="Delay policy" icon={AlertOctagon} subtitle="When a service overruns" className="h-fit" bodyClassName="space-y-5 p-4 sm:p-5">
+          <Panel title="Delay policy" icon={AlertOctagon} subtitle="When a service overruns" className="order-last h-fit xl:order-first" bodyClassName="space-y-5 p-4 sm:p-5">
             <Stepper id="graceMinutes" label="Grace period" value={policy.graceMinutes} onChange={(v) => setPolicy((p) => ({ ...p, graceMinutes: v }))} min={0} max={180} suffix="min" />
             <Stepper id="penaltyPerMinute" label="Per minute after" value={policy.penaltyPerMinute} onChange={(v) => setPolicy((p) => ({ ...p, penaltyPerMinute: v }))} min={0} step={1} prefix="₹" />
             <div className="flex items-center gap-3 rounded-2xl bg-portal/8 p-3 text-sm">
@@ -162,31 +203,9 @@ export default function AdminStaffPayrollPage() {
           </Panel>
 
           <Panel
-            title="Deductions"
+            title="Per stylist"
             icon={Wallet}
-            subtitle="Ranked by amount"
-            action={
-              <div className="flex items-center gap-1 rounded-full bg-muted p-1">
-                <IconButton icon={ChevronLeft} label="Previous month" size="sm" onClick={() => go(-1)} />
-                <div className="relative h-8 w-28 overflow-hidden text-center sm:w-36">
-                  <AnimatePresence mode="popLayout" initial={false} custom={direction}>
-                    <motion.span
-                      key={month}
-                      custom={direction}
-                      variants={{ enter: (d) => ({ opacity: 0, x: reduce ? 0 : 24 * d }), center: { opacity: 1, x: 0 }, exit: (d) => ({ opacity: 0, x: reduce ? 0 : -24 * d }) }}
-                      initial="enter"
-                      animate="center"
-                      exit="exit"
-                      transition={spring.snappy}
-                      className="absolute inset-0 flex items-center justify-center text-caption font-semibold"
-                    >
-                      {monthLabel(month)}
-                    </motion.span>
-                  </AnimatePresence>
-                </div>
-                <IconButton icon={ChevronRight} label="Next month" size="sm" disabled={isCurrent} onClick={() => go(1)} />
-              </div>
-            }
+            subtitle={`${monthLabel(month)}, highest deduction first`}
           >
             {loadError && !items.length ? (
               <ErrorState compact title="Couldn't load payroll" description={loadError} onRetry={loadAll} />
@@ -221,6 +240,11 @@ export default function AdminStaffPayrollPage() {
                     );
                   })}
                 </AnimatePresence>
+                <li className="flex items-center justify-between gap-3 rounded-2xl px-3.5 py-3 surface-well">
+                  <span className="font-semibold">Total</span>
+                  <span className="text-caption text-ink-neutral tabular-nums">{totalDone} done, {totalOvertimeMinutes} min over</span>
+                  <span className={cn("font-semibold tabular-nums", totalCut > 0 ? "text-ink-destructive" : "text-ink-neutral")}>{totalCut > 0 ? `−${inr(totalCut)}` : inr(0)}</span>
+                </li>
               </ul>
             )}
           </Panel>
