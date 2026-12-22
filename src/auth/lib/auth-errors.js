@@ -16,7 +16,9 @@ export function getFirebaseAuthErrorMessage(error) {
       return "Too many failed sign-in attempts. Please wait a few minutes and try again."
     }
     if (error.message === "Invalid credentials") {
-      return "Incorrect email or password. Check them and try again."
+      // The server gives this one answer for a wrong password, an unknown address and an account
+      // with no password (Google sign-up, walk-in), so it never reveals which addresses exist.
+      return "Incorrect email or password. If you signed up with Google, use Continue with Google. Never set a password? Use \"Forgot password?\"."
     }
     // What `fetch` throws when the API is unreachable, per browser.
     if (["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource."].includes(error.message)) {
