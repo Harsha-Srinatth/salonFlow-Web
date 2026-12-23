@@ -2,6 +2,7 @@
 
 import { FloatingActionButton, PortalShell } from "@/components/kit";
 import { StaffLivePill, StaffRealtimeBanner } from "@/components/kit-extra/staff-realtime-status";
+import { NavSignOut } from "@/components/kit/shell-nav";
 import { NotificationBell } from "@/components/shared/notification-bell";
 import { staffLogout } from "@/lib/staff-auth-client";
 import { formatBookingTime } from "@/receptionist/lib/booking-utils";
@@ -11,7 +12,7 @@ import {
   RECEPTION_WALK_IN,
   receptionNavItems,
 } from "@/receptionist/portal/nav-config";
-import { IconContext, CalendarDots as CalendarSearch, CreditCard, SignOut as LogOut, MagnifyingGlass as Search, UserPlus } from "@phosphor-icons/react";
+import { IconContext, CalendarDots as CalendarSearch, CreditCard, MagnifyingGlass as Search, UserPlus } from "@phosphor-icons/react";
 import { clearReceptionSession } from "@/receptionist/hooks/use-reception-session";
 import { useMemo } from "react";
 import { useSelector } from "react-redux";
@@ -23,17 +24,13 @@ const ICON_STYLE = { weight: "duotone" };
 export function ReceptionSignOutButton() {
   const navigate = useNavigate();
   return (
-    <button
-      type="button"
-      className="flex h-14 w-full items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-ink-destructive hover:bg-destructive/10"
-      onClick={async () => {
+    <NavSignOut
+      onSignOut={async () => {
         clearReceptionSession();
         await staffLogout();
         navigate("/auth/login", { replace: true });
       }}
-    >
-      <span className="grid size-9 place-items-center rounded-full bg-destructive/12"><LogOut className="size-[18px]" aria-hidden /></span> Sign out
-    </button>
+    />
   );
 }
 

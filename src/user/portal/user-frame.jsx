@@ -1,5 +1,5 @@
 "use client";
-import { CalendarPlus, IconContext, ShareNetwork as Share2, SignOut as LogOut, Moon, Sun, Translate } from "@phosphor-icons/react";
+import { CalendarPlus, IconContext, ShareNetwork as Share2, Moon, Sun, Translate } from "@phosphor-icons/react";
 import { Suspense, useCallback, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -8,6 +8,7 @@ import { useAppThemeToggle } from "@/components/theme-provider";
 import { SupportAssistant } from "@/components/assistant/support-assistant";
 import { ProfileCompletionPrompts } from "@/components/shared/profile-completion-prompts";
 import { BrandLoader, InviteSheet, PortalShell } from "@/components/kit";
+import { NavSignOut } from "@/components/kit/shell-nav";
 import { usePortalClass } from "@/lib/use-portal-class";
 import { useLoyalty, resetLoyalty } from "../lib/use-loyalty";
 import { NotificationCenter, useCustomerNotifications } from "./customer-notifications";
@@ -21,13 +22,12 @@ const ICON_STYLE = { weight: "duotone", mirrored: false };
 export function SignOutButton({ onSignOut }) {
   const text = useCustomerText();
   return (
-    <button
-      type="button"
-      onClick={onSignOut}
-      className="flex h-11 w-full items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-ink-destructive transition-colors hover:bg-destructive/10"
-    >
-      <LogOut className="size-[18px]" aria-hidden /> {text("Sign out", "లాగ్ అవుట్")}
-    </button>
+    <NavSignOut
+      onSignOut={onSignOut}
+      label={text("Sign out", "లాగ్ అవుట్")}
+      busyLabel={text("Signing out…", "లాగ్ అవుట్ అవుతోంది…")}
+      errorLabel={text("Couldn't sign out. Please try again.", "లాగ్ అవుట్ కాలేదు. మళ్లీ ప్రయత్నించండి.")}
+    />
   );
 }
 
@@ -77,7 +77,7 @@ export function UserFrame() {
 
   const signOut = useCallback(() => {
     resetLoyalty();
-    void logout();
+    return logout();
   }, [logout]);
   const openInvite = useCallback(() => setInviteOpen(true), []);
 

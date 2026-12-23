@@ -379,6 +379,11 @@ Entry chunk before this work: **187.1 KB gzip**; after: **176.8 KB gzip**. Heavy
 - **Actionable cards:** `surface-card-hover` lifts, picks up an accent edge and presses in. For a card that holds
   its own buttons, put a `.card-hit` button first (whole-card target) and lift the card's buttons above it.
 - **Icons (customer portal):** Phosphor duotone via `IconContext` in `UserFrame`; active nav items switch to fill.
+- **Shell navigation (all portals, 2026-12-23):** `kit/shell-nav.jsx`. Resting icons are Phosphor `regular` outlines (never
+  duotone); the current page is a `fill` icon on a solid accent tile that slides between items. The tile moves with a
+  plain transform, not `layoutId`: the bars are fixed and page changes scroll to the top, which layout animations count
+  as movement. Exactly one item is lit (an open "More" sheet takes the tile). Tapping the current page scrolls to its
+  top. Badges are numbers; badges hidden under "More" add up on the More tab. Sign out is always `NavSignOut`.
   Other portals still use lucide until they're redesigned (`PortalShell` passes `weight`, lucide ignores it).
 - **Reward vault:** `kit-extra/user-reward-reel.jsx`, a coverflow reel of prize cards (photo, price struck through
   to Free) that spins and lands on the drawn card.

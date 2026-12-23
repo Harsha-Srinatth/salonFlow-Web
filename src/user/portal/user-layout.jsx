@@ -57,7 +57,7 @@ function StandaloneShell({ title, actions, children }) {
       pageHeader="content"
       actions={actions}
       user={appUser ? { name: appUser.name ?? "Guest", role: appUser.email } : undefined}
-      userMenu={<SignOutButton onSignOut={() => void logout()} />}
+      userMenu={<SignOutButton onSignOut={logout} />}
     >
       {children}
     </PortalShell>

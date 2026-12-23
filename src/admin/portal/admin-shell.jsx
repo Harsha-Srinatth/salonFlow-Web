@@ -1,13 +1,13 @@
 import { useMemo } from "react";
-import { IconContext, CalendarCheck, Gift, SignOut as LogOut, Plus, UserPlus, WifiHigh as Wifi, WifiSlash as WifiOff } from "@phosphor-icons/react";
+import { IconContext, CalendarCheck, Gift, Plus, UserPlus, WifiHigh as Wifi, WifiSlash as WifiOff } from "@phosphor-icons/react";
 
 const ICON_STYLE = { weight: "duotone" };
 import { useLocation, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { useAuth } from "@/components/auth/auth-provider";
-import { FloatingActionButton, PortalShell, useAsyncAction, ButtonLoadingMorph } from "@/components/kit";
+import { FloatingActionButton, PortalShell } from "@/components/kit";
+import { NavSignOut } from "@/components/kit/shell-nav";
 import { NotificationBell } from "@/components/shared/notification-bell";
-import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useSupportUnread } from "@/lib/support-chat";
 import { adminNavItems, adminTabHrefs } from "./nav-config";
@@ -39,30 +39,13 @@ function LiveStatus() {
 function SignOutButton() {
   const { logout } = useAuth();
   const navigate = useNavigate();
-  const { state, run } = useAsyncAction();
   return (
-    <ButtonLoadingMorph
-      variant="ghost"
-      fullWidth
-      icon={LogOut}
-      state={state}
-      loadingLabel="Signing out…"
-      successLabel="Signed out"
-      className="justify-start text-ink-destructive"
-      onClick={() =>
-        run(async () => {
-          try {
-            await logout();
-            navigate("/auth/login", { replace: true });
-          } catch (error) {
-            notify.error("Sign out failed", { description: "Please try again." });
-            throw error;
-          }
-        })
-      }
-    >
-      Sign out
-    </ButtonLoadingMorph>
+    <NavSignOut
+      onSignOut={async () => {
+        await logout();
+        navigate("/auth/login", { replace: true });
+      }}
+    />
   );
 }
 
@@ -75,7 +58,7 @@ function QuickActions() {
       actions={[
         { id: "offer", label: "New offer", icon: Gift, onClick: () => navigate("/admin-dashboard/offers?new=1") },
         { id: "service", label: "Add a service", icon: Plus, onClick: () => navigate("/admin-dashboard/services?new=1") },
-        { id: "staff", label: "Add staff", icon: UserPlus, onClick: () => navigate("/admin-dashboard/staff") },
+        { id: "staff", label: "Add staff", icon: UserPlus, onClick: () => navigate("/admin-dashboard/staff?new=1") },
         { id: "booking", label: "Bookings", icon: CalendarCheck, onClick: () => navigate("/admin-dashboard/appointments") },
       ]}
     />
